@@ -44,17 +44,19 @@ wps_word_mail_merge {dataFile:"...\\名单.csv", splitDir:"...\\产出",
 对每一行：
 
 ```
-wps_word_open_document {path:"...\\模板.docx"}
-wps_word_get_active_document                      # 核对打开的是模板副本
+wps_word_open_document {path:"...\\模板.docx", readOnly:false}
+wps_word_get_active_document                      # 核对打开的是模板原件（此时只开这一份）
+wps_common_save_as {outputPath:"...\\产出\\通知书_张三.docx"}   # 先另存工作副本：此后改动只落在副本上
+wps_word_get_active_document                      # 确认活动目标已切到副本
 wps_word_smart_fill_field {keyword:"姓名", value:"张三"}
-wps_common_save_as {outputPath:"...\\产出\\通知书_张三.docx"}
 wps_word_get_document_text                        # 回读：字段都落上了吗
-wps_word_close_document {save:false}              # 关掉这一份
+wps_common_save {appType:"word"}                  # 保存副本
+wps_word_close_document {save:false}              # 已保存，关掉这一份；模板原件从未被 save
 ```
 
 **要点**：
-- 每份都从**模板复制出来的新文档**开始，**绝不**在模板原件上直接 `save`。
-- 先 `save_as` 到唯一路径，再写入；或先写入再 `save_as`——但一定确认保存的是**这一份**（用 `get_active_document` 的 `path` 核对）。
+- 每份都从**模板复制出来的新文档**开始，**绝不**在模板原件上直接 `save`：`open_document` 要编辑时显式 `readOnly:false`，随后**先 `save_as` 到唯一路径**，确认活动目标切到副本后再写入、保存。
+- 先 `save_as` 再写入：`save_as` 后活动目标变成副本（目标绑定也会跟到副本）；任何时刻保存前都用 `get_active_document` 的 `path` 核对保存的是**这一份**。
 - 产出的命名要能反推输入行（用 `{部门}_{姓名}_{工号}` 这类模板）——否则失败重试时对不上账。
 
 ## 3. 失败处理

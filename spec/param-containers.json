@@ -34,5 +34,8 @@
  ],
  "setPptTableRowStyle": [
   "style"
+ ],
+ "setCellFormat": [
+  "format"
  ]
 }

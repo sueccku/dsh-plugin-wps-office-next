@@ -1,5 +1,5 @@
 const CHECK = process.argv.includes('--check');
-const argv = process.argv;
+const SELFTEST = process.argv.includes('--selftest');
 /**
  * Input : spec/*.json + mcp/dist/spec/*.js + host/wps-actions.ps1（+ test/summary.json，只有跑过整轮的机器才有）
  * Output: docs/current-numbers.md（**机器无关**的权威快照，已入库）+ test/numbers-report.json（本机产物，.gitignore）
@@ -13,6 +13,16 @@ const argv = process.argv;
  *         与「CI」上不一样，CI 的 --check / git diff 永远红（实测：该门禁上线起连续 8 次 CI 全红）。
  *         它们只进 gitignored 的 test/numbers-report.json，并照常参与本机退出码判定。
  *         一旦我被修改，请更新我的头部注释与 docs/HANDOFF.md 的契约管线那一节。
+ *
+ *         2026-12-22（设计评审第 5 项）：声明值核对改为**声明式 expected 清单**（EXPECTED_CLAIMS）：
+ *           - 清单里每一条的正则**必须命中**；失配 = 缺声明 → 非零退出（不再静默跳过）。
+ *           - README/HANDOFF 去掉了运行期数字（测试数/广告面字节等）后，清单只剩 README badge 的
+ *             advertised/registered 两条（docs 改动后由这里同步 expected，不追旧文案）。
+ *           - `test/summary.json` 与当前 `test/*.test.mjs` 清单/数量不一致时打印 **warning**（不 fail
+ *             数字对账，因为本轮没有重跑整轮）：只进 stderr 与本机 test/numbers-report.json 的
+ *             `warnings`；**不写进入库文档**（否则有/无 summary 的机器生成物不同）。
+ *           - 用法：`node scripts/gen-numbers.mjs`（写生成物）；`--check`（只读核对，CI 用）；
+ *             `--selftest`（用合成输入验证「声明缺失 → fail」的判定本身）。
  */
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -57,7 +67,9 @@ const bridgeSrc = read('mcp/scripts/wps-com.ps1');
 const caseRe = /^ {4}"([A-Za-z][A-Za-z0-9_.]*)" \{\s*$/gm;
 const bridgeActionCases = (bridgeSrc.match(caseRe) || []).length;
 
-const testFiles = readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.test.mjs'));
+const testFiles = readdirSync(path.join(ROOT, 'test'))
+  .filter((f) => f.endsWith('.test.mjs'))
+  .sort((a, b) => a.localeCompare(b));
 const summaryPath = path.join(ROOT, 'test', 'summary.json');
 const summary = existsSync(summaryPath) ? JSON.parse(readFileSync(summaryPath, 'utf8')) : null;
 
@@ -84,68 +96,95 @@ const numbers = {
   testFailures: summary ? summary.fail : null,
 };
 
-// —— 声明值核对：文档里写死的数字必须与上面算出来的一致 ——
-const claims = [];
-const claim = (label, expected, actual) => claims.push({ label, expected, actual, ok: expected === actual });
-
-const readme = read('README.md');
-const badge = /advertised%20tools-(\d+)%20%2F%20(\d+)-blue/.exec(readme);
-if (badge) {
-  claim('README badge advertised', Number(badge[1]), numbers.advertisedTools);
-  claim('README badge registered', Number(badge[2]), numbers.registeredTools);
-}
-const table = /\| \*\*standard（默认）\*\* \| \*\*(\d+)\*\* \| \*\*([\d,]+)\*\* \| \*\*≈([\d,]+)\*\* \|/.exec(readme);
-if (table) {
-  claim('README standard tools', Number(table[1]), numbers.advertisedTools);
-  claim('README standard bytes', Number(table[2].replace(/,/g, '')), numbers.schemaBytes);
-  claim('README standard tokens', Number(table[3].replace(/,/g, '')), numbers.approxTokens);
-}
-const minRow = /\| minimal \| (\d+) \| ([\d,]+) \| ([\d,]+) \|/.exec(readme);
-if (minRow) {
-  claim('README minimal tools', Number(minRow[1]), tiers.minimal.tools);
-  claim('README minimal bytes', Number(minRow[2].replace(/,/g, '')), tiers.minimal.bytes);
-}
-const fullRow = /\| full \| (\d+) \| ([\d,]+) \| ([\d,]+) \|/.exec(readme);
-if (fullRow) {
-  claim('README full tools', Number(fullRow[1]), tiers.full.tools);
-  claim('README full bytes', Number(fullRow[2].replace(/,/g, '')), tiers.full.bytes);
-}
-// 安装指引里的 advertisedTools（用户照着这句核对安装是否成功，必须一起对账；
-// FIXES 91 发版审计发现这两处写着 69 而 CI 抓不到）。
-for (const m of readme.matchAll(/advertisedTools 应为 (\d+)/g)) claim('README install guide advertisedTools', Number(m[1]), numbers.advertisedTools);
-for (const m of readme.matchAll(/advertisedTools: (\d+)/g)) claim('README status sample advertisedTools', Number(m[1]), numbers.advertisedTools);
-const detail = /每次请求只广告 (\d+) 个/.exec(readme);
-if (detail) claim('README detail summary', Number(detail[1]), numbers.advertisedTools);
-const reg = /注册目录 \*\*(\d+)\*\* 个工具/.exec(readme);
-if (reg) claim('README registered catalogue', Number(reg[1]), numbers.registeredTools);
-const cur = /广告面 (\d+) 工具 \/ ([\d,]+) 字节/.exec(readme);
-if (cur) {
-  claim('README current advertised', Number(cur[1]), numbers.advertisedTools);
-  claim('README current bytes', Number(cur[2].replace(/,/g, '')), numbers.schemaBytes);
-}
+// —— summary 过期 warning（不 fail 对账；只在本机 stdout + numbers-report.json，绝不写进入库文档） ——
+// test/summary.json 是 .gitignore 的本机产物：CI 上没有它。所以这里的任何判断都只能影响本机输出与
+// 退出码之外的提示，不能影响 docs/current-numbers.md 的字节，否则同一源码在两种机器上生成物不同。
+const warnings = [];
 if (summary) {
-  const rt = /当前数字：测试 \*\*(\d+) 项 \/ (\d+) 个文件\*\*/.exec(readme);
-  if (rt) {
-    claim('README test assertions', Number(rt[1]), numbers.testAssertions);
-    // 比的是**最近一次整轮实际跑到的**文件数（summary.files），不是目录里现有的文件数：
-    // 刚新增、还没被跑到的测试文件不该让 README 那句"最新一次整轮回归的读数"变成撒谎。
-    claim('README test files', Number(rt[2]), summary.files);
+  const ran = (summary.perFile || []).map((f) => f.file).sort((a, b) => a.localeCompare(b));
+  const current = testFiles.slice();
+  const notRun = current.filter((f) => !ran.includes(f));
+  const gone = ran.filter((f) => !current.includes(f));
+  if (Number(summary.files) !== current.length || notRun.length > 0 || gone.length > 0) {
+    const parts = [];
+    if (notRun.length) parts.push('新增未跑 ' + notRun.length + ' 个：' + notRun.join('、'));
+    if (gone.length) parts.push('已不在目录 ' + gone.length + ' 个：' + gone.join('、'));
+    warnings.push(
+      'test/summary.json 是旧快照：记录 ' + summary.files + ' 个文件 / ' + summary.assertions + ' 项（' +
+      summary.generatedAt + '），当前目录有 ' + current.length + ' 个 test/*.test.mjs' +
+      (parts.length ? '（' + parts.join('；') + '）' : '') +
+      '。最近整轮尚未重跑，旧读数不等于目录当前值；本 warning 不影响数字对账。',
+    );
+  }
+  if (Number(summary.fail) > 0) {
+    warnings.push('test/summary.json 记录最近整轮 fail=' + summary.fail + '（非全绿）；其中的断言数不是可信读数。');
   }
 }
 
+// —— 声明值核对：**声明式 expected 清单**；expected 正则未命中 = 缺声明 → fail（不再静默跳过） ——
+// 2026-12-22（设计评审第 5 项）：README/HANDOFF 去掉了运行期数字（工具数表、广告面字节、测试计数等，
+// 统一指向本文件 / test/summary.json / 命令输出），所以清单只剩 README badge 两条稳定声明。
+// 以后若在 README / HANDOFF 恢复写死的现值数字，在这里加一条 { label, source, pattern, group, actual }；
+// 只要清单里有、文档里却匹配不到，--check 就会以「CLAIM MISSING」非零退出。
+const EXPECTED_CLAIMS = [
+  {
+    label: 'README badge advertised',
+    source: 'readme',
+    pattern: /advertised%20tools-(\d+)%20%2F%20(\d+)-blue/,
+    group: 1,
+    actual: (n) => n.advertisedTools,
+  },
+  {
+    label: 'README badge registered',
+    source: 'readme',
+    pattern: /advertised%20tools-(\d+)%20%2F%20(\d+)-blue/,
+    group: 2,
+    actual: (n) => n.registeredTools,
+  },
+];
+
+const readme = read('README.md');
 const handoff = read('docs/HANDOFF.md');
-const ht = /\| 测试 \| \*\*(\d+) 断言 \/ (\d+) 个测试文件\*\*/.exec(handoff);
-if (ht && summary) {
-  claim('HANDOFF test assertions', Number(ht[1]), numbers.testAssertions);
-  claim('HANDOFF test files', Number(ht[2]), summary.files);
+
+/** 纯函数：按声明清单核对文档；返回 { claims: 已命中并核对, missing: 正则未命中 }。 */
+function evaluateClaimSpecs(specs, docs, nums) {
+  const checked = [];
+  const missing = [];
+  for (const spec of specs) {
+    const text = docs[spec.source] || '';
+    const m = spec.pattern.exec(text);
+    if (!m) {
+      missing.push({ label: spec.label, source: spec.source, pattern: String(spec.pattern), hint: spec.hint || '' });
+      continue;
+    }
+    const expected = Number(spec.group === undefined ? m[1] : m[spec.group]);
+    const actual = spec.actual(nums);
+    checked.push({ label: spec.label, expected, actual, ok: expected === actual });
+  }
+  return { claims: checked, missing };
 }
-const ha = /广告面 \*\*(\d+) 个\*\*/.exec(handoff);
-if (ha) claim('HANDOFF advertised', Number(ha[1]), numbers.advertisedTools);
 
-// 只有跑过测试的机器才算得出来的那几条声明：**不写进入库文档**（写了就会让文档随机器而变），
-// 只进 gitignored 的 numbers-report.json，并照常参与本机的退出码判定。
-const LOCAL_ONLY_CLAIMS = new Set(['README test assertions', 'README test files', 'HANDOFF test assertions', 'HANDOFF test files']);
+// `--selftest`：用合成输入验证「命中/失配/缺失」三种判定本身，不读也不写仓库文件。
+if (SELFTEST) {
+  const specs = [
+    { label: 'demo badge advertised', source: 'readme', pattern: /demo-(\d+)%2F(\d+)/, group: 1, actual: (n) => n.a },
+    { label: 'demo badge registered', source: 'readme', pattern: /demo-(\d+)%2F(\d+)/, group: 2, actual: (n) => n.b },
+    { label: 'demo handoff number', source: 'handoff', pattern: /工具 (\d+) 个/, group: 1, actual: (n) => n.a },
+  ];
+  const nums = { a: 100, b: 310 };
+  const good = evaluateClaimSpecs(specs, { readme: 'demo-100%2F310', handoff: '工具 100 个' }, nums);
+  const wrong = evaluateClaimSpecs(specs, { readme: 'demo-99%2F310', handoff: '工具 100 个' }, nums);
+  const absent = evaluateClaimSpecs(specs, { readme: '没有徽章', handoff: '没有数字' }, nums);
+  const cases = [
+    ['matching claims pass', good.claims.length === 3 && good.claims.every((c) => c.ok) && good.missing.length === 0],
+    ['mismatching value fails', wrong.claims.length === 3 && wrong.claims.filter((c) => !c.ok).length === 1 && wrong.missing.length === 0],
+    ['absent claim is reported missing (not silently skipped)', absent.claims.length === 0 && absent.missing.length === 3],
+  ];
+  for (const [name, ok] of cases) console.log((ok ? 'PASS ' : 'FAIL ') + 'gen-numbers selftest: ' + name);
+  process.exit(cases.every(([, ok]) => ok) ? 0 : 1);
+}
 
+const { claims, missing } = evaluateClaimSpecs(EXPECTED_CLAIMS, { readme, handoff }, numbers);
 const failed = claims.filter((c) => !c.ok);
 const lines = [];
 lines.push('# 当前数字（自动生成，勿手改）');
@@ -170,25 +209,30 @@ row('测试文件', String(numbers.testFiles), 'test/*.test.mjs');
 // 这里**刻意没有**「测试断言」行：它只有跑过整轮才算得出来，写进入库快照就等于把"本机状态"刻进
 // 生成物 —— CI 上没有 test/summary.json，生成出来的文档必然与入库那份不同，--check 从上线起一直红。
 lines.push('');
-lines.push('> 「测试文件」数的是目录里现有的 `test/*.test.mjs`；README / HANDOFF 写的「N 个文件」是');
-lines.push('> **最近一次整轮实际跑到的**数 —— 新增文件但还没跑整轮时，两者本来就该不同。');
+lines.push('> 「测试文件」数的是目录里**现有**的 `test/*.test.mjs`，不是某个已跑整轮的读数。');
+lines.push('> 「最近一次整轮」的断言数 / 文件数只在本机 `test/summary.json`（不入库）；`gen-numbers` 发现它与目录');
+lines.push('> 不一致时会打印 warning 并记入 `test/numbers-report.json` 的 `warnings`（不影响本文件，也不让对账失败）。');
+lines.push('> README / HANDOFF 的现值数字统一指向本文件 / `test/summary.json` / 命令输出，不再手写；只核对 README badge。');
 lines.push('');
 lines.push('## 声明值核对');
 lines.push('');
 lines.push('| 位置 | 文档里写的 | 实际 | 结果 |');
 lines.push('| --- | --- | --- | --- |');
-// 入库文档里只放机器无关的声明；与 summary 有关的那 4 条只在 numbers-report.json 与本机退出码里体现。
-for (const c of claims) if (!LOCAL_ONLY_CLAIMS.has(c.label)) lines.push('| ' + c.label + ' | ' + c.expected + ' | ' + c.actual + ' | ' + (c.ok ? '✅' : '❌') + ' |');
+for (const c of claims) lines.push('| ' + c.label + ' | ' + c.expected + ' | ' + c.actual + ' | ' + (c.ok ? '✅' : '❌') + ' |');
+if (missing.length) {
+  lines.push('');
+  lines.push('> ⚠️ 缺失声明（expected 正则未命中，`--check` 判失败）：' + missing.map((m) => m.label + '（' + m.source + '）').join('、'));
+}
 lines.push('');
-lines.push('> 与测试计数有关的那几条声明只在**本机存在 `test/summary.json`** 时核对，**不属于 CI 核对范围**；');
-lines.push('> 现值看 `test/summary.json` / `test/numbers-report.json`（跑完整轮后按 README / HANDOFF 的口径刷新）。');
+lines.push('> 声明清单在 `scripts/gen-numbers.mjs` 的 `EXPECTED_CLAIMS`。expected 正则**未命中 = 缺声明 → 非零退出**，');
+lines.push('> 不再静默跳过；没有写死在文档里的现值数字就不在清单里（现值看本文件与 `test/summary.json`）。');
 lines.push('');
 
 // FIXES 91（发版审计发现）：`--check` 以前**照样覆写**生成物，只影响退出码 —— 于是文档把它归进
 // 「只读核对」，实际却会先改写已入库的快照再返回非零。现在 --check 是**真只读**：
 // 只把"会写成什么"与本机现存的比，报告有没有差异，不落盘。
 const nextDoc = lines.join('\n');
-const nextReport = JSON.stringify({ numbers, claims }, null, 1) + '\n';
+const nextReport = JSON.stringify({ numbers, claims, missing, warnings }, null, 1) + '\n';
 const docPath = path.join(ROOT, 'docs', 'current-numbers.md');
 const reportPath = path.join(ROOT, 'test', 'numbers-report.json');
 const onDisk = (p) => { try { return readFileSync(p, 'utf8'); } catch { return null; } };
@@ -197,7 +241,7 @@ const onDisk = (p) => { try { return readFileSync(p, 'utf8'); } catch { return n
 const drift = [];
 if (onDisk(docPath) !== nextDoc) drift.push('docs/current-numbers.md');
 const reportOnDisk = onDisk(reportPath);
-if (reportOnDisk !== null && reportOnDisk !== nextReport) {
+if (CHECK && reportOnDisk !== null && reportOnDisk !== nextReport) {
   console.log('note: test/numbers-report.json 落后于当前生成值（本机产物，不入库，不影响退出码）');
 }
 
@@ -212,13 +256,19 @@ console.log('  advertised=' + numbers.advertisedTools + ' registered=' + numbers
   ' schemaBytes=' + numbers.schemaBytes + ' bridgeActions=' + numbers.bridgeActions +
   ' untooled=' + numbers.untooledActions + ' testFiles=' + numbers.testFiles +
   ' assertions=' + (numbers.testAssertions === null ? 'n/a' : numbers.testAssertions));
+for (const w of warnings) console.warn('WARN ' + w);
 if (failed.length) {
   console.log('CLAIM MISMATCH (' + failed.length + '):');
   for (const c of failed) console.log('  x ' + c.label + ': doc=' + c.expected + ' actual=' + c.actual);
-} else {
-  console.log('CLAIMS OK (' + claims.length + ' checked)');
 }
-if (CHECK && (failed.length || drift.length)) {
-  if (drift.length && !failed.length) console.log('GENERATED FILES OUT OF DATE: ' + drift.join(', ') + '（跑不带 --check 的 gen-numbers 刷新）');
+if (missing.length) {
+  console.error('CLAIM MISSING (' + missing.length + '): expected 正则未命中（不是跳过）');
+  for (const m of missing) console.error('  x ' + m.label + '（' + m.source + '）：' + m.pattern + (m.hint ? '；' + m.hint : ''));
+}
+if (!failed.length && !missing.length) {
+  console.log('CLAIMS OK (' + claims.length + ' checked, 0 missing)');
+}
+if (failed.length || missing.length || (CHECK && drift.length)) {
+  if (drift.length) console.log('GENERATED FILES OUT OF DATE: ' + drift.join(', ') + '（跑不带 --check 的 gen-numbers 刷新）');
   process.exit(1);
 }

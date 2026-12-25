@@ -23,7 +23,7 @@ import {
   ToolCategory,
   RegisteredTool,
 } from '../../types/tools';
-import { wpsClient, setPptTarget } from '../../client/wps-client';
+import { wpsClient, setPptTarget, setTargetBinding } from '../../client/wps-client';
 import { WpsAppType } from '../../types/wps';
 
 /**
@@ -153,7 +153,11 @@ export const openPresentationHandler: ToolHandler = async (
         content: [
           {
             type: 'text',
-            text: `演示文稿打开成功！\n名称: ${response.data.name}\n路径: ${response.data.path}`,
+            text:
+              `演示文稿打开成功！\n名称: ${response.data.name}\n路径: ${response.data.path}\n` +
+              (readOnly === false
+                ? '生效模式：可写（readOnly:false）'
+                : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）'),
           },
         ],
       };
@@ -620,6 +624,9 @@ export const setActiveTargetHandler: ToolHandler = async (
 
   if (clear || !name) {
     setPptTarget(undefined);
+    // 手工锁定与自动绑定是同一份会话目标：取消锁定时把 ppt 绑定一起清掉，
+    // 否则写前守卫仍会按旧绑定拦截“当前活动文稿”。
+    setTargetBinding('ppt', undefined);
     return {
       id: uuidv4(),
       success: true,
@@ -635,6 +642,9 @@ export const setActiveTargetHandler: ToolHandler = async (
     const names = resp.success && resp.data ? resp.data.presentations.map((x) => x.name) : [];
     const matched = names.includes(name);
     setPptTarget(name);
+    // 记录锁定（即使没校验通过也照记，见下方 FIXES 88 说明）并同步进会话级目标绑定：
+    // 之后活动文稿不是它时，宿主会回 TARGET_MISMATCH 并提示先 switch 到目标。
+    setTargetBinding('ppt', name);
     if (!matched) {
       // FIXES 88（L9）：名字对不上以前也回 success:true（只在正文里挂个 ⚠️），调用方看不见。
       // 锁已经按名字记下了 —— 文件可能稍后才打开 —— 但"没校验通过"这件事必须如实报成失败。
@@ -666,6 +676,7 @@ export const setActiveTargetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     setPptTarget(name);
+    setTargetBinding('ppt', name);
     // FIXES 88（L9）：校验失败不再伪装成成功。锁照记（名字仍会被注入后续调用），但结论是"未校验通过"。
     return {
       id: uuidv4(),

@@ -9,6 +9,23 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 本技能覆盖 WPS 表格、文字、演示三个应用，工具名形如 `mcp__wps-office-next__<工具名>`。
 三个应用各自的流程见 `wps-excel` / `wps-word` / `wps-ppt` 技能；本文件是共享执行协议。
 
+<!-- GENERATED:safety:start -->
+## 安全卡（共享）
+
+> 四个技能共用；由 `scripts/gen-skill-tools.mjs` 从 `skills/_shared/safety-card.md` 注入，单独加载任一应用技能时同样完整。细则见 `wps-office-next` 技能。
+
+- **体检与身份**：`wps_status` 只在开场/连接/版本体检时调用一次即可（可选）。编辑前先读目标身份（Word `get_active_document` / Excel `get_sheet_info` / PPT `get_slide_info`），之后以身份读回为准；对不上就停手重新定位。
+- **目标绑定**：会话按应用绑定目标：`open_*` / `switch_*` / `create_*` / `save_as` / `convert_format` 成功后更新（合订/比较/标签等新文档跟绑，合订即使 shortfall 也跟；`close_*` 关闭绑定目标时清除）。除 `open_*` / `switch_*` / `create_*` 外，能推导出应用的动作（写/删/保存、读回、close 等）若当前活动对象不是绑定目标，宿主会在执行前返回 `TARGET_MISMATCH`（不执行、不改文件）；按提示用对应 `switch_*` 切回，或重新打开/关闭绑定目标，不要绕过。注意：`save` / `save_as` 不传 `appType` 时推不出应用、本身不受守卫；多应用同开请显式传 `appType`（raw 逃生舱调用同理）。
+- **只读默认**：`open_*` 默认 `readOnly:true`；要改并保存必须显式 `readOnly:false` 重新打开（或另存副本）。只读目标上的 `save` / `close(save:true)` 会被明确拒绝，不会悄悄另存。
+- **保存与覆盖**：`save` 覆盖写回当前文件、不产生回退点；保原件先 `save_as` 另存工作副本，并确认后续改动落在副本上。另存/转换/导出/单文档邮件合并在目标已存在时默认拒绝，确认替换才传 `overwrite:true`，被拒时原文件不变。跨应用保存传 `appType`；未落盘新文档被要求保存时先 `save_as` 到明确路径。
+- **关闭**：`close_*` 默认 `save=false`，丢弃未保存改动且不保证有 warning；用户没要求关闭就不要关。已落盘的要保存传 `save:true`；脏且从未落盘的文档 `save:true` 会被拒绝——先 `save_as` 再关。
+- **不可撤销**：不要承诺可撤销（COM 改动不一定进撤销栈）。删除、清空、跨段替换、接受/拒绝修订等不可逆或大范围动作，先读清范围、必要时让用户确认；`replace_range` 一次删掉超过 1 个段落标记必须显式 `confirm:true`。普通替换/校对不要求先开修订；只有需要留痕/修订时才开启。
+- **失败先读回**：`partial` / `shortfalls`（正文「未生效（N 条…）」）表示没全部做到：先读已生效范围，只补做缺失部分；`warnings`（正文「注意（N 条…）」）是主操作已完成但个别步骤未成功，涉及用户关心的结果要如实转述；`isError:true` 不要当成功。超时/状态未知先读回后置条件，不得盲目重放插入、追加、新建等非幂等操作。
+- **批量逐项核对**：`wps_batch` 默认 `stopOnError:true`（遇错即停），独立步骤才传 `stopOnError:false`；整批 `isError:false` 只表示跑完，逐项看 `results[].success` 与 `status`（completed/partial/failed），不要报"全部成功"。
+- **环境限制**：若设了 `WPS_OFFICE_CAPABILITY=readonly`、`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1` 或 `WPS_OFFICE_OUTPUT_ROOTS`，相应写入/逃生舱/输出路径会被拒绝；这是环境策略，如实说明边界，不要绕过。
+- **只认回读**：以回读值与文件实际状态报告；「已执行 / 已核对 / 未验证」分开说，不把"导出成功"写成"排版无误"或把"文件存在"当成"内容正确"。
+<!-- GENERATED:safety:end -->
+
 ## 1. 适用范围与路由
 
 - 读、写、排版、计算、导出、转换本机 WPS 里的文档 → 本技能。
@@ -16,7 +33,6 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 - 只要求"产出一份 Office 文件"、不依赖 WPS 的运行状态 → 也可以用宿主的其它能力生成；两条路都行时按用户要求选。
 - 只要答案不依赖真实文档（纯文本推理）→ 不必调用本技能。
 - **范围边界**：PDF 输入/合并/拆分、打印/打印预览、云文档协作、手机端、WPS AI、OLE/活链接、水印、文档属性、媒体/SmartArt、密码解密、宏/VBA 都**不在**本插件能力面内；先说明边界再给替代路径，详见 `references/scope-and-boundaries.md`。
-- **安全默认值**：`open_*` 默认只读、`close_*` 默认不保存、`wps_batch` 默认遇错即停；要改原件/保存必须显式传 `readOnly:false` / `save:true`。
 
 ## 2. 确定任务类型
 
@@ -33,13 +49,21 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 
 ## 3. 定位目标与输出策略
 
+**开场体检可选**：`wps_status` 用于开场/连接/版本体检，调用一次即可；编辑前先读目标身份，之后以身份读回为准。身份读回工具与关键返回：
+
+| 应用 | 身份读回 | 关键返回 |
+|---|---|---|
+| Word | `wps_word_get_active_document` | `name` / `path` |
+| Excel | `wps_excel_get_sheet_info` | `workbookName` / `workbookPath` / `currentSheet` |
+| PPT | `wps_ppt_get_slide_info` | `presentationName` / `presentationPath` / `slideIndex` |
+
 目标可以是「某一份已打开的文档」「路径指定的文件」「新建的对象」。三种都要在执行前后**核对身份**。
 
 - 唯一目标：直接推进，不要为常规选择打断用户。
 - 多个候选（多份文档 / 多本工作簿 / 多份演示同时打开）且无法从路径、名称、上下文消歧：**只问缺失的那一项**（哪一份）。
 - 目标已明确但参数名不确定：查 schema（见 §4），不要猜。
 
-> **当前没有 documentId**：写操作落在「活动对象」上。传了名字参数（`sheet` / `presentationName` / `name`）能把目标收窄，但**活动对象仍可能被窗口焦点切换改掉**；插在两次调用之间的用户点击就是一处竞争窗口。所以：动手前读一次身份，改完后再读一次身份与内容，两者对得上才算落到目标上。这条只能缓解风险，**不能消除**。
+> **当前没有 documentId**：写操作落在「活动对象」上。传了名字参数（`sheet` / `presentationName` / `name`）能把目标收窄，但**活动对象仍可能被窗口焦点切换改掉**。会话按应用维护**目标绑定**（`open_*` / `switch_*` / `create_*` / `save_as` / `convert_format` 成功后自动更新；合订/比较/标签等新文档跟到新文档，合订即使返回 shortfall 也跟；`close_*` 关闭绑定目标时清除）：之后对该应用**能推导出应用**的非 `open_*`/`switch_*`/`create_*` 调用（写/删/保存、读回、close 等）若活动对象不是绑定目标，宿主会在执行前返回 `TARGET_MISMATCH` 并拒绝执行（不执行、不改文件）；按提示用对应 `switch_*` 切回，或重新打开/关闭绑定目标。`save`/`save_as` 不传 `appType` 时调用前推不出应用，本身不受守卫——多应用同开时显式传 `appType`。绑定按名称比较，同名文档或窗口焦点切换仍需靠身份读回核对：**动手前读一次身份，改完后再读一次身份与内容**，两者对得上才算落到目标上。
 
 ## 4. 找工具与调用
 
@@ -49,10 +73,11 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 4. 未广告的工具 → `wps_call {tool:"...", args:{...}}`。
 5. 搜不到就换关键词，或列一次应用目录；**不要无限搜索，也不要拼造工具名**。
 6. 同一工具的 schema 在本任务里已知且未变 → 直接用，不必每次重查。
+7. **类型要用真正的 JSON 类型**：布尔开关必须传 `true` / `false`（字符串 `"false"` / `"0"`、数字 `0` 都会在参数校验阶段被拒：「参数 X 的形状不对：需要 boolean」）；数字传数字（字符串↔数字的标量互换仍保留）。桥侧对 `wps_execute_method` 的原始参数也会把字符串 `"false"`/`"0"`/`"no"`/`"off"` 当 false，双保险（2026-12-19 审计 P1-1，FIXES 130）。
 
-**未广告的工具只能用 `wps_call` 调用。** 服务端注册表里有它，不等于模型能直接按名字调用：模型能直接调用的名字只来自 `tools/list`（即 `reference.md` 里标「直达」的那些）。直接调一个未广告的名字会得到 `unknown tool`。
+**未广告的工具请用 `wps_call` 调用。** 模型能直接看到的 schema 只来自 `tools/list`（即 `reference.md` 里标「直达」的那些）；未广告的名字不在上下文里，直接 `tools/call` 虽然当前服务端不按广告面拦截（仍走同一套参数校验），但很容易因看不到 schema 而传错参数——统一用 `wps_call` + `wps_help {tool}` 取 schema。
 
-`wps_batch {calls:[{tool,args},…]}` 一次最多 50 项、顺序执行。它适合**彼此独立、失败后不会误写**的操作；有依赖的步骤（先建表再写数据）请逐项调用并检查每项结果。
+`wps_batch {calls:[{tool,args},…]}` 一次最多 50 项、顺序执行。**默认 `stopOnError:true`（遇错即停）**，适合前项失败就不该继续的有依赖步骤；彼此独立、某项失败也想继续时才显式传 `stopOnError:false`。整批 `isError:false`（或旧的 `success:true`）只表示"批处理跑完了"，逐项是否生效看 `results[].success` 与 `status: completed/partial/failed`。
 
 ## 5. 执行、验证与保存
 
@@ -81,23 +106,26 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 
 ### 5.3 保存、副本与关闭
 
-用**任务意图**决定，不要用固定仪式：
+保存、关闭与覆盖的默认值见上方安全卡。这里只讲**按任务意图怎么选**：
 
 - 用户要覆盖原文件 → 改完保存原目标（`wps_common_save`）。
 - 用户要保留原件 → **先另存工作副本**（`wps_common_save_as {outputPath}`），确认后续改动落在副本上，再改。
 - 用户要新建文件 → 先定输出路径，写完 `save_as` 落盘并核对文件存在。
 - 用户没要求关闭 → **保持文档打开**，不要顺手关掉用户窗口。保存不必关闭。
-- 未落盘的新文档被要求"保存并关闭" → 先 `save_as` 到明确路径，确认落盘，再关闭；没有路径时工具会明确报错而**不会**丢弃内容。
 
 **保存 ≠ 备份。** `wps_common_save` 是写回当前文件、覆盖磁盘上的原件，它不提供回退点。需要回退点就自己先另存一份副本；也不要无差别地给别人没要求的文件生成一堆备份。
 
-`wps_common_save_as` 的路径键是 `outputPath`。另存失败或没落盘时不要报告成功。
+`wps_common_save_as` 的路径键是 `outputPath`。另存失败或没落盘时不要报告成功。应用选择：传 `appType`（`word`/`excel`/`ppt`）；不传时按扩展名推断，`.html`/`.pdf` 等无法唯一判断的扩展名会直接要求显式 `appType`（不再猜）。
+
+**多应用同时打开时必须显式指定应用**：`wps_common_save` 不传 `appType` 时按 Excel → Word → PPT 取第一个正在运行的应用，可能把 Excel 源表存了而不是保存 Word 报告。成功回包现在会说明实际保存的应用、文件名与路径（未传 `appType` 时还附提醒），调用后要核对它是不是你打算保存的目标。只开着一个应用时可省略。
 
 ### 5.4 转换与导出
 
 - `wps_convert_to_pdf` / `wps_convert_format` 支持 `appType`（excel/word/ppt）。**显式传**：不传时按 Excel → Word → PPT 取第一个正在运行的文档，Excel 常开着就会把"把 Word 转成 PDF"导成工作簿。
 - 指定了 `appType` 却没有对应文档时会明确报错，不会退回别的应用。
-- `openAfterExport: true` 会在导出后自动打开文件，结果里回报 `opened` / `failed`。
+- **覆盖保护**（通用规则见上方安全卡）：`save_as`、转换（`wps_convert_to_pdf` / `wps_convert_format`）、图片/PDF/嵌入字体/备注导出以及单文档邮件合并都受保护——目标已存在时默认拒绝，错误会给出目标路径与下一步；确认替换才传 `overwrite:true`，结果会回报「已覆盖」。`convert_to_pdf` 不传 `outputPath` 时派生出的同名 `.pdf` 也受保护；备注导出只允许写 `.md` / `.txt`。
+- `wps_common_save` / `close(save:true)` 写不回只读目标时，显式拒绝；要保存变更：关闭后用 `readOnly:false` 重新打开，或改用 `save_as` 另存到新路径。
+- `openAfterExport: true` 会请求导出后自动打开文件；`wps_convert_to_pdf` 的正文现在按桥返回的 `openAfterExport` 如实回报「已打开」或「自动打开失败」。只有明确回报已打开才向用户声称已打开；需要确认时看窗口或独立验证。
 
 ## 6. 失败恢复
 
@@ -108,15 +136,13 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 | 调用参数错误（缺必填 / 未知参数 / 形状不对） | 按错误里给出的 **schema 参数名**改一次；不要猜几个别名反复试 |
 | 插件内部映射错误（错误里说的键来自**工具层发给桥**，不是你传的参数） | 记下动作名与原始错误，**改自己的参数修不了它**；换等价工具或如实上报 |
 | 能力不存在 | 说明限制，用当前已有且可验证的替代做法 |
-| 部分生效（`partial` / `shortfalls`） | 先读已生效的范围，**只补做缺失部分** |
+| 部分生效（正文出现 `未生效（N 条，其余已生效）`，且 `isError:true`） | 对应内部 `partial` / `shortfalls`：先读已生效的范围，**只补做缺失部分** |
 | 超时 / 宿主被重启 | 状态未知：重新连接、核对后置条件，再决定是否重试 |
 | 目标身份变了 | 停止对旧目标的写入，重新解析目标 |
-| `warnings` | 主操作已完成、其中某些"尽力而为"的步骤失败；涉及用户关心的结果时如实转述 |
-| `success:false` | 不要当成成功；把原始错误如实报出来 |
+| 正文末尾 `注意（N 条，主操作已完成…）` | 对应 `warnings`：主操作已完成、某些"尽力而为"的步骤失败；涉及用户关心的结果时如实转述 |
+| `isError:true` / 正文失败原因 | 对应 `success:false`：不要当成成功；把原始错误如实报出来。`wps_batch` 是例外：整批 `isError:false` 只表示跑完，逐项看 `results[].success` 与 `status` |
 
-**超时后不得盲目重放非幂等操作**（插入文本、加幻灯片、追加行、插入图片…）：这类操作重复执行会写两遍。先读回确认上一次到底有没有落地，再决定下一步。
-
-不要向用户承诺"可以撤销"：COM 改动不一定进撤销栈。
+超时后的重放限制与不可撤销提醒见上方安全卡。
 
 ## 7. 报告结果
 
@@ -130,9 +156,9 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 
 | 想了解 | 读哪里 |
 |---|---|
-| 全部工具、按任务分组的索引、直达 / wps_call 标记 | 同目录 `reference.md`（自动生成） |
-| **能力范围、明确不支持、安全默认值** | 同目录 `references/scope-and-boundaries.md` |
-| **80 个真实任务配方（Excel/Word/PPT/跨应用）** | 同目录 `recipes/scenario-playbook.md` |
+| 全部工具、按任务分组的索引、直达 / wps_call 标记 | 同目录 `reference.md`（自动生成）；找能力先 `wps_help` |
+| **能力范围、明确不支持、安全默认值补充** | 同目录 `references/scope-and-boundaries.md` |
+| 历史配方归档（80 场景原文，**已下架**，勿作为能力依据） | [docs/archive/scenario-playbook.md](../../docs/archive/scenario-playbook.md) |
 | **文件级批量（批量转 PDF/改名/套模板 + 失败清单）** | 同目录 `recipes/batch-files.md` |
 | 共享执行契约（目标、保存、验证、失败分流）细则 | `references/execution-contract.md` |
 | 版本 / 构建相关的异常与限制 | `references/compatibility.md` |

@@ -43,7 +43,7 @@ check('an out-of-range column count is rejected', !ok(await call('wps_word_set_c
 
 // ---- 独立 oracle ①：页码与分栏之后，读磁盘上的 docx ----
 const WP1 = resolve('test/.artifacts/word-produce-1.docx');
-check('document saved for independent verification (1)', ok(await call('wps_common_save_as', { outputPath: WP1, format: 'docx' })), '');
+check('document saved for independent verification (1)', ok(await call('wps_common_save_as', { overwrite: true, outputPath: WP1, format: 'docx' })), '');
 const f1 = docxFacts(WP1);
 check('oracle can read the docx structure', !!f1 && Array.isArray(f1.colsTags), JSON.stringify(f1 && Object.keys(f1)));
 if (f1) {
@@ -78,7 +78,7 @@ check('no comments remain', commentsAfter.includes('没有批注'), commentsAfte
 
 // ---- 独立 oracle ②：修订与批注都处理完之后 —— 文件里是不是真的干净 ----
 const WP2 = resolve('test/.artifacts/word-produce-2.docx');
-check('document saved for independent verification (2)', ok(await call('wps_common_save_as', { outputPath: WP2, format: 'docx' })), '');
+check('document saved for independent verification (2)', ok(await call('wps_common_save_as', { overwrite: true, outputPath: WP2, format: 'docx' })), '');
 const f2 = docxFacts(WP2);
 check('file says every tracked change was resolved', !!f2 && f2.insertions === 0 && f2.deletions === 0, JSON.stringify(f2 && { ins: f2.insertions, del: f2.deletions }));
 check('file says every comment was really deleted', !!f2 && f2.comments === 0, JSON.stringify(f2 && f2.comments));

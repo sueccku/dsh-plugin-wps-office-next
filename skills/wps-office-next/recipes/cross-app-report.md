@@ -1,7 +1,7 @@
 # 配方：跨应用报告（表格数据 → 文字报告 / 演示汇报 → 导出）
 
 适用：用户要"把这个工作簿的数据做成一份 Word 报告 / PPT 汇报"，或"数据在表格里，结论写进文档"。
-跨应用的关键不再是工具，而是**源与目的的对应关系**和**两次目标切换之间的竞争窗口**。
+跨应用的关键不再是工具，而是**源与目的的对应关系**与**切换应用后的目标核对**：会话按应用绑定目标，写前守卫会拒绝活动对象不是绑定目标的调用（`TARGET_MISMATCH`），但仍要以身份读回确认落点。
 
 ## 0. 先确定的事
 
@@ -47,7 +47,7 @@ wps_ppt_set_slide_title {slideIndex, title}
 wps_ppt_set_slide_content {slideIndex, content}
 ```
 
-坐标是**磅**、画布尺寸是**像素**（见 `wps-ppt` 技能 §2 与它的 `references/layout-and-shapes.md`）。放进表格的数字要短，长表格拆成多页或改成要点。
+形状坐标是**磅**；`set_slide_size` 的宽高与导出的 `width`/`height` 是**像素**；`get_slide_info` 同时回报磅（`slideWidth/slideHeight`）与像素（`slideWidthPx/slideHeightPx`）（见 `wps-ppt` 技能 §2 与它的 `references/layout-and-shapes.md`）。放进表格的数字要短，长表格拆成多页或改成要点。
 
 ## 4. 核对（这一步不能省）
 
@@ -62,11 +62,11 @@ wps_ppt_set_slide_content {slideIndex, content}
 ## 5. 导出
 
 ```
-wps_common_save
+wps_common_save {appType:"word"}
 wps_convert_to_pdf {appType:"word", outputPath:"...\\报告.pdf"}
 ```
 
-- **必须显式传 `appType`**：不传时按 Excel → Word → PPT 取第一个**正在运行**的文档，而跨应用任务里三个应用往往同时开着，会导错对象。
+- **`save` 与 `convert_to_pdf` 都必须显式传 `appType`**：不传时按 Excel → Word → PPT 取第一个**正在运行**的文档，而跨应用任务里三个应用往往同时开着，会存错/导错对象。`wps_common_save` 没有 `path` 参数，跨应用时不要指望它"猜"你要存谁。
 - 导出只证明"文件生成了"，**不证明排版正确**。能读图/PDF 渲染结果就核对；不能就明确说"视觉效果未验证"。
 
 ## 6. 验收标准

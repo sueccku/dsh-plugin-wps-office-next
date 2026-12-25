@@ -44,8 +44,8 @@ const ranked = [...calls.entries()]
 const eligible = ranked.filter((r) => r.runs >= 2 || r.count >= 5);
 console.log('metrics files=' + metrics.length + ' hidden=' + hidden.length + ' advertised=' + advertised.size);
 if (!metrics.length) {
-  if (advertised.size >= 100) {
-    console.log('NO EVIDENCE: 没有真实轨迹 metrics.json；广告面已到 100 工具上限，后续只能换血（本脚本不改工具面）。');
+  if (advertised.size >= 120) {
+    console.log('NO EVIDENCE: 没有真实轨迹 metrics.json；广告面已到 120 工具上限（FIXES 125），后续只能换血（本脚本不改工具面）。');
   } else {
     console.log('NO EVIDENCE: 没有真实轨迹 metrics.json；按 R14 不换血、不扩容。');
   }
@@ -54,4 +54,4 @@ if (!metrics.length) {
 console.log('eligible candidates (R14 threshold):');
 for (const r of eligible.slice(0, 20)) console.log('  ' + r.tool + '  runs=' + r.runs + ' calls=' + r.count);
 if (!eligible.length) console.log('  (none)');
-console.log('NOTE: 换入还需要换出等量工具并保持 <=100 工具 / <=80000 字节；本脚本只给候选，不改广告面。');
+console.log('NOTE: 换入还需要换出等量工具并保持 <=120 工具 / <=120000 字节（FIXES 125/132）；本脚本只给候选，不改广告面。');

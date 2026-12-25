@@ -1,6 +1,6 @@
 // Verifies the DSH entry: path publication and skill registration, without booting DSH.
 import { existsSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 
 const mod = await import("../plugin.js");
 const results = [];
@@ -13,8 +13,22 @@ check("COM host script resolved inside the package", existsSync(mod.hostScript),
 check("env WPS_OFFICE_MCP_ENTRY published", process.env.WPS_OFFICE_MCP_ENTRY === mod.mcpEntry, process.env.WPS_OFFICE_MCP_ENTRY);
 
 const registered = [];
-const ctx = { skills: { register(skill) { registered.push(skill); return () => {}; } } };
+const provided = {};
+const ctx = {
+  skills: { register(skill) { registered.push(skill); return () => {}; } },
+  provide(name, value) { provided[name] = value; return () => {}; },
+};
 const dispose = mod.apply(ctx);
+const runtime = provided[mod.runtimeServiceName];
+check("provides the runtime service the MCP row injects", typeof mod.runtimeServiceName === "string" && !!runtime, mod.runtimeServiceName);
+check(
+  "runtime service carries the resolved Node executable",
+  !!runtime && typeof runtime.nodeExecutable === "string" && existsSync(runtime.nodeExecutable),
+  runtime && runtime.nodeExecutable
+);
+check("runtime service carries the package MCP entry", !!runtime && runtime.mcpEntry === mod.mcpEntry && existsSync(runtime.mcpEntry));
+check("runtime service carries the package COM host script", !!runtime && runtime.hostScript === mod.hostScript && existsSync(runtime.hostScript));
+check("runtime service carries an absolute cwd", !!runtime && typeof runtime.cwd === "string" && isAbsolute(runtime.cwd), runtime && runtime.cwd);
 check("registers four skills", registered.length === 4, registered.map((s) => s.name).join(", "));
 check("returns a disposer", typeof dispose === "function");
 for (const skill of registered) {

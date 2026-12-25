@@ -51,7 +51,7 @@ async function call(name, args, ms) {
 check("create_document", ok(await call("wps_word_create_document", {})), "");
 await call("wps_word_insert_text", { text: "第一段测试文本。\n第二段测试文本。", position: "start" });
 await call("wps_word_insert_bookmark", { name: "BM1" });
-const saved = await call("wps_common_save_as", { outputPath: docPath });
+const saved = await call("wps_common_save_as", { overwrite: true, outputPath: docPath });
 
 const MATRIX = [
   // Word
@@ -84,7 +84,7 @@ const MATRIX = [
   ["wps_common_get_selected_text", {}, "any"],
   ["wps_common_set_selected_text", { text: "选中替换" }, "any"],
   ["wps_common_wire_check", {}, "ok"],
-  ["wps_convert_format", { targetFormat: "pdf", outputPath: pdfPath, appType: "wps" }, "any"],
+  ["wps_convert_format", { targetFormat: "pdf", outputPath: pdfPath, appType: "wps", overwrite: true }, "any"],
 ];
 
 // ---- L1（FIXES 89）：11 个只被 "any" 放行的 Word 工具，逐个断言真实结果 --------------------------
@@ -164,7 +164,7 @@ check(
   ok(setSel) ? selRoundTrip.includes("选中替换") : /失败|错误|没有|无法|not found/i.test(text(setSel)),
   "claimed=" + ok(setSel) + " roundTrip=" + selRoundTrip.replace(/\s+/g, " ").slice(0, 60)
 );
-const conv = await call("wps_convert_format", { targetFormat: "pdf", outputPath: pdfPath, appType: "wps" });
+const conv = await call("wps_convert_format", { targetFormat: "pdf", outputPath: pdfPath, appType: "wps", overwrite: true });
 // 同上：成功就必须真的落盘，失败就必须有可读原因。
 check(
   "convert_format either writes the file or says why not",
@@ -197,7 +197,7 @@ if (ok(saved)) {
 
 // ---- 独立 oracle：把文档重新存一份，读**文件本身** ----
 const WD = resolvePath("test/.artifacts/wordcov-final.docx");
-check("document saved for independent verification", ok(await call("wps_common_save_as", { outputPath: WD })), "");
+check("document saved for independent verification", ok(await call("wps_common_save_as", { overwrite: true, outputPath: WD })), "");
 const wBody = docxText(WD);
 const wFlat = Array.isArray(wBody) ? wBody.join("|") : "";
 check("file carries both inserted paragraphs", wFlat.includes("第一段测试文本") && wFlat.includes("第二段测试文本"), wFlat.slice(0, 120));
@@ -212,7 +212,7 @@ check("wps_word_set_line_spacing runs", ok(await call("wps_word_set_line_spacing
 // 重新存一份（先删旧文件，残留产物不能替失败背书），再从 XML part 里找**具体的**记号。
 const WDL2 = resolvePath("test/.artifacts/word-common-l2.docx");
 rmSync(WDL2, { force: true });
-const savedL2 = await call("wps_common_save_as", { outputPath: WDL2 });
+const savedL2 = await call("wps_common_save_as", { overwrite: true, outputPath: WDL2 });
 check("document saved again for independent verification", ok(savedL2), text(savedL2).replace(/\s+/g, " ").slice(0, 130));
 const pageBreakScan = zipScan(WDL2, 'w:type="page"', "word/");
 check("wps_word_insert_page_break really wrote a page break into the file", !!pageBreakScan && pageBreakScan.count >= 1, JSON.stringify(pageBreakScan));

@@ -5,6 +5,12 @@
  *      Every registered tool stays callable through the wps_call dispatcher; only the
  *      advertised subset costs tokens on every request.
  *      D4（2026-10-11）：广告面按真实走查的调用数据从 86 扩到 95（依据写在 STANDARD_TOOLS 的 D4 注释块里）。
+ *      2026-12-20 审计修复 B：compactDescription 改为「句/条目」级抽取（先保关键约束句，再补开头语境，
+ *      默认最多 300 字符，不再硬砍首句）；wps_help 评分加入工具名精确/前缀权重、首句命中权重、
+ *      中文→英文词根同义词扩展（只做加分，不对原文失配的工具误报）与更稳定的排序辅助函数。
+ *      2026-12-22 设计评审第 7 项：wps_help 默认分页（app 目录 30 / query 搜索 8）与摘要 ≤40 字
+ *      （helpSummary：完整描述 >40 字时摘要必带 `…`；匹配/排序仍用完整描述）；跨应用场景改为
+ *      已广告直达工具（recipe 现用 excel_read_range / ppt_add_slide / ppt_set_slide_content）。
  *      一旦我被修改，请更新我的头部注释。
  */
 import { ToolDefinition } from '../types/tools';
@@ -171,15 +177,163 @@ export function selectTools(mode: ToolsetMode, tools: ToolDefinition[]): ToolDef
 }
 
 /**
- * Shorten a tool description for the advertised surface. Full text stays available
- * through wps_help, so the per-request copy only needs to route the model correctly.
+ * 硬约束句的判据（2026-12-20 审计 P1-2）：这些句子承载「安全默认 / 成功语义 / 前置条件」，
+ * 压缩时必须优先保留（`注意：` 这类标题只在后面跟着约束条目时才保留）。
+ * 刻意不收「避免 / 防止」等解释性词：它们多是实现原理/原因，先让位给真正的约束。
  */
-export function compactDescription(text: string, max = 110): string {
-  const flat = (text || '').replace(/\s+/g, ' ').trim();
+const DESCRIPTION_CONSTRAINT_RE =
+  /默认|必须|上限|不可|注意|重要|不要|禁止|不能|不会|不保存|只影响|只回|只接受|只允许|只统计|互斥|后者为准|显式|报错|失败|不会生效|优先|否则|前\s*\d|最多|至少|不含|只读|只能|仅|无需|保留|覆盖|省略/;
+
+interface DescriptionUnit {
+  /** 进正文的形态：列表项保留 "- " 前缀，其余原样。 */
+  text: string;
+  /** 去掉列表前缀后的句子，用来判断是否约束句。 */
+  body: string;
+  heading: boolean;
+}
+
+/**
+ * 把多行描述合并成「段落」：描述里的硬换行（一行 40–60 字就折行）不是句子边界，
+ * 只有空行、列表项、以冒号结尾的标题、或已经以 。！？ 结束的行才断开。
+ * 不先合并的话，「效果：…，\n避免…」会被切成两个残句。
+ */
+function descriptionParagraphs(text: string): string[] {
+  const paragraphs: string[] = [];
+  let pending = '';
+  const flush = (): void => {
+    if (pending) {
+      paragraphs.push(pending);
+      pending = '';
+    }
+  };
+  for (const raw of (text || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.replace(/\s+/g, ' ').trim();
+    if (!line) {
+      flush();
+      continue;
+    }
+    const bullet = /^[-*•]\s+|^\d+[.、)]\s+/.test(line);
+    const heading = /[：:]$/.test(line) && !/[。！？]/.test(line);
+    if (bullet || heading) {
+      flush();
+      paragraphs.push(line);
+      continue;
+    }
+    pending = pending ? pending + ' ' + line : line;
+    if (/[。！？]$/.test(line)) flush();
+  }
+  flush();
+  return paragraphs;
+}
+
+/** 把描述拆成句/条目级单元（保持原顺序）。 */
+function descriptionUnits(text: string): DescriptionUnit[] {
+  const units: DescriptionUnit[] = [];
+  for (const paragraph of descriptionParagraphs(text)) {
+    const bullet = /^[-*•]\s+|^\d+[.、)]\s+/.exec(paragraph);
+    const body = bullet ? paragraph.slice(bullet[0].length) : paragraph;
+    const parts: string[] = [];
+    let current = '';
+    for (const ch of body) {
+      current += ch;
+      if ('。！？'.includes(ch)) {
+        if (current.trim()) parts.push(current.trim());
+        current = '';
+      }
+    }
+    if (current.trim()) parts.push(current.trim());
+    for (const part of parts) {
+      const heading = /[：:]$/.test(part) && !/[。！？]/.test(part);
+      units.push({
+        text: (bullet && !heading ? '- ' : '') + part,
+        body: part,
+        heading,
+      });
+    }
+  }
+  return units;
+}
+
+/**
+ * Shorten a tool description for the advertised surface. Full text stays available through wps_help.
+ *
+ * 2026-12-20 审计 P1-2：旧实现取「第一个句号前」的句子，29/100 个广告工具因此丢掉了安全默认/成功语义
+ * （wps_batch 的 stopOnError/status/results[].success、open 默认只读、close 默认不保存、
+ * set_page_setup 的「横向必须带 paperSize」、get_document_text 的 10,000 上限、replace_range 的修订模式…）。
+ * 现在按「句/条目」挑，而不是按字符砍：
+ *   1. 首句（工具用途）必留；
+ *   2. 带硬约束关键词的句子/条目（DESCRIPTION_CONSTRAINT_RE）优先保留（单句过长/放不下才放弃）；
+ *   3. 开头段落里其余的短句（用途/上下文）在预算内补回；
+ *   4. 超出 max 时在句号处收尾；只有整个单元放不下才硬截断。默认 max 从 110 提到 300：
+ *      描述 <= 300 字符的工具原样展示（不再截断），超过的才抽取；standard 面总字节仍须 <= 120,000。
+ */
+export function compactDescription(text: string, max = 300): string {
+  const original = (text || '').replace(/\r\n?/g, '\n').trim();
+  const flat = original.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
-  const stop = flat.search(/[。.!?]/);
-  if (stop >= 0 && stop + 1 <= max) return flat.slice(0, stop + 1);
-  return flat.slice(0, max - 1) + '…';
+  if (max <= 1) return flat.slice(0, Math.max(0, max));
+  const units = descriptionUnits(original);
+  if (units.length <= 1) return flat.slice(0, max - 1) + '…';
+
+  const picked = new Set<number>([0]);
+  let used = units[0].text.length;
+  const fits = (candidate: string): boolean => used + 1 + candidate.length <= max;
+  const singleMax = Math.min(220, Math.max(60, Math.floor(max * 0.75)));
+
+  // 1) 硬约束句/条目（含「注意：」「重要：」这类标题）。
+  for (let i = 1; i < units.length; i++) {
+    const unit = units[i];
+    if (unit.text.length > singleMax) continue;
+    if (!DESCRIPTION_CONSTRAINT_RE.test(unit.body)) continue;
+    if (unit.heading && !/注意|重要|默认|必须/.test(unit.body)) continue;
+    if (!fits(unit.text)) continue;
+    picked.add(i);
+    used += 1 + unit.text.length;
+  }
+  // 2) 回头补开头段落（第一个标题之前）里剩下的短句：它们是用途/背景，不是列表举例。
+  for (let i = 1; i < units.length && !units[i].heading; i++) {
+    if (picked.has(i)) continue;
+    if (!fits(units[i].text)) continue;
+    picked.add(i);
+    used += 1 + units[i].text.length;
+  }
+
+  let out = [...picked]
+    .sort((a, b) => a - b)
+    .map((i) => units[i].text)
+    .join(' ');
+  if (!out) out = flat.slice(0, max - 1) + '…';
+  else if (out.length < flat.length && !/[。！？…]$/.test(out)) out += '…';
+  if (out.length > max) out = out.slice(0, max - 1) + '…';
+  return out;
+}
+
+/** wps_help 列表摘要上限（2026-12-22 设计评审第 7 项：默认分页 30 / query 前 8 / 摘要 ≤40 字）。 */
+export const HELP_SUMMARY_MAX = 40;
+/** wps_help {app}（无 query、无显式 limit）默认每页条数。 */
+export const HELP_APP_DEFAULT_LIMIT = 30;
+/** wps_help {query}（无显式 limit）默认返回条数。 */
+export const HELP_QUERY_DEFAULT_LIMIT = 8;
+/** wps_help 显式 limit 的上限（与旧行为一致）。 */
+export const HELP_LIMIT_MAX = 500;
+
+/**
+ * wps_help 列表里的摘要：≤ max（默认 40）字符，且只要完整描述被截短就**必带 `…` 截断标记**。
+ * 选句仍复用 compactDescription（优先保留硬约束句），但不再让「恰好以句号收尾」的短摘要伪装成完整描述。
+ * 注意：匹配/排序（scoreToolHelpMatchExpanded）用的是完整 description，不经这里，摘要截断不影响排序。
+ */
+export function helpSummary(text: string, max = HELP_SUMMARY_MAX): string {
+  const flat = (text || '').replace(/\r\n?/g, '\n').replace(/\s+/g, ' ').trim();
+  if (flat.length <= max) return flat;
+  if (max <= 1) return flat.slice(0, Math.max(0, max));
+  let summary = compactDescription(flat, max);
+  if (summary.length < flat.length && !summary.endsWith('…')) {
+    summary = summary.replace(/[。！？；;，,、\s]+$/u, '');
+    if (summary.length >= max) summary = summary.slice(0, max - 1);
+    summary += '…';
+  }
+  if (summary.length > max) summary = summary.slice(0, max - 1) + '…';
+  return summary;
 }
 
 /**
@@ -214,27 +368,47 @@ export function scoreToolHelpMatch(
   const toolDescription = (description || '').toLowerCase();
   const phrase = (query || '').trim().toLowerCase();
   if (!phrase) return 0;
+  // summary = 描述的第一句/第一分句（到 。！？； 为止）。它是工具给自己的一句话定位，
+  // 比正文里举例/场景顺带提到的词更能说明「这个工具是干嘛的」。
+  const summaryMatch = /^[^。！？；;\n]*[。！？；;]?/.exec(toolDescription);
+  const summary = summaryMatch ? summaryMatch[0] : toolDescription;
 
   let score = 0;
-  if (toolName.includes(phrase)) score += 12;
+  // 1) 工具名：精确名 >> 前缀 > 子串。名字命中比描述里的顺带提及强得多。
+  if (toolName === phrase) score += 200;
+  else if (toolName.startsWith(phrase)) score += 70;
+  else if (toolName.includes(phrase)) score += 36;
+
+  // 2) 描述：首句命中 > 正文任意位置命中。
+  if (summary.includes(phrase)) score += 22;
   else if (toolDescription.includes(phrase)) score += 10;
 
+  // 3) token：名字里的 token 权重最高，其次是首句、正文。
   for (const token of tokens) {
     if (token.length < 2) continue;
-    if (toolName.includes(token)) score += 4;
+    if (toolName.includes(token)) score += 7;
+    else if (summary.includes(token)) score += 5;
     else if (toolDescription.includes(token)) score += 2;
   }
 
+  // 4) CJK 二元组路径：无空格中文查询（"关闭工作簿"）靠共享 bigram 命中。
   const cjk = [...phrase].filter((char) => /[\u3400-\u9fff]/.test(char));
   if (cjk.length >= 2) {
     const bigrams = new Set<string>();
     for (let i = 0; i + 1 < cjk.length; i++) bigrams.add(cjk[i] + cjk[i + 1]);
     let hits = 0;
+    let summaryHits = 0;
     for (const bigram of bigrams) {
-      if (toolName.includes(bigram) || toolDescription.includes(bigram)) hits++;
+      if (toolName.includes(bigram)) {
+        hits++;
+        summaryHits++;
+      } else if (toolDescription.includes(bigram)) {
+        hits++;
+        if (summary.includes(bigram)) summaryHits++;
+      }
     }
     const coverage = hits / bigrams.size;
-    if (coverage >= 0.5) score += 6 * coverage;
+    if (coverage >= 0.5) score += 8 * coverage + (summaryHits > 0 ? 2 : 0);
   }
 
   return score;
@@ -253,18 +427,52 @@ export const HELP_SYNONYMS: Record<string, string[]> = {
   '更新域': ['update fields', '更新域', '域', '刷新'],
   '奇偶页': ['odd even', '奇偶页', '页眉', 'header'],
   '页眉横线': ['header border', '页眉横线', '边框', '页眉'],
-  '文档比较': ['compare', '比较', '文档比较', '修订', '对比'],
+  '文档比较': ['compare', '比较', '文档比较', '修订', '对比', 'revision'],
   '标签': ['label', '标签', '邮件合并', '信封'],
   '信封': ['envelope', '信封', '标签', '邮件合并'],
   '席卡': ['label', '桌贴', '席卡', '邮件合并'],
   '内容控件': ['content control', '内容控件', '表单', '控件'],
-  '限制编辑': ['restrict editing', '限制编辑', '保护', '只读', '窗体'],
+  '限制编辑': ['restrict editing', '限制编辑', '保护', '只读', '窗体', 'protect', 'protection'],
   '字体嵌入': ['embed font', '字体嵌入', '嵌入'],
   '图片压缩': ['compress picture', '图片压缩', '压缩', '图片'],
   '隐藏页': ['hidden slide', '隐藏页', '隐藏幻灯片'],
   '备注页': ['notes page', '备注页', '备注'],
   '母版': ['master', '母版', '版式', 'layout'],
   '主题色': ['theme color', '主题色', '主题', 'theme'],
+  // 2026-12-20 审计 P1-10：中文单字/单词查询（保存/导出/格式/保护…）以前只有描述里的中文命中，
+  // 于是所有提及该词的工具并列同分。这里给常见动作/对象补英文词根，让「工具名里就带这个词根」的工具
+  // （save / export / format / protect / compare…）在评分里明确胜出；它们只作为加分项，不会让不相关工具命中。
+  '保存': ['save', '保存'],
+  '另存为': ['save as', '另存为'],
+  '打开': ['open', '打开'],
+  '关闭': ['close', '关闭'],
+  '新建': ['create', 'new', '新建'],
+  '创建': ['create', '创建'],
+  '导出': ['export', '导出'],
+  '导入': ['import', '导入'],
+  '删除': ['delete', 'remove', '删除'],
+  '查找': ['find', 'search', '查找'],
+  '替换': ['replace', '替换'],
+  '保护': ['protect', 'protection', 'lock', '保护'],
+  '比较': ['compare', '比较'],
+  '对比': ['compare', '对比'],
+  '修订': ['revision', 'track changes', '修订'],
+  '格式': ['format', '格式'],
+  '样式': ['style', '样式'],
+  '图表': ['chart', '图表'],
+  '图片': ['image', 'picture', '图片'],
+  '幻灯片': ['slide', '幻灯片'],
+  '页眉': ['header', '页眉'],
+  '页脚': ['footer', '页脚'],
+  '段落': ['paragraph', '段落'],
+  '表格': ['table', '表格'],
+  '批注': ['comment', '批注'],
+  '排序': ['sort', '排序'],
+  '筛选': ['filter', '筛选'],
+  '隐藏': ['hidden', 'hide', '隐藏'],
+  '打印': ['print', '打印'],
+  '公式': ['formula', '公式'],
+  '目录': ['toc', '目录'],
 };
 
 /** Expand a free-text query with the synonym groups it contains (deduplicated, original first). */
@@ -282,21 +490,56 @@ export function expandHelpQuery(query: string): string[] {
   return out;
 }
 
-/** Score a query with synonym expansion; best match across the original and expanded terms. */
+/**
+ * Score a query with synonym expansion（2026-12-20 审计 P1-10）。
+ *
+ * 旧实现取「原文与各扩展词得分中的最大值」：对「保存」这种原文只在描述里顺带出现的查询，
+ * 所有命中工具都是同一个分数，排序只能靠 hidden-first + 字母序。现在改为：
+ *   - 原文命中（工具名/首句/token/bigram）拿满分；
+ *   - 同义词扩展中最好的一个只按 60% 加分（`0.6 * bestExpanded`），作为「语义相关」的加权；
+ * 这样「工具名/首句就写着 save/export/format/protect/compare」的直达工具会稳定排前，
+ * 而只有扩展词能命中的工具仍能出现（原文得分为 0 时 `0.6 * expanded > 0`）。
+ */
 export function scoreToolHelpMatchExpanded(
   name: string,
   description: string,
   query: string,
   tokens: string[]
 ): number {
-  let best = scoreToolHelpMatch(name, description, query, tokens);
+  const original = scoreToolHelpMatch(name, description, query, tokens);
+  let bestExpanded = 0;
   for (const term of expandHelpQuery(query)) {
     if (term === query.trim().toLowerCase()) continue;
     const termTokens = tokenizeHelpQuery(term);
     const score = scoreToolHelpMatch(name, description, term, termTokens);
-    if (score > best) best = score;
+    if (score > bestExpanded) bestExpanded = score;
   }
-  return best;
+  if (original === 0 && bestExpanded === 0) return 0;
+  return original + bestExpanded * 0.6;
+}
+
+/**
+ * 查询词根（ASCII 同义词/token，规范化成无分隔小写）：用于同分排序时判断「工具名里是否就带查询词根」。
+ * 中文词根本身无法在英文工具名里做子串匹配，由评分里的中文 bigram/描述命中处理。
+ */
+export function helpQueryNameRoots(query: string): string[] {
+  const roots = new Set<string>();
+  for (const term of expandHelpQuery(query)) {
+    const normalized = term.toLowerCase().replace(/[\s_-]+/g, '');
+    if (normalized.length >= 3 && /^[a-z0-9]+$/.test(normalized)) roots.add(normalized);
+  }
+  for (const token of tokenizeHelpQuery(query)) {
+    const normalized = token.toLowerCase().replace(/[\s_-]+/g, '');
+    if (normalized.length >= 3 && /^[a-z0-9]+$/.test(normalized)) roots.add(normalized);
+  }
+  return [...roots];
+}
+
+/** 工具名（去分隔小写）是否包含任一词根。 */
+export function helpNameMatchesQueryRoot(name: string, roots: string[]): boolean {
+  if (!roots.length) return false;
+  const flattened = (name || '').toLowerCase().replace(/[\s_-]+/g, '');
+  return roots.some((root) => flattened.includes(root));
 }
 
 /** Scenario entry: a natural-language task -> the tools + recipe that implement it. */
@@ -315,9 +558,11 @@ export const HELP_SCENARIOS: HelpScenarioHint[] = [
   { keywords: ['透视表', '透视'], tools: ['wps_excel_create_pivot_table', 'wps_excel_get_pivot_tables', 'wps_excel_refresh_pivot_tables'], recipe: 'skills/wps-excel/SKILL.md' },
   { keywords: ['条件格式', '整行变色'], tools: ['wps_excel_set_conditional_format', 'wps_excel_get_conditional_formats'], recipe: 'skills/wps-excel/SKILL.md' },
   { keywords: ['打印', '打印预览', '页眉页脚'], tools: ['wps_excel_set_sheet_page_setup', 'wps_excel_set_sheet_print_titles', 'wps_excel_set_sheet_header_footer'], recipe: 'skills/wps-excel/SKILL.md' },
-  { keywords: ['跨应用', 'excel到ppt', '数据到ppt', '汇报'], tools: ['wps_ppt_insert_ppt_chart', 'wps_ppt_set_ppt_chart_data'], recipe: 'skills/wps-office-next/recipes/cross-app-report.md' },
-  { keywords: ['文档比较', '两版', '对比'], tools: ['wps_word_get_revisions'], recipe: 'skills/wps-word/SKILL.md', note: '当前无 compareDocuments 工具，先按"比较结果修订"处理或人工比较' },
-  { keywords: ['限制编辑', '只读', '保护'], tools: [], recipe: 'skills/wps-word/SKILL.md', note: 'Word 侧尚无 protect/restrict 工具；可先用文件只读或交付 PDF' },
+  // 2026-12-22：原工具（insert_ppt_chart / set_ppt_chart_data）都不是广告直达工具，且当前
+  // cross-app-report.md 配方实际走的是「读源 → 建目的 → 写幻灯片」，这里改为配方的已广告直达工具。
+  { keywords: ['跨应用', 'excel到ppt', '数据到ppt', '汇报'], tools: ['wps_excel_read_range', 'wps_ppt_add_slide', 'wps_ppt_set_slide_content'], recipe: 'skills/wps-office-next/recipes/cross-app-report.md' },
+  { keywords: ['文档比较', '两版', '对比'], tools: ['wps_word_compare_documents', 'wps_word_get_revisions'], recipe: 'skills/wps-word/SKILL.md', note: '两版 Word 比较用 wps_word_compare_documents（结果另存）；只想看已有修订轨迹用 wps_word_get_revisions。' },
+  { keywords: ['限制编辑', '只读', '保护'], tools: ['wps_word_protect', 'wps_word_get_protection'], recipe: 'skills/wps-word/SKILL.md', note: 'Word 保护/限制编辑用 wps_word_protect（readOnly / comments / revisions / forms）与 wps_word_get_protection；忘记密码不可解。' },
 ];
 
 /** Return scenario hints matching a user query. */

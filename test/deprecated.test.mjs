@@ -62,8 +62,13 @@ check('the canonical name still resolves', !canonical.isErr && /wps_excel_set_zo
 // （2026-10-11 实测：CI 上 7 PASS / 3 FAIL，全红）。
 const wpsBase = join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'Kingsoft', 'WPS Office');
 const wpsInstalled = existsSync(wpsBase) && readdirSync(wpsBase).some((d) => /^\d+\.\d+/.test(d));
-if (!wpsInstalled) {
-  console.log('SKIP canonical-oracle checks (no WPS Office install on this machine: ' + wpsBase + ')');
+// FIXES 129: this file is in STATIC_TESTS, but the canonical-oracle block below opens a real scratch
+// workbook in the user's WPS and changes its zoom. When run through scripts/run-static-tests.mjs
+// (WPS_OFFICE_STATIC=1) keep only the pure alias/table checks; a direct `node test/deprecated.test.mjs`
+// or the full WPS suite still runs the live oracle.
+const staticRun = process.env.WPS_OFFICE_STATIC === '1';
+if (staticRun || !wpsInstalled) {
+  console.log('SKIP canonical-oracle checks (' + (staticRun ? 'static run: no WPS side effects' : 'no WPS Office install on this machine: ' + wpsBase) + ')');
 } else {
   const scratch = await call('wps_call', { tool: 'wps_excel_create_workbook', args: {} });
   check('a scratch workbook opened for the canonical probe', !scratch.isErr, scratch.text.slice(0, 80));
@@ -74,8 +79,11 @@ if (!wpsInstalled) {
   await call('wps_call', { tool: 'wps_excel_close_workbook', args: { save: false } });
 }
 
-const status = await call('wps_status', {});
-check('wps_status no longer reports a deprecated-alias count', !/deprecatedTools/.test(status.text), status.text.slice(0, 90));
+if (!staticRun) {
+  // wps_status starts the resident COM host (and writes the user lease), so it is not a static check.
+  const status = await call('wps_status', {});
+  check('wps_status no longer reports a deprecated-alias count', !/deprecatedTools/.test(status.text), status.text.slice(0, 90));
+}
 
 // static: the alias table and its consumers are gone for good
 check('the alias module is gone from src', !existsSync('mcp/src/tools/deprecated.ts'), 'mcp/src/tools/deprecated.ts');

@@ -44,13 +44,15 @@ const ALLOWLIST = {
     "try { $openCount = [int]$excel.Workbooks.Count } catch { }": { count: 2, reason: "Get-WorksheetByParam / Resolve-Worksheet: count open workbooks to warn about an ambiguous active target; skip the warning if the count cannot be read" },
   },
   "host/wps-com-host.ps1": {
-    "} catch { }": { count: 1, reason: "Update-HostState: bookkeeping must never take an action down" },
+    "} catch { }": { count: 2, reason: "Update-HostState: bookkeeping must never take an action down; FIXES 131: reading the internal target expectation is best effort, a missing/unreadable key means no expectation (the active target is still checked by the bridge resolvers)" },
     "try { Stop-Process -Id ([int]$state.hostPid) -Force -ErrorAction SilentlyContinue } catch { }": { count: 1, reason: "Acquire-HostMutex: stopping the stale host is best effort" },
     "try { if ($mutex.WaitOne(5000)) { return $mutex } } catch [System.Threading.AbandonedMutexException] { return $mutex } catch { }": { count: 1, reason: "Acquire-HostMutex: takeover failure ends in refusing to start, which the caller reports" },
     "try { $null = Invoke-WpsAction -Action '__warmup' -Params '{}' } catch { }": { count: 1, reason: "warmup is an optimisation; the first real call pays the JIT cost if it fails" },
     "try { $null = Close-WpsAppsStartedByUs } catch { }": { count: 1, reason: "FIXES 65 exit net: releasing our own WPS instances must never turn a clean EOF exit into a crash" },
     "try { $null = Invoke-WpsOrphanReclaim } catch { }": { count: 1, reason: "FIXES 66 reclaim is best effort; a failed reclaim must never stop the host from serving" },
     "try { $null = Save-WpsOwnedApps } catch { }": { count: 1, reason: "A4: refreshing the owned-instances record after each action keeps the reclaim-time identity check current; bookkeeping must never fail the action" },
+    "try { $req.params.PSObject.Properties.Remove('__targetApp') } catch { }": { count: 1, reason: "FIXES 131: internal target keys are stripped before the bridge sees them; if stripping fails the unknown-key guard rejects the request (fail closed)" },
+    "try { $req.params.PSObject.Properties.Remove('__targetName') } catch { }": { count: 1, reason: "FIXES 131: same as __targetApp - fail closed through the bridge's unknown-key guard" },
   },
 };
 

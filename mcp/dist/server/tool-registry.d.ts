@@ -5,6 +5,12 @@
  * Tool注册管理 - 老王的Tool管理系统
  * 所有Tool都得在这儿注册，不注册的Tool就是野鸡Tool
  * 这个设计遵循OCP原则：扩展开放，修改关闭
+ *
+ * 2026-12-22（runtime）：
+ *   - 进入 handler 之前统一做能力边界裁决（server/capability.ts；wps_call/wps_batch 内层递归到
+ *     registry.callTool，因此自动被同一道门拦住）；
+ *   - 失败结果统一带稳定 `errorCode`（server/result-envelope.ts 的 errorCodeFor；显式 errorCode 优先）；
+ *   - 收集到的 warnings 另挂到 `result.warnings`（structuredContent.warnings 用；正文不变）。
  */
 import { ToolDefinition, ToolHandler, RegisteredTool, ToolCallRequest, ToolCallResult, ToolCategory, ListToolsResponse } from '../types/tools';
 /**

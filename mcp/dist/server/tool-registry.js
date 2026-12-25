@@ -6,6 +6,12 @@
  * Tool注册管理 - 老王的Tool管理系统
  * 所有Tool都得在这儿注册，不注册的Tool就是野鸡Tool
  * 这个设计遵循OCP原则：扩展开放，修改关闭
+ *
+ * 2026-12-22（runtime）：
+ *   - 进入 handler 之前统一做能力边界裁决（server/capability.ts；wps_call/wps_batch 内层递归到
+ *     registry.callTool，因此自动被同一道门拦住）；
+ *   - 失败结果统一带稳定 `errorCode`（server/result-envelope.ts 的 errorCodeFor；显式 errorCode 优先）；
+ *   - 收集到的 warnings 另挂到 `result.warnings`（structuredContent.warnings 用；正文不变）。
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.registerTool = exports.toolRegistry = exports.ToolRegistry = void 0;
@@ -16,8 +22,128 @@ const logger_1 = require("../utils/logger");
 const tool_warnings_1 = require("../utils/tool-warnings");
 const fault_inject_1 = require("../utils/fault-inject");
 const arg_shape_1 = require("./arg-shape");
+const capability_1 = require("./capability");
+const result_envelope_1 = require("./result-envelope");
 const error_1 = require("../utils/error");
 const logger = (0, logger_1.createChildLogger)('ToolRegistry');
+function collectJsonStrings(value, sink = []) {
+    if (typeof value === 'string') {
+        sink.push(value);
+    }
+    else if (Array.isArray(value)) {
+        for (const item of value)
+            collectJsonStrings(item, sink);
+    }
+    else if (value !== null && typeof value === 'object') {
+        for (const item of Object.values(value))
+            collectJsonStrings(item, sink);
+    }
+    return sink;
+}
+/** 只在正文看起来像 JSON 时尝试解析（纯文本里的 `{` 不应让判重报错）。 */
+function parseBodyJson(text) {
+    const trimmed = (text || '').trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('['))
+        return { ok: false };
+    try {
+        return { ok: true, value: JSON.parse(trimmed) };
+    }
+    catch {
+        return { ok: false };
+    }
+}
+/** 一段正文是否已经承载了某条说明：原文子串命中，或解析后的任意字符串值包含它。 */
+function bodyCarriesMessage(text, message) {
+    if (typeof text !== 'string' || !message)
+        return false;
+    if (text.includes(message))
+        return true;
+    const parsed = parseBodyJson(text);
+    if (!parsed.ok)
+        return false;
+    return collectJsonStrings(parsed.value).some((value) => value.includes(message));
+}
+/** 把说明合并进已解析的 JSON 值；对象直接加字段，数组/标量包一层 `{ data, notes, … }`，始终是合法 JSON。 */
+function annotateJsonValue(value, kind, missing, note, headline) {
+    const noteText = note.replace(/^\n+/, '').trim();
+    const addNote = (obj) => {
+        const existingNotes = Array.isArray(obj.notes)
+            ? obj.notes.filter((item) => typeof item === 'string')
+            : [];
+        if (!existingNotes.some((item) => item.includes(noteText)))
+            existingNotes.push(noteText);
+        obj.notes = existingNotes;
+    };
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        const obj = { ...value };
+        const field = kind === 'warnings' ? 'warnings' : 'shortfalls';
+        const rawExisting = obj[field];
+        const existing = Array.isArray(rawExisting)
+            ? rawExisting
+            : typeof rawExisting === 'string' && rawExisting.trim()
+                ? [rawExisting]
+                : [];
+        const existingText = collectJsonStrings(existing);
+        const additions = missing.filter((item) => !existingText.some((text) => text.includes(item)));
+        obj[field] = [...existing, ...additions];
+        if (kind === 'shortfalls') {
+            obj.partial = true;
+            if (typeof obj.error !== 'string' || !obj.error.trim()) {
+                obj.error = headline || 'partial: ' + missing.join('; ');
+            }
+            // 桥的 Output-Json 会同步翻 success；这里对返回 JSON 的第一方工具做同样的事，避免正文自相矛盾。
+            if (obj.success === true)
+                obj.success = false;
+        }
+        addNote(obj);
+        return obj;
+    }
+    // JSON 数组 / 标量：不能加字段，也不能拼纯文本；包一层保留原值。
+    const wrapper = { data: value };
+    if (kind === 'warnings') {
+        wrapper.warnings = [...missing];
+    }
+    else {
+        wrapper.shortfalls = [...missing];
+        wrapper.partial = true;
+        wrapper.error = headline || 'partial: ' + missing.join('; ');
+    }
+    addNote(wrapper);
+    return wrapper;
+}
+/** 把附注写进结果内容：JSON 正文走字段合并；纯文本走原样追加（保留旧文案与位置）。 */
+function attachNoteToContent(content, kind, missing, note, headline) {
+    const blocks = Array.isArray(content) ? content : [];
+    const targetIndex = blocks.findIndex((block) => block.type === 'text' && typeof block.text === 'string');
+    if (targetIndex < 0) {
+        // 没有任何文本块：补一个独立说明块（不覆盖图片/资源块）。
+        return [{ type: 'text', text: kind === 'warnings' ? note.trim() : (headline || '') + note }, ...blocks];
+    }
+    if (kind === 'shortfalls') {
+        const first = blocks[targetIndex];
+        const parsed = parseBodyJson(first.text ?? '');
+        if (!parsed.ok) {
+            // 纯文本：保持旧行为——把所有文本块合并后追加「未生效（N 条…）」。
+            const body = blocks
+                .filter((b) => b.type === 'text' && typeof b.text === 'string')
+                .map((b) => b.text)
+                .join('\n')
+                .trim();
+            return [{ type: 'text', text: (body || headline || '') + note }];
+        }
+        const annotated = annotateJsonValue(parsed.value, kind, missing, note, headline);
+        return blocks.map((block, index) => index === targetIndex ? { ...block, text: JSON.stringify(annotated) } : block);
+    }
+    // warnings：第一块文本是 JSON 就合并字段；否则在它末尾追加（旧行为）。
+    const target = blocks[targetIndex];
+    const raw = target.text ?? '';
+    const parsed = parseBodyJson(raw);
+    if (parsed.ok) {
+        const annotated = annotateJsonValue(parsed.value, kind, missing, note);
+        return blocks.map((block, index) => index === targetIndex ? { ...block, text: JSON.stringify(annotated) } : block);
+    }
+    return blocks.map((block, index) => (index === targetIndex ? { ...block, text: raw + note } : block));
+}
 /**
  * Tool注册表 - 单例模式，全局唯一
  */
@@ -131,6 +257,19 @@ class ToolRegistry {
         if (!tool) {
             throw new error_1.ToolNotFoundError(name);
         }
+        // 能力边界：只读模式/逃生舱禁用时，在参数校验与 handler 之前统一裁决。
+        // 拒绝是正常 ToolCallResult（isError:true），带稳定 errorCode；文案含模式/工具/下一步。
+        const capability = (0, capability_1.checkCapability)(name, args);
+        if (!capability.allowed) {
+            logger.warn(`Tool call denied by capability policy: ${name}`, { id, code: capability.code });
+            return {
+                id,
+                success: false,
+                content: [{ type: 'text', text: capability.message }],
+                error: capability.message,
+                errorCode: capability.code,
+            };
+        }
         try {
             // 验证参数
             this.validateArguments(tool.definition, args);
@@ -153,13 +292,25 @@ class ToolRegistry {
             const { value: result, warnings, shortfalls } = await (0, tool_warnings_1.runWithWarningCollector)(() => tool.handler(args));
             const withWarnings = this.attachWarnings(result, warnings);
             // R11 不变量：success === true ⟺ 调用方要求的事**全部生效**
-            const finalResult = shortfalls.length ? this.applyShortfalls(withWarnings, shortfalls, name) : withWarnings;
+            let finalResult = shortfalls.length ? this.applyShortfalls(withWarnings, shortfalls, name) : withWarnings;
+            // 收集到的 warnings 原文另挂在结果上：structuredContent.warnings 用，不影响正文。
+            if (warnings.length)
+                finalResult = { ...finalResult, warnings: [...warnings] };
+            // 失败结果统一补稳定错误码（显式 errorCode 优先；shortfall 归 SHORTFALL；其余按文案映射）。
+            if (!finalResult.success)
+                finalResult = { ...finalResult, errorCode: (0, result_envelope_1.resultErrorCode)(finalResult) };
             if (fault === 'timeout') {
                 // 动作已经执行完（可能已落盘），但调用方只看到"状态未知"—— 模型必须自己核对再决定是否重试。
                 const label = typeof args?.tool === 'string' ? args.tool : name;
                 const message = (0, fault_inject_1.injectedTimeoutText)(label);
                 logger.info(`Fault injected (timeout after execution): ${name}`, { id });
-                return { id, success: false, content: [{ type: 'text', text: message }], error: message };
+                return {
+                    id,
+                    success: false,
+                    content: [{ type: 'text', text: message }],
+                    error: message,
+                    errorCode: (0, result_envelope_1.errorCodeFor)(message),
+                };
             }
             const duration = Date.now() - startTime;
             logger.info(`Tool executed: ${name}`, { id, duration, success: finalResult.success, warnings: warnings.length, shortfalls: shortfalls.length });
@@ -177,6 +328,7 @@ class ToolRegistry {
                     success: false,
                     content: [{ type: 'text', text: error.message }],
                     error: error.message,
+                    errorCode: (0, result_envelope_1.errorCodeForError)(error),
                 };
             }
             const execError = new error_1.ToolExecutionError(name, error instanceof Error ? error : new Error(String(error)));
@@ -186,6 +338,7 @@ class ToolRegistry {
                 success: false,
                 content: [{ type: 'text', text: execError.message }],
                 error: execError.message,
+                errorCode: (0, result_envelope_1.errorCodeForError)(execError),
             };
         }
     }
@@ -203,23 +356,26 @@ class ToolRegistry {
             '）' +
             shortfalls.join('；') +
             '下一步：按上面的条目修正参数或前置条件后重试；已经生效的部分见正文。';
-        const note = '\n\n未生效（' + shortfalls.length + ' 条，其余已生效）：\n' + shortfalls.map((s) => '- ' + s).join('\n');
-        const body = (result.content ?? [])
-            .filter((b) => b.type === 'text' && typeof b.text === 'string')
-            .map((b) => b.text)
-            .join('\n')
-            .trim();
+        const content = result.content ?? [];
+        const textBlocks = content.filter((b) => b.type === 'text' && typeof b.text === 'string');
         // 直通工具（wps_call / wps_execute_method / wps_batch）的正文就是桥的**原始 JSON**，
-        // 契约是「原样透传」——那种情况下正文里已经带着 shortfalls 字段，**一个字都不能改**
-        // （改了会让调用方的 JSON.parse 失败）。只改判结论，不动内容。
-        const alreadyVerbatim = shortfalls.every((s) => body.includes(s));
+        // 契约是「原样透传」——JSON 里已带着 shortfalls 时（哪怕文案含引号/换行，JSON 里是转义形式）
+        // **一个字都不能改**，只改判结论。判重先 JSON.parse 再递归看字符串值，不再用 body.includes。
+        const missing = shortfalls.filter((s) => !textBlocks.some((b) => bodyCarriesMessage(b.text, s)));
+        const alreadyVerbatim = missing.length === 0;
+        const note = '\n\n未生效（' + (alreadyVerbatim ? shortfalls.length : missing.length) + ' 条，其余已生效）：\n' +
+            (alreadyVerbatim ? shortfalls : missing).map((s) => '- ' + s).join('\n');
+        const nextContent = alreadyVerbatim
+            ? content
+            : attachNoteToContent(content, 'shortfalls', missing, note, headline);
         return {
             ...result,
             success: false,
             error: headline,
             partial: true,
             shortfalls,
-            content: alreadyVerbatim ? result.content : [{ type: 'text', text: (body || headline) + note }],
+            errorCode: 'SHORTFALL',
+            content: nextContent,
         };
     }
     /**
@@ -229,18 +385,17 @@ class ToolRegistry {
     attachWarnings(result, warnings) {
         if (!warnings.length)
             return result;
-        const missing = warnings.filter((w) => !result.content.some((block) => block.type === 'text' && typeof block.text === 'string' && block.text.includes(w)));
+        const content = result.content ?? [];
+        const textBlocks = content.filter((block) => block.type === 'text' && typeof block.text === 'string');
+        const missing = warnings.filter((w) => !textBlocks.some((block) => bodyCarriesMessage(block.text, w)));
         if (!missing.length)
             return result;
         const note = '\n\n注意（' + missing.length + ' 条，主操作已完成，但其中某些步骤没有成功）：\n' +
             missing.map((w) => '- ' + w).join('\n');
-        if (!result.content.length) {
+        if (!content.length) {
             return { ...result, content: [{ type: 'text', text: note.trim() }] };
         }
-        return {
-            ...result,
-            content: result.content.map((block, index) => index === 0 && block.type === 'text' ? { ...block, text: (block.text ?? '') + note } : block),
-        };
+        return { ...result, content: attachNoteToContent(content, 'warnings', missing, note) };
     }
     /**
      * 验证参数 - 必填 / 未知键 / 形状（**递归**，见 ./arg-shape）。

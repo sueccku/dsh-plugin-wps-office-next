@@ -58,7 +58,7 @@ check('the appended row really landed in the sheet', row5.includes('West') && ro
 
 // ---- 独立 oracle ①：建表 + 加行之后，读磁盘上的 xlsx ----
 const LO1 = resolve('test/.artifacts/list-object-1.xlsx');
-check('workbook saved for independent verification (1)', ok(await viaCall('wps_common_save_as', { outputPath: LO1, format: 'xlsx' })), '');
+check('workbook saved for independent verification (1)', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: LO1, format: 'xlsx' })), '');
 const t1 = xlsxTables(LO1);
 check('oracle can read the table out of the file', !!t1 && !!t1.Sales, JSON.stringify(Object.keys(t1 || {})));
 if (t1 && t1.Sales) {
@@ -102,7 +102,7 @@ check('resize_list_object without range is rejected', !ok(resizeNoRange), '');
 
 // ---- 独立 oracle ②：改名 + 调整范围 + 样式之后，文件里到底是什么 ----
 const LO2 = resolve('test/.artifacts/list-object-2.xlsx');
-check('workbook saved for independent verification (2)', ok(await viaCall('wps_common_save_as', { outputPath: LO2, format: 'xlsx' })), '');
+check('workbook saved for independent verification (2)', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: LO2, format: 'xlsx' })), '');
 const t2 = xlsxTables(LO2);
 check('file says the table was renamed (old name gone)', !!t2 && !!t2.SalesData && !t2.Sales, JSON.stringify(Object.keys(t2 || {})));
 if (t2 && t2.SalesData) {
@@ -119,7 +119,7 @@ check('unlist kept the data', kept.includes('East') && kept.includes('West'), ke
 
 // ---- 独立 oracle ③：转回区域之后 —— 文件里**真的不再有表**，而数据一格不少 ----
 const LO3 = resolve('test/.artifacts/list-object-3.xlsx');
-check('workbook saved for independent verification (3)', ok(await viaCall('wps_common_save_as', { outputPath: LO3, format: 'xlsx' })), '');
+check('workbook saved for independent verification (3)', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: LO3, format: 'xlsx' })), '');
 const t3 = xlsxTables(LO3);
 check('file says no table remains after unlist', !!t3 && Object.keys(t3).length === 0, JSON.stringify(t3));
 const v3 = xlsx(LO3, 'A1:C4');

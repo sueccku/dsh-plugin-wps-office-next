@@ -90,7 +90,7 @@ check("format did not leak to the active sheet", !String((await info("A1", "Alph
 const SO = resolvePath("test/.artifacts/sheet-ops.xlsx");
 rmSync(SO, { force: true });
 mkdirSync(dirname(SO), { recursive: true });
-const soSaved = await call("wps_common_save_as", { outputPath: SO, format: "xlsx" });
+const soSaved = await call("wps_common_save_as", { overwrite: true, outputPath: SO, format: "xlsx" });
 check("workbook saved for independent verification", ok(soSaved), text(soSaved).replace(/\s+/g, " ").slice(0, 90));
 const soProps = xlsxProps(SO);
 const diskOrder = soProps ? Object.keys(soProps) : [];

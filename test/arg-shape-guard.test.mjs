@@ -1,10 +1,13 @@
 // P2: the tool registry rejects arguments whose *shape* cannot work (an array or object where a scalar
-// is declared, or the other way round) before the handler ever reaches WPS. Scalar-to-scalar stays
+// is declared, or the other way round) before the handler ever reaches WPS. string↔number stays
 // permissive on purpose: the bridge and COM coerce 42 and "42" alike (spec declares value: string), so
-// strict JSON typing would only reject calls that work today. Enum values stay the bridge's business
-// (unknown paperSize / unknown borderStyle ... are asserted in the bridge tests).
+// strict JSON typing would only reject calls that work today. boolean is strict (2026-12-19 audit
+// P1-1): PowerShell [bool]'false' is true, so "false"/0 must be rejected at the registry instead of
+// silently flipping a safety switch. Enum values stay the bridge's business (unknown paperSize /
+// unknown borderStyle ... are asserted in the bridge tests).
 // Run: node test/arg-shape-guard.test.mjs
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const child = spawn(process.execPath, ["mcp/dist/index.js"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
 let buf = "";
@@ -37,12 +40,25 @@ const objCalls = await call("wps_batch", { calls: { tool: "wps_excel_read_range"
 check("array parameter rejects an object", shapeRejected(objCalls), text(objCalls).replace(/\s+/g, " ").slice(0, 110));
 
 // The guard must not fire on ordinary scalar calls: value: 42 is legal today.
-const scalar = await call("wps_excel_set_cell_value", { sheet: "Sheet1", row: 10, col: 1, value: 42 });
-check("scalar parameter is not shape-checked", !shapeRejected(scalar), text(scalar).replace(/\s+/g, " ").slice(0, 110));
-
-// And a well-formed call is untouched by the guard (whether WPS answers or not).
-const good = await call("wps_excel_read_range", { range: "A1" });
-check("well-formed call passes the guard", !shapeRejected(good), text(good).replace(/\s+/g, " ").slice(0, 110));
+// FIXES 130: under run-static-tests.mjs (WPS_OFFICE_STATIC=1) these two "valid call" probes must
+// NOT reach the handler - wps_excel_set_cell_value would write A4/scalar into the user's active
+// workbook just to prove the guard lets it through. Ask the pure validator instead.
+if (process.env.WPS_OFFICE_STATIC === "1") {
+  const mod = await import("../mcp/dist/server/arg-shape.js");
+  const findArgumentProblem = mod.findArgumentProblem || (mod.default && mod.default.findArgumentProblem);
+  const defs = JSON.parse(readFileSync("spec/tool-definitions.json", "utf8"));
+  const schemaOf = (name) => defs.find((t) => t.name === name).inputSchema;
+  const scalarProblem = findArgumentProblem(schemaOf("wps_excel_set_cell_value"), { sheet: "Sheet1", row: 10, col: 1, value: 42 });
+  check("scalar parameter is not shape-checked", scalarProblem === null, "direct validator: " + JSON.stringify(scalarProblem));
+  const goodProblem = findArgumentProblem(schemaOf("wps_excel_read_range"), { range: "A1" });
+  check("well-formed call passes the guard", goodProblem === null, "direct validator: " + JSON.stringify(goodProblem));
+} else {
+  const scalar = await call("wps_excel_set_cell_value", { sheet: "Sheet1", row: 10, col: 1, value: 42 });
+  check("scalar parameter is not shape-checked", !shapeRejected(scalar), text(scalar).replace(/\s+/g, " ").slice(0, 110));
+  // And a well-formed call is untouched by the guard (whether WPS answers or not).
+  const good = await call("wps_excel_read_range", { range: "A1" });
+  check("well-formed call passes the guard", !shapeRejected(good), text(good).replace(/\s+/g, " ").slice(0, 110));
+}
 
 // Missing required parameters keep their own wording from before the guard existed.
 const missing = await call("wps_excel_read_range", {});
@@ -79,6 +95,21 @@ check(
   text(nestedShape).replace(/\s+/g, " ").slice(0, 140)
 );
 
+// ---- 2026-12-19 审计 P1-1：boolean 只收真正的 JSON 布尔，安全开关不能被字符串/数字悄悄打开 ----
+// 注册层在 handler 之前就拒绝，所以这两条不会启动宿主或触发 WPS。
+const stringBool = await call("wps_convert_to_pdf", { outputPath: "x.pdf", openAfterExport: "false" });
+check(
+  "a string boolean is rejected for openAfterExport (expected boolean, got string)",
+  /参数 openAfterExport 的形状不对：需要 boolean，实际收到 string/.test(text(stringBool)),
+  text(stringBool).replace(/\s+/g, " ").slice(0, 140)
+);
+const numericBool = await call("wps_common_save_as", { overwrite: true, outputPath: "x.docx", createDirs: 0 });
+check(
+  "a numeric boolean is rejected for createDirs (expected boolean, got number)",
+  /参数 createDirs 的形状不对：需要 boolean，实际收到 number/.test(text(numericBool)),
+  text(numericBool).replace(/\s+/g, " ").slice(0, 140)
+);
+
 const nestedUnknown = await call("wps_word_set_font", { range: { start: 0, end: 5, unit: "chars" } });
 check(
   "a nested unknown key is rejected (range.unit) and lists the accepted keys",
@@ -93,13 +124,26 @@ check(
   text(nestedMissingEnd).replace(/\s+/g, " ").slice(0, 140)
 );
 
-// 合法嵌套值不能被守卫误伤（后续走到主机/WPS 与否都不影响这一条：只断言不是"形状/未知/缺必填"）。
-const nestedOk = await call("wps_excel_write_range", { range: "A1:B1", data: [["a", "b"]] });
-check(
-  "a well-formed nested argument passes the guard",
-  !/的形状不对|未知参数|Missing required parameter/.test(text(nestedOk)),
-  text(nestedOk).replace(/\s+/g, " ").slice(0, 120)
-);
+// 合法嵌套值不能被守卫误伤（只断言不是"形状/未知/缺必填"）。
+// FIXES 129: under run-static-tests.mjs (WPS_OFFICE_STATIC=1) call the pure validator directly.
+// The live path used to forward this valid write to a real handler and write A1:B1 in the user's
+// active workbook just to prove the guard let it through.
+let nestedOkPass = false;
+let nestedOkDetail = "";
+if (process.env.WPS_OFFICE_STATIC === "1") {
+  const mod = await import("../mcp/dist/server/arg-shape.js");
+  const findArgumentProblem = mod.findArgumentProblem || (mod.default && mod.default.findArgumentProblem);
+  const defs = JSON.parse(readFileSync("spec/tool-definitions.json", "utf8"));
+  const def = defs.find((t) => t.name === "wps_excel_write_range");
+  const problem = findArgumentProblem(def.inputSchema, { range: "A1:B1", data: [["a", "b"]] });
+  nestedOkPass = problem === null;
+  nestedOkDetail = "direct validator: " + (problem ? JSON.stringify(problem) : "accepted");
+} else {
+  const nestedOk = await call("wps_excel_write_range", { range: "A1:B1", data: [["a", "b"]] });
+  nestedOkPass = !/的形状不对|未知参数|Missing required parameter/.test(text(nestedOk));
+  nestedOkDetail = text(nestedOk).replace(/\s+/g, " ").slice(0, 120);
+}
+check("a well-formed nested argument passes the guard", nestedOkPass, nestedOkDetail);
 
 child.kill();
 const failed = results.filter((r) => !r.ok).length;

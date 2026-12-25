@@ -59,7 +59,7 @@ const unsavedText = text(await call('wps_excel_get_sheet_info', {}));
 check('A4: an unsaved workbook honestly says it has no disk path', /工作簿路径: \(尚未保存到磁盘\)/.test(unsavedText), unsavedText.replace(/\s+/g, ' ').slice(0, 140));
 check('A4: an unsaved workbook still reports its name', /工作簿: \S+/.test(unsavedText), unsavedText.split('\n')[0]);
 
-check('workbook saved to a scratch path', ok(await call('wps_common_save_as', { outputPath: XLSX })), '');
+check('workbook saved to a scratch path', ok(await call('wps_common_save_as', { overwrite: true, outputPath: XLSX })), '');
 const infoText = text(await call('wps_excel_get_sheet_info', {}));
 check('A4: get_sheet_info reports workbookPath', /工作簿路径: .+\\/.test(infoText), infoText.replace(/\s+/g, ' ').slice(0, 160));
 check('A4: the reported path is the file we saved', infoText.includes(XLSX), infoText.replace(/\s+/g, ' ').slice(0, 200));
@@ -76,7 +76,7 @@ await closeAll('closeWorkbook', 'et');
 await closeAll('closePresentation', 'wpp');
 check('scratch presentation created', ok(await call('wps_ppt_create_presentation', {})), '');
 check('one slide added', ok(await call('wps_ppt_add_slide', { layout: 'blank' })), '');
-check('presentation saved to a scratch path', ok(await call('wps_common_save_as', { outputPath: PPTX })), '');
+check('presentation saved to a scratch path', ok(await call('wps_common_save_as', { overwrite: true, outputPath: PPTX })), '');
 const pinfoText = text(await call('wps_ppt_get_slide_info', { slideIndex: 1 }));
 check('A4: get_slide_info reports the presentation name', /演示文稿: \S+/.test(pinfoText), pinfoText.replace(/\s+/g, ' ').slice(0, 140));
 check('A4: get_slide_info reports the presentation path', pinfoText.includes(PPTX), pinfoText.replace(/\s+/g, ' ').slice(0, 200));
@@ -98,7 +98,7 @@ for (let i = 0; i < 10; i++) {
 }
 check('word document created', ok(await call('wps_word_create_document', {})), '');
 check('word text seeded', ok(await call('wps_word_insert_text', { text: '身份探针' })), '');
-check('document saved to a scratch path', ok(await call('wps_common_save_as', { outputPath: DOCX })), '');
+check('document saved to a scratch path', ok(await call('wps_common_save_as', { overwrite: true, outputPath: DOCX })), '');
 const winfoText = text(await call('wps_word_get_active_document', {}));
 check('A4: get_active_document reports the name', /当前文档: \S+/.test(winfoText), winfoText.replace(/\s+/g, ' ').slice(0, 140));
 check('A4: get_active_document reports the path', winfoText.includes(DOCX), winfoText.replace(/\s+/g, ' ').slice(0, 200));

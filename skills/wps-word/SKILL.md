@@ -6,13 +6,29 @@ whenToUse: 任务针对文档、段落、标题、样式、字符格式、页眉
 
 # WPS 文字
 
-共享的执行协议（目标确认、保存策略、验证与失败分流）见 `wps-office-next` 技能；
-本节是文字特有的决策与流程。**应用技能可能被单独加载**，所以关键规则在本文件里也写了一遍。
+共享的执行协议（目标绑定、只读/保存/覆盖、失败分流）见 `wps-office-next` 技能；下面「安全卡」由共享源生成，**本技能单独加载时同样自包含**；其余是文字特有的决策与流程。
 
 <!-- GENERATED:advertised:start -->
 本应用注册 **75** 个工具，standard 档直接广告 **30** 个；
 完整工具表与按任务分组索引见同目录 `reference.md`（未广告的用 `wps_call`）。
 <!-- GENERATED:advertised:end -->
+
+<!-- GENERATED:safety:start -->
+## 安全卡（共享）
+
+> 四个技能共用；由 `scripts/gen-skill-tools.mjs` 从 `skills/_shared/safety-card.md` 注入，单独加载任一应用技能时同样完整。细则见 `wps-office-next` 技能。
+
+- **体检与身份**：`wps_status` 只在开场/连接/版本体检时调用一次即可（可选）。编辑前先读目标身份（Word `get_active_document` / Excel `get_sheet_info` / PPT `get_slide_info`），之后以身份读回为准；对不上就停手重新定位。
+- **目标绑定**：会话按应用绑定目标：`open_*` / `switch_*` / `create_*` / `save_as` / `convert_format` 成功后更新（合订/比较/标签等新文档跟绑，合订即使 shortfall 也跟；`close_*` 关闭绑定目标时清除）。除 `open_*` / `switch_*` / `create_*` 外，能推导出应用的动作（写/删/保存、读回、close 等）若当前活动对象不是绑定目标，宿主会在执行前返回 `TARGET_MISMATCH`（不执行、不改文件）；按提示用对应 `switch_*` 切回，或重新打开/关闭绑定目标，不要绕过。注意：`save` / `save_as` 不传 `appType` 时推不出应用、本身不受守卫；多应用同开请显式传 `appType`（raw 逃生舱调用同理）。
+- **只读默认**：`open_*` 默认 `readOnly:true`；要改并保存必须显式 `readOnly:false` 重新打开（或另存副本）。只读目标上的 `save` / `close(save:true)` 会被明确拒绝，不会悄悄另存。
+- **保存与覆盖**：`save` 覆盖写回当前文件、不产生回退点；保原件先 `save_as` 另存工作副本，并确认后续改动落在副本上。另存/转换/导出/单文档邮件合并在目标已存在时默认拒绝，确认替换才传 `overwrite:true`，被拒时原文件不变。跨应用保存传 `appType`；未落盘新文档被要求保存时先 `save_as` 到明确路径。
+- **关闭**：`close_*` 默认 `save=false`，丢弃未保存改动且不保证有 warning；用户没要求关闭就不要关。已落盘的要保存传 `save:true`；脏且从未落盘的文档 `save:true` 会被拒绝——先 `save_as` 再关。
+- **不可撤销**：不要承诺可撤销（COM 改动不一定进撤销栈）。删除、清空、跨段替换、接受/拒绝修订等不可逆或大范围动作，先读清范围、必要时让用户确认；`replace_range` 一次删掉超过 1 个段落标记必须显式 `confirm:true`。普通替换/校对不要求先开修订；只有需要留痕/修订时才开启。
+- **失败先读回**：`partial` / `shortfalls`（正文「未生效（N 条…）」）表示没全部做到：先读已生效范围，只补做缺失部分；`warnings`（正文「注意（N 条…）」）是主操作已完成但个别步骤未成功，涉及用户关心的结果要如实转述；`isError:true` 不要当成功。超时/状态未知先读回后置条件，不得盲目重放插入、追加、新建等非幂等操作。
+- **批量逐项核对**：`wps_batch` 默认 `stopOnError:true`（遇错即停），独立步骤才传 `stopOnError:false`；整批 `isError:false` 只表示跑完，逐项看 `results[].success` 与 `status`（completed/partial/failed），不要报"全部成功"。
+- **环境限制**：若设了 `WPS_OFFICE_CAPABILITY=readonly`、`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1` 或 `WPS_OFFICE_OUTPUT_ROOTS`，相应写入/逃生舱/输出路径会被拒绝；这是环境策略，如实说明边界，不要绕过。
+- **只认回读**：以回读值与文件实际状态报告；「已执行 / 已核对 / 未验证」分开说，不把"导出成功"写成"排版无误"或把"文件存在"当成"内容正确"。
+<!-- GENERATED:safety:end -->
 
 ## 1. 先分两件事：内容编辑 / 版式编辑
 
@@ -29,12 +45,12 @@ whenToUse: 任务针对文档、段落、标题、样式、字符格式、页眉
 |---|---|---|
 | 字符格式 | `wps_word_set_font`（`fontName`/`fontSize`/`bold`/`color`…） | 精确落在 `range:{start,end}` 的字符上，或 `all` = 整篇 |
 | 段落样式 | `wps_word_apply_style`（`styleName`） | **段落样式**：作用于与范围**相交的整段**，`range` 只能决定"从哪一段开始" |
-| 节页面设置 | `wps_word_get_page_setup` / `wps_word_set_page_setup`（`section`） | 某一节；方向与纸张先应用、边距后应用 |
+| 节页面设置 | `wps_word_get_page_setup` / `wps_word_set_page_setup`（`section`） | 某一节；实际应用顺序是**先纸张 → 再方向 → 最后边距**（反向设置时 WPS 可能把方向或纸张吃回） |
 
 要点：
 
 - `apply_style` **不是**精确字符格式工具。它会回报真实受影响的段落，连带染了多段时也会给 `warning` —— 看到就说明范围算偏了。
-- `set_font` 只接受 `range:{start,end}` 或 `"all"`；**不传就是当前选区**，光标折叠时是空范围，什么都不会发生（工具会如实回报"0 个字符"并给 warning）。
+- `set_font` 只接受 `range:{start,end}` 或 `"all"`；**不传就是当前选区**，光标折叠时是空范围。空范围/属性读回不一致会走 **shortfall → `isError:true`**、正文附「未生效（…）」，不是普通 warning；先读回段落范围再重试。
 - **不要先设标题再用 `all` 统一正文字体**：`all` 会连标题一起覆盖。需要全局基线时按下面的顺序做。
 
 ## 3. 字符坐标：来源、单位与失效
@@ -56,7 +72,7 @@ whenToUse: 任务针对文档、段落、标题、样式、字符格式、页眉
 3. 改内容：`wps_word_insert_text` / `wps_word_replace_range` / `wps_word_find_replace`。
 4. 改版式：按 §2 的三层选工具，范围要窄。
 5. 回读核对：再取一次 `get_paragraphs` / `get_document_text`，必要时 `get_page_setup` 对账。
-6. 按用户意图保存：`wps_common_save` 覆盖原文件，或 `wps_common_save_as` 另存副本。**用户没要求关闭就不要关闭。**
+6. 按用户意图保存：`wps_common_save {appType:"word"}` 覆盖原文件，或 `wps_common_save_as` 另存副本；保存、只读与关闭的默认值见上方安全卡。`save_as`、`convert_to_pdf`、`convert_format`、`mail_merge`（单文档模式）在目标已存在时默认拒绝覆盖，确认覆盖才传 `overwrite:true`。
 
 从零起草：`wps_word_create_document` → `wps_word_insert_text` 写内容 → `wps_common_save_as` 落盘（新文档没有路径时，工具不会替你猜，也不会丢弃内容）。
 
@@ -70,7 +86,7 @@ whenToUse: 任务针对文档、段落、标题、样式、字符格式、页眉
 
 - **顺序是「先全局、后局部」**：先 `set_font {range:"all"}` 定正文字体基线，再用 `get_paragraphs` 拿到的坐标对标题行单独设字体或 `apply_style` 覆盖。反过来就会把标题一起改掉。
 - 只有**确定正文范围**时才做"统一正文字体"；否则按段落坐标一段段来。
-- 样式名带空格：`标题 1`、`标题 2`，不是 `标题1`。
+- 样式名建议写带空格的 `标题 1`、`标题 2`；`标题1` 与英文别名（如 `Heading 1`）会被自动规范化成内置样式名，但以返回/回读的样式为准。
 - 页面设置：`set_page_setup` 的边距单位是**磅**（整数，0-1584），键名 `topMargin/bottomMargin/leftMargin/rightMargin`，`orientation` 取 `portrait`/`landscape`。回报里始终给出四个边距 + 方向 + 纸张，可以据此核对"我要的上边距有没有跑到别的地方"。
 - 多节文档（横竖混排）**必须指定 `section`** 并逐节核对；只改目标节，其他节不受影响。
 - 页眉页脚、页码与"链接前节"要**按节**核对：`wps_word_get_header_footer {section}` 读该节的文本与域清单，用它确认页码到底进文件没有。
@@ -89,15 +105,14 @@ whenToUse: 任务针对文档、段落、标题、样式、字符格式、页眉
 3. 纯文本占位符才用 `wps_word_smart_fill_field {keyword, value, fillMode}`。**不要笼统认为它能保留所有格式** —— 它的匹配、替换与格式行为要按实际结果核对；也不要用 `find_replace` 去替字段名（会删掉关键字并破坏格式）。
 4. 逐份生成时逐项核对：模板原件**未被修改**、输出路径唯一、字段没有遗漏、输入行与输出文件**一一对应**。
 5. 失败时**只重试未完成的输出**，不要重跑已经验证过的文件（重复生成会覆盖或产生重复文件）。
-6. 批量分份产出用 `wps_word_mail_merge`（数据文件是 UTF-8 CSV，第一行字段名）比手写循环更省事；它默认合并成一份，给了 `splitDir` 才每行一份。生成后仍要逐份抽查字段是否落对。
+6. 批量分份产出用 `wps_word_mail_merge`（数据文件是 UTF-8 CSV，第一行字段名）比手写循环更省事；它默认合并成一份（母版不动），给了 `splitDir` 才每行一份（同名自动编号，不覆盖）。**占位符只认 `⟨字段⟩`、`{{字段}}`、`«字段»` 三种写法；单花括号 `{字段}` 不认。** 模板里个别字段找不到占位符或替换失败时，只替换能匹配的部分并给 warning（会列出未替换字段）；一个占位符都找不到会直接失败；行没生成/没拼入、零产出、保存失败会登记 shortfall，整体 `success:false` + `partial`（正文有「未生效（N 条…）」）。CSV 表头缺列不保证报错（缺的值按空替换），逐份抽查字段是否落对仍不可省；母版若写了 `{姓名}` 先改成上述写法。
 
 ## 8. 已知限制与坑
 
-- **破坏性范围替换**：`wps_word_replace_range` 越界直接报错；一次删掉超过 1 个段落标记必须显式传 `confirm: true`，否则拒绝执行。真要用它删正文前，先 `get_paragraphs` 核对坐标。
+- **破坏性范围替换**：`wps_word_replace_range` 越界直接报错；一次删掉超过 1 个段落标记必须显式传 `confirm: true`，否则拒绝执行。真要用它删正文前，先 `get_paragraphs` 核对坐标。**普通替换/校对不要求先开修订模式**；只有用户要求留痕/修订时才先开启 `wps_word_enable_track_changes`（隐藏工具，用 `wps_call` 调用）。
 - `find_replace`：`findText` 必填；**不传 `replaceText` 就是纯查找**（只统计命中数、不改文档）。传了才替换，`replaceAll:false` 时只替换第一处。
-- 多份文档同时打开时，读写正文都落在**活动文档**上，而活动文档跟窗口焦点走；Word 侧的歧义**不会有**自动提醒。动手前 `wps_word_get_active_document` 确认目标。
+- 多份文档同时打开时，读写正文仍落在**活动文档**上（跟窗口焦点走）。会话目标绑定会在活动文档不是绑定目标时以 `TARGET_MISMATCH` 拒绝执行（不会误改别的文档）；Word 侧还会补一条歧义 warning。动手前 `wps_word_get_active_document` 确认目标；收到 `TARGET_MISMATCH` 用 `wps_word_switch_document` 切回或重新打开目标。
 - 转换（`wps_convert_to_pdf` / `wps_convert_format`）**必须显式传 `appType:"word"`**，否则可能取到正在运行的 Excel。
-- 不要向用户承诺可以撤销：COM 改动不一定进撤销栈。
 - 修订与批注：`wps_word_get_revisions` 先看改了什么，`accept_revisions` / `reject_revisions` 是不可逆的，动手前说清范围。
 
 ## 9. 按需参考

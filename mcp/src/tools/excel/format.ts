@@ -36,7 +36,7 @@ import { WpsAppType } from '../../types/wps';
 
 export const setCellFormatDefinition: ToolDefinition = {
   name: 'wps_excel_set_cell_format',
-  description: '设置Excel单元格格式，包括字体、颜色、背景色、粗体、斜体、字号等。',
+  description: '设置Excel单元格格式，包括字体、颜色、背景色、粗体、斜体、字号等。format 可整体传入，也可省略 format 直接用顶层扁平参数（如 bold、fontSize、bgColor）；两种写法等价，同时给出时 format.* 优先，扁平参数只补 format 里没写的键。range 必填。',
   category: ToolCategory.SPREADSHEET,
   inputSchema: {
     type: 'object',
@@ -82,7 +82,9 @@ export const setCellFormatDefinition: ToolDefinition = {
         description: '工作表名称，不填则使用当前活动工作表',
       },
     },
-    required: ['range', 'format'],
+    // FIXES 130：format 由必填改为可选，与顶层扁平参数（bold/fontSize/...）等价；此前模型传
+    // {range:"A1", bold:true} 会在参数校验阶段直接报 Missing required parameter: format。
+    required: ['range'],
   },
 };
 
@@ -91,7 +93,7 @@ export const setCellFormatHandler: ToolHandler = async (
 ): Promise<ToolCallResult> => {
   const { range, format, sheet } = args as {
     range: string;
-    format: Record<string, unknown>;
+    format?: Record<string, unknown>;
     sheet?: string;
   };
 

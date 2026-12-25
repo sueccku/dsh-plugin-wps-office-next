@@ -7,18 +7,20 @@
 | 项 | 值 | 来源 |
 | --- | --- | --- |
 | 广告面工具 | **100 / 310** | spec/advertised.json + spec/tool-definitions.json |
-| 广告面 schema 字节 | **60,351（≈17,243 tokens）** | 真实 tools/list 载荷 |
-| minimal 档 | **4 工具 / 1,994 字节** | 同上 |
-| full 档 | **310 工具 / 193,153 字节** | 同上 |
+| 广告面 schema 字节 | **77,225（≈22,064 tokens）** | 真实 tools/list 载荷 |
+| minimal 档 | **4 工具 / 3,264 字节** | 同上 |
+| full 档 | **310 工具 / 214,602 字节** | 同上 |
 | 桥 action | **304** | mcp/scripts/wps-com.ps1 的 case 块（与 verify.mjs 同口径） |
-| 其中带键表 | **302** | host/wps-actions.ps1 键表 |
-| 桥参数键 | **1147** | 同上 |
+| 其中带键表 | **304** | host/wps-actions.ps1 键表 |
+| 桥参数键 | **1185** | 同上 |
 | 带键表的 action | **302** | spec/action-keys.json |
 | 未工具化 action | **2（getActivePresentation / getActiveWorkbook）** | 键表 − spec |
-| 测试文件 | **65** | test/*.test.mjs |
+| 测试文件 | **77** | test/*.test.mjs |
 
-> 「测试文件」数的是目录里现有的 `test/*.test.mjs`；README / HANDOFF 写的「N 个文件」是
-> **最近一次整轮实际跑到的**数 —— 新增文件但还没跑整轮时，两者本来就该不同。
+> 「测试文件」数的是目录里**现有**的 `test/*.test.mjs`，不是某个已跑整轮的读数。
+> 「最近一次整轮」的断言数 / 文件数只在本机 `test/summary.json`（不入库）；`gen-numbers` 发现它与目录
+> 不一致时会打印 warning 并记入 `test/numbers-report.json` 的 `warnings`（不影响本文件，也不让对账失败）。
+> README / HANDOFF 的现值数字统一指向本文件 / `test/summary.json` / 命令输出，不再手写；只核对 README badge。
 
 ## 声明值核对
 
@@ -26,20 +28,6 @@
 | --- | --- | --- | --- |
 | README badge advertised | 100 | 100 | ✅ |
 | README badge registered | 310 | 310 | ✅ |
-| README standard tools | 100 | 100 | ✅ |
-| README standard bytes | 60351 | 60351 | ✅ |
-| README standard tokens | 17243 | 17243 | ✅ |
-| README minimal tools | 4 | 4 | ✅ |
-| README minimal bytes | 1994 | 1994 | ✅ |
-| README full tools | 310 | 310 | ✅ |
-| README full bytes | 193153 | 193153 | ✅ |
-| README install guide advertisedTools | 100 | 100 | ✅ |
-| README status sample advertisedTools | 100 | 100 | ✅ |
-| README detail summary | 100 | 100 | ✅ |
-| README registered catalogue | 310 | 310 | ✅ |
-| README current advertised | 100 | 100 | ✅ |
-| README current bytes | 60351 | 60351 | ✅ |
-| HANDOFF advertised | 100 | 100 | ✅ |
 
-> 与测试计数有关的那几条声明只在**本机存在 `test/summary.json`** 时核对，**不属于 CI 核对范围**；
-> 现值看 `test/summary.json` / `test/numbers-report.json`（跑完整轮后按 README / HANDOFF 的口径刷新）。
+> 声明清单在 `scripts/gen-numbers.mjs` 的 `EXPECTED_CLAIMS`。expected 正则**未命中 = 缺声明 → 非零退出**，
+> 不再静默跳过；没有写死在文档里的现值数字就不在清单里（现值看本文件与 `test/summary.json`）。

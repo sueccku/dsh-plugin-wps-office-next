@@ -326,7 +326,7 @@ for (const [name, args, expect] of MATRIX) {
 
 // ---- 独立 oracle：以磁盘上的 pptx / png 为准 ----
 const PPC = resolvePath("test/.artifacts/ppt-coverage.pptx");
-check("presentation saved for independent verification", ok(await call("wps_common_save_as", { outputPath: PPC, format: "pptx" })), "");
+check("presentation saved for independent verification", ok(await call("wps_common_save_as", { overwrite: true, outputPath: PPC, format: "pptx" })), "");
 const slideScan = zipScan(PPC, "<p:sld ", "ppt/slides/");
 const countText = text(await call("wps_ppt_get_slide_count", {}));
 const reportedCount = Number((/(\d+)/.exec(countText) || [])[1]);
@@ -348,7 +348,7 @@ const L2NOTE = "L2-NOTE-" + Date.now();
 check("wps_ppt_set_slide_notes runs", ok(await call("wps_ppt_set_slide_notes", { slideIndex: 1, notes: L2NOTE })), "");
 const notesBack = text(await call("wps_ppt_get_slide_notes", { slideIndex: 1 }));
 check("wps_ppt_get_slide_notes reads back the note that was just written", notesBack.includes(L2NOTE), notesBack.replace(/\s+/g, " ").slice(0, 110));
-await call("wps_common_save_as", { outputPath: PPC, format: "pptx" });
+await call("wps_common_save_as", { overwrite: true, outputPath: PPC, format: "pptx" });
 const noteScan = zipScan(PPC, L2NOTE, "ppt/");
 check("the note is really in the saved pptx", !!noteScan && noteScan.count >= 1, JSON.stringify(noteScan));
 

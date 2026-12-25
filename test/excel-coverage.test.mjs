@@ -265,7 +265,7 @@ const chartImg = pngInfo(chartPng);
 check("the exported range image is a real image, not a placeholder", rangeImg.exists && rangeImg.png && rangeImg.width >= 50 && rangeImg.height >= 20, JSON.stringify(rangeImg));
 check("the exported chart image is a real image, not a placeholder", chartImg.exists && chartImg.png && chartImg.width >= 200 && chartImg.height >= 100, JSON.stringify(chartImg));
 const XC = resolvePath("test/.artifacts/excel-coverage.xlsx");
-check("workbook saved for independent verification", ok(await call("wps_common_save_as", { outputPath: XC, format: "xlsx" })), "");
+check("workbook saved for independent verification", ok(await call("wps_common_save_as", { overwrite: true, outputPath: XC, format: "xlsx" })), "");
 const xc = xlsx(XC, "A1:C3");
 check("the saved workbook really carries sheet data", !!xc && Array.isArray(xc.values) && xc.values.length === 3 && JSON.stringify(xc.values).match(/\d/) !== null, JSON.stringify(xc && xc.values));
 
@@ -273,17 +273,17 @@ check("the saved workbook really carries sheet data", !!xc && Array.isArray(xc.v
 // 每条都用**全名**调用该工具（覆盖率分层按名字判定"有没有专门测试"），并核对真实结果。
 const E7COMMENT = "L2COMMENT-" + Date.now();
 await via("wps_execute_method", { method: "addCellComment", params: { cell: "E7", text: E7COMMENT } });
-await call("wps_common_save_as", { outputPath: XC, format: "xlsx" });
+await call("wps_common_save_as", { overwrite: true, outputPath: XC, format: "xlsx" });
 const commentBefore = zipScan(XC, E7COMMENT, "xl/");
 check("the comment really reached the saved file before the delete", !!commentBefore && commentBefore.count >= 1, JSON.stringify(commentBefore));
 const delE7 = await call("wps_excel_delete_cell_comment", { cell: "E7" });
 check("wps_excel_delete_cell_comment succeeds", ok(delE7), text(delE7).replace(/\s+/g, " ").slice(0, 80));
-await call("wps_common_save_as", { outputPath: XC, format: "xlsx" });
+await call("wps_common_save_as", { overwrite: true, outputPath: XC, format: "xlsx" });
 const commentAfter = zipScan(XC, E7COMMENT, "xl/");
 check("wps_excel_delete_cell_comment really removed it from the saved file", !!commentAfter && commentAfter.count === 0, JSON.stringify(commentAfter));
 
 check("wps_excel_auto_sum runs", ok(await call("wps_excel_auto_sum", { range: "A1:A3", targetCell: "A4" })), "");
-await call("wps_common_save_as", { outputPath: XC, format: "xlsx" });
+await call("wps_common_save_as", { overwrite: true, outputPath: XC, format: "xlsx" });
 const sumCell = xlsx(XC, "A4");
 const sumVal = sumCell ? sumCell.values[0][0] : null;
 // 存的是公式还是值随 WPS 而定，所以两种都接受；但必须有其一。

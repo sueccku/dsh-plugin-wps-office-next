@@ -18,7 +18,7 @@ wps_ppt_get_slide_info {slideIndex:1} # presentationName / presentationPath / �
 ## 2. 定页面尺寸（可选）
 
 ```
-wps_ppt_set_slide_size {width:1280, height:720}    # 参数是像素
+wps_call {tool:"wps_ppt_set_slide_size", args:{width:1280, height:720}}    # 参数是像素
 wps_ppt_get_slide_info {slideIndex:1}              # 回读 slideWidth/slideHeight（磅）
 ```
 
@@ -51,9 +51,9 @@ wps_ppt_set_slide_content {slideIndex:2, content:"要点一\n要点二"}
 ```
 wps_ppt_insert_ppt_image {slideIndex:2, imagePath:"...\\图.png", left:60, top:120, width:300, height:200}
 wps_ppt_insert_table {slideIndex:3, rows:5, cols:4, left:60, top:140}
-wps_ppt_set_table_cell {slideIndex:3, tableIndex:1, row:1, col:1, text:"指标"}
-wps_ppt_insert_ppt_chart {slideIndex:4, type:"column_clustered", title:"趋势"}
-wps_ppt_set_ppt_chart_data {slideIndex:4, chartIndex:1, data:{categories:["1月","2月"], series:[{name:"收入", values:[10,20]}]}}
+wps_call {tool:"wps_ppt_set_table_cell", args:{slideIndex:3, tableIndex:1, row:1, col:1, text:"指标"}}
+wps_call {tool:"wps_ppt_insert_ppt_chart", args:{slideIndex:4, type:"column_clustered", title:"趋势"}}
+wps_call {tool:"wps_ppt_set_ppt_chart_data", args:{slideIndex:4, chartIndex:1, data:{categories:["1月","2月"], series:[{name:"收入", values:[10,20]}]}}}
 ```
 
 - 图片参数是 **`imagePath`**（不是 `path`）；相对路径按当前工作目录解析，文件不存在会明确报 `image file not found`。
@@ -67,7 +67,7 @@ wps_ppt_set_ppt_chart_data {slideIndex:4, chartIndex:1, data:{categories:["1月"
 
 ```
 wps_ppt_get_slide_count
-wps_ppt_get_slide_title {slideIndex:1}   # 逐页回读
+wps_ppt_get_slide_info {slideIndex:1}   # 逐页回读标题等（也可以用 wps_call 调 wps_ppt_get_slide_title）
 ...
 ```
 
@@ -76,9 +76,9 @@ wps_ppt_get_slide_title {slideIndex:1}   # 逐页回读
 ## 6. 页脚 / 页码 / 切换（按需）
 
 ```
-wps_ppt_set_slide_footer {showSlideNumber:true, footerText:"内部资料", showFooter:true}
-wps_ppt_set_slide_transition {slideIndex:1, transition:"fade", duration:0.5}
-wps_ppt_apply_transition_to_all {transition:"fade"}
+wps_call {tool:"wps_ppt_set_slide_footer", args:{showSlideNumber:true, footerText:"内部资料", showFooter:true}}
+wps_call {tool:"wps_ppt_set_slide_transition", args:{slideIndex:1, transition:"fade", duration:0.5}}
+wps_call {tool:"wps_ppt_apply_transition_to_all", args:{transition:"fade"}}
 ```
 
 ## 7. 核对与交付

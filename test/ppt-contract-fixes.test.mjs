@@ -187,7 +187,7 @@ check("roundness either really applies, or is honestly reported as unfulfilled",
 // teardown
 // ---- 独立 oracle：以磁盘上的 pptx 为准 ----
 const PCF = path.resolve("test/.artifacts/ppt-contract-fixes.pptx");
-check("presentation saved for independent verification", ok(await call("wps_common_save_as", { outputPath: PCF, format: "pptx" })), "");
+check("presentation saved for independent verification", ok(await call("wps_common_save_as", { overwrite: true, outputPath: PCF, format: "pptx" })), "");
 const transScan = zipScan(PCF, "<p:transition", "ppt/slides/");
 check("file says the slide transition really landed", !!transScan && transScan.count >= 1, JSON.stringify(transScan));
 const fillScan = zipScan(PCF, "28A745", "ppt/slides/");

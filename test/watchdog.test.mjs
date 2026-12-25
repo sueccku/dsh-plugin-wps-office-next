@@ -5,6 +5,8 @@
 // path can be exercised exactly and quickly instead of by wedging a real WPS. What is asserted:
 //   1. a timeout rejects with the Chinese "state unknown" explanation and names the action;
 //   2. the next call runs under the short suspect timeout, so a blocked WPS cannot pin the session;
+//   2b. a LONG_ACTIONS retry (convertToPDF) is NOT shortened by the suspect leash: it still gets the
+//       full long budget, so a slow legitimate retry can succeed and clear the suspicion (audit P1-4);
 //   3. one success restores the normal timeout;
 //   4. each call reached the host exactly once - nothing was retried behind the caller's back.
 //
@@ -46,6 +48,8 @@ writeFileSync(delayFile, '0', 'utf8');
 process.env.WPS_OFFICE_HOST_SCRIPT = stubPath;
 process.env.WPS_OFFICE_TIMEOUT_MS = '1500';
 process.env.WPS_OFFICE_SUSPECT_TIMEOUT_MS = '800';
+// Injected small so the "long action keeps its long budget" assertion stays fast; production is 300000ms.
+process.env.WPS_OFFICE_LONG_TIMEOUT_MS = '2500';
 process.env.WPS_OFFICE_STARTUP_TIMEOUT_MS = '10000';
 process.env.WPS_OFFICE_STUB_DELAY = delayFile;
 process.env.WPS_OFFICE_STUB_LOG = logFile;
@@ -91,6 +95,24 @@ check('the short leash is a strictly smaller budget than the normal one', budget
 check('the short-leash call still explains itself', !second.ok && second.error.includes('状态未知'), (second.error || '').slice(0, 80));
 check('it is still suspect after a second failure', host.isSuspect === true, 'isSuspect=' + host.isSuspect);
 
+// 2b. A long action retried while suspect must NOT be shortened to the suspect leash: convertToPDF /
+// saveAs / calculateSheet legitimately run for minutes; a 15s (here 800ms) budget would kill every
+// retry before it could succeed, leaving the session stuck in suspect mode until a fast tool runs.
+setDelay(60000);
+const longSuspect = await timed('convertToPDF');
+check(
+  'a LONG_ACTIONS retry under suspect uses the long budget (2500ms), not the short suspect leash (800ms)',
+  budgetOf(longSuspect.error) === 2500 && longSuspect.ms >= 2400,
+  'budget=' + budgetOf(longSuspect.error) + ', elapsed=' + longSuspect.ms + 'ms'
+);
+check(
+  'the long retry budget is strictly larger than both the suspect leash and the default timeout',
+  budgetOf(longSuspect.error) > budgetOf(second.error) && budgetOf(longSuspect.error) > budgetOf(first.error),
+  'long=' + budgetOf(longSuspect.error) + 'ms short=' + budgetOf(second.error) + 'ms default=' + budgetOf(first.error) + 'ms'
+);
+check('a timed-out long retry still reports the state is unknown and names the action', !longSuspect.ok && longSuspect.error.includes('状态未知') && longSuspect.error.includes('convertToPDF'), (longSuspect.error || '').slice(0, 110));
+check('a failed long retry leaves the host suspect', host.isSuspect === true, 'isSuspect=' + host.isSuspect);
+
 // 3. One success clears the suspicion and restores the normal budget.
 setDelay(0);
 const recovered = await timed('ping');
@@ -101,9 +123,9 @@ setDelay(60000);
 const fourth = await timed('ping');
 check('the normal timeout is back after a success', budgetOf(fourth.error) === 1500 && fourth.ms >= 1400, fourth.ms + 'ms, budget=' + budgetOf(fourth.error));
 
-// 4. Nothing may be retried behind the caller's back: four calls, four requests delivered.
+// 4. Nothing may be retried behind the caller's back: five calls, five requests delivered.
 const logged = existsSync(logFile) ? readFileSync(logFile, 'utf8').trim().split(/\r?\n/).filter(Boolean) : [];
-check('no call was silently retried', logged.length === 4, logged.length + ' request(s) reached the host for 4 calls');
+check('no call was silently retried', logged.length === 5, logged.length + ' request(s) reached the host for 5 calls');
 
 setDelay(0);
 await host.stop();

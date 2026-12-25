@@ -290,6 +290,7 @@ exports.exportSlideAsImageDefinition = {
 
 注意：
 - outputPath 必须是绝对路径
+- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - macOS 上建议输出到 ~/Downloads 或用户可写目录，避免沙箱权限拒绝
 - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）`,
     category: tools_1.ToolCategory.PRESENTATION,
@@ -317,12 +318,16 @@ exports.exportSlideAsImageDefinition = {
                 type: 'number',
                 description: '输出图片高度（像素），默认 720',
             },
+            overwrite: {
+                type: 'boolean',
+                description: '目标图片已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+            },
         },
         required: ['slideIndex', 'outputPath'],
     },
 };
 const exportSlideAsImageHandler = async (args) => {
-    const { slideIndex, outputPath, format, width, height } = args;
+    const { slideIndex, outputPath, format, width, height, overwrite } = args;
     // 归一化 format：JPEG 在 WPS COM 中实际对应 JPG 滤镜
     const rawFormat = (format || 'PNG').toUpperCase();
     const filterName = rawFormat === 'JPEG' ? 'JPG' : rawFormat;
@@ -335,13 +340,15 @@ const exportSlideAsImageHandler = async (args) => {
             format: filterName,
             width: finalWidth,
             height: finalHeight,
+            overwrite: overwrite === true,
         }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             const text = `幻灯片导出图片成功！\n` +
                 `幻灯片: 第 ${slideIndex} 页\n` +
                 `格式: ${filterName}\n` +
                 `尺寸: ${finalWidth} x ${finalHeight}\n` +
-                `输出路径: ${outputPath}`;
+                `输出路径: ${outputPath}` +
+                (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
             return {
                 id: (0, uuid_1.v4)(),
                 success: true,

@@ -7,10 +7,14 @@
 // 产出：
 //   1. skills/<skill>/reference.md —— 完整工具目录 + 按任务分组索引（整份由本脚本覆盖）。
 //   2. 各 SKILL.md 里 `GENERATED:advertised` 标记块 —— **只写计数与参考入口，不再注入工具名清单**。
+//   3. 各 SKILL.md 里 `GENERATED:safety` 标记块 —— 把 `skills/_shared/safety-card.md` 原样注入四个技能，
+//      保证共享安全协议只有一份源、四份副本永远一致（应用技能单独加载时仍自包含）。
 //
 // 为什么改成这样（改进指南 §8.1）：以前这里把几万个字符的工具名重新打进 SKILL.md，
 // 于是"读一次技能"就等于读一份工具目录，而这份目录还必须在生成器里再维护一遍。
 // 现在 SKILL.md 只负责流程与入口，目录留在 reference.md，需要时再读。
+//
+// 安全卡是手写源（不是自动推导）：改 `skills/_shared/safety-card.md`，再跑本脚本；`--check` 会比对四份副本。
 //
 // 只做 initialize + tools/list：生成任务**不发起任何 COM 业务操作**（不许因为跑生成器而启动 WPS）。
 // 请求有超时、子进程退出会被当作失败、stdout 用 StringDecoder 收帧（中文描述不会因多字节被切断）。
@@ -275,6 +279,13 @@ const blocks = {
     "** 个；\n完整工具表与按任务分组索引见同目录 `reference.md`（未广告的用 `wps_call`）。",
 };
 
+// ---- SKILL.md 的共享安全卡：源文件在 skills/_shared/safety-card.md，原样注入四个技能 ----------------------
+const SAFETY_MARK_START = "<!-- GENERATED:safety:start -->";
+const SAFETY_MARK_END = "<!-- GENERATED:safety:end -->";
+const SAFETY_SOURCE = "skills/_shared/safety-card.md";
+const safetyContent = readFileSync(SAFETY_SOURCE, "utf8").replace(/\r\n/g, "\n").trim();
+if (safetyContent.length < 200) throw new Error(SAFETY_SOURCE + " 内容过短，无法作为共享安全卡");
+
 const SKILL_MARKERS = {
   "skills/wps-office-next/SKILL.md": {},
   "skills/wps-excel/SKILL.md": {},
@@ -282,17 +293,26 @@ const SKILL_MARKERS = {
   "skills/wps-ppt/SKILL.md": {},
 };
 
-function withBlock(path) {
-  const text = readFileSync(path, "utf8");
-  const start = text.indexOf(MARK_START);
-  const end = text.indexOf(MARK_END);
-  if (start < 0 || end < start) throw new Error(path + " 缺少 GENERATED:advertised 标记");
-  return text.slice(0, start) + [MARK_START, blocks[path], MARK_END].join("\n") + text.slice(end + MARK_END.length);
+/** 把 path 里 startMark..endMark 之间的内容替换成 content；标记缺失/重复/顺序错都直接失败。 */
+function injectBlock(text, path, startMark, endMark, content, label) {
+  const start = text.indexOf(startMark);
+  const end = text.indexOf(endMark);
+  if (start < 0 || end < start) throw new Error(path + " 缺少 " + label + " 标记");
+  if (text.indexOf(startMark, start + 1) >= 0) throw new Error(path + " 的 " + label + " 起始标记重复");
+  if (text.indexOf(endMark, end + 1) >= 0) throw new Error(path + " 的 " + label + " 结束标记重复");
+  return text.slice(0, start) + [startMark, content, endMark].join("\n") + text.slice(end + endMark.length);
+}
+
+function withBlocks(path) {
+  let text = readFileSync(path, "utf8");
+  text = injectBlock(text, path, MARK_START, MARK_END, blocks[path], "GENERATED:advertised");
+  text = injectBlock(text, path, SAFETY_MARK_START, SAFETY_MARK_END, safetyContent, "GENERATED:safety");
+  return text;
 }
 
 const writes = [];
 for (const [path, content] of Object.entries(out)) writes.push({ path, content });
-for (const path of Object.keys(SKILL_MARKERS)) writes.push({ path, content: withBlock(path) });
+for (const path of Object.keys(SKILL_MARKERS)) writes.push({ path, content: withBlocks(path) });
 
 // ---- --check：只在内存里比，不落盘；有差异就非零退出 ---------------------------------------
 const onDisk = (path) => {

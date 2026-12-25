@@ -44,16 +44,19 @@ export function startServer({ entry = "mcp/dist/index.js", clientName = "harness
     await req("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: clientName, version: "1" } });
     send({ jsonrpc: "2.0", method: "notifications/initialized" });
   })();
-  const call = async (name, args, ms = 30000) => {
+  // 通用 JSON-RPC 方法（tools/list，以及 initialize 之后的任意请求）：等 initialize 完成再发，带默认 30s 超时。
+  // tools/call 仍走 call()（同样的等待与超时）。超时返回 { __timeout: true }，由调用方判定。
+  const request = async (method, params, ms = 30000) => {
     await ready;
-    const res = await Promise.race([req("tools/call", { name, arguments: args || {} }), new Promise((r) => setTimeout(() => r({ __timeout: true }), ms))]);
-    if (res && res.__timeout) console.log("      TIMEOUT " + name);
+    const res = await Promise.race([req(method, params), new Promise((r) => setTimeout(() => r({ __timeout: true }), ms))]);
+    if (res && res.__timeout) console.log("      TIMEOUT " + method);
     return res;
   };
+  const call = async (name, args, ms = 30000) => request("tools/call", { name, arguments: args || {} }, ms);
   const text = (res) => (res && res.result && res.result.content ? String(res.result.content[0].text) : JSON.stringify((res && res.error) || {}));
   const ok = (res) => !!(res && res.result && !res.result.isError);
   const payload = (res) => { try { return JSON.parse(text(res)); } catch { return {}; } };
-  return { child, call, req, text, ok, payload, stop: () => child.kill() };
+  return { child, call, request, req, ready, text, ok, payload, stop: () => child.kill() };
 }
 
 /** 统一的结果收集器：check() 打印 PASS/FAIL，finish() 打印小结并按失败数决定退出码。 */

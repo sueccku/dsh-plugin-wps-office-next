@@ -222,20 +222,24 @@ const duplicateMasterLayoutHandler = async (args) => {
 exports.duplicateMasterLayoutHandler = duplicateMasterLayoutHandler;
 exports.embedFontsDefinition = {
     name: 'wps_ppt_embed_fonts',
-    description: '把当前演示文稿另存一份并打开字体嵌入标志（SaveCopyAs 第三个参数 EmbedTrueTypeFonts）；原演示文稿路径不变。',
+    description: '把当前演示文稿另存一份并打开字体嵌入标志（SaveCopyAs 第三个参数 EmbedTrueTypeFonts）；原演示文稿路径不变。输出目录不存在会自动创建；目标文件已存在时默认拒绝（不覆盖已有副本），确认覆盖才传 overwrite:true。',
     category: tools_1.ToolCategory.PRESENTATION,
     inputSchema: {
         type: 'object',
-        properties: { outputPath: { type: 'string', description: '输出 .pptx 路径' } },
+        properties: {
+            outputPath: { type: 'string', description: '输出 .pptx 路径（父目录不存在会自动创建）' },
+            overwrite: { type: 'boolean', description: '目标文件已存在时默认拒绝；确认覆盖才传 true（默认 false）' },
+        },
         required: ['outputPath'],
     },
 };
 const embedFontsHandler = async (args) => {
     try {
-        const response = await wps_client_1.wpsClient.executeMethod('embedFonts', args, wps_1.WpsAppType.PRESENTATION);
+        const response = await wps_client_1.wpsClient.executeMethod('embedFonts', { outputPath: args.outputPath, overwrite: args.overwrite === true }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
             return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `嵌入字体失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `字体嵌入副本已保存: ${response.data?.outputPath}` }] };
+        const overwriteNote = response.data?.overwritten ? '（已覆盖原已存在的目标文件：overwrite:true）' : '';
+        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `字体嵌入副本已保存: ${response.data?.outputPath}${overwriteNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -245,7 +249,7 @@ const embedFontsHandler = async (args) => {
 exports.embedFontsHandler = embedFontsHandler;
 exports.compressImagesDefinition = {
     name: 'wps_ppt_compress_images',
-    description: '压缩幻灯片图片：把每张图按 quality 比例导出为 JPG 再替换（保持原位置/尺寸），会损失清晰度；不传 slideIndex 处理全篇。',
+    description: '压缩幻灯片图片：把每张图按 quality 比例导出为 JPG 再替换（保持原位置/尺寸），会损失清晰度；不传 slideIndex 处理全篇。原地修改当前演示文稿，不写独立输出文件（无 overwrite 参数）。',
     category: tools_1.ToolCategory.PRESENTATION,
     inputSchema: {
         type: 'object',
@@ -271,7 +275,7 @@ const compressImagesHandler = async (args) => {
 exports.compressImagesHandler = compressImagesHandler;
 exports.exportPdfDefinition = {
     name: 'wps_ppt_export_pdf',
-    description: '把演示文稿导出为 PDF（Presentation.Export，可指定像素宽高控制缩放/清晰度）。导出的是幻灯片页；备注页导出请用 export_notes。',
+    description: '把演示文稿导出为 PDF（Presentation.Export，可指定像素宽高控制缩放/清晰度）。导出的是幻灯片页；备注页导出请用 export_notes。输出目录不存在会自动创建；目标 PDF 已存在时默认拒绝（不覆盖已有文件），确认覆盖才传 overwrite:true。',
     category: tools_1.ToolCategory.PRESENTATION,
     inputSchema: {
         type: 'object',
@@ -279,16 +283,18 @@ exports.exportPdfDefinition = {
             outputPath: { type: 'string', description: 'PDF 输出路径' },
             width: { type: 'number', description: '导出宽度（像素），默认1280' },
             height: { type: 'number', description: '导出高度（像素），默认720' },
+            overwrite: { type: 'boolean', description: '目标 PDF 已存在时默认拒绝；确认覆盖才传 true（默认 false）' },
         },
         required: ['outputPath'],
     },
 };
 const exportPdfHandler = async (args) => {
     try {
-        const response = await wps_client_1.wpsClient.executeMethod('exportPdf', args, wps_1.WpsAppType.PRESENTATION);
+        const response = await wps_client_1.wpsClient.executeMethod('exportPdf', { outputPath: args.outputPath, width: args.width, height: args.height, overwrite: args.overwrite === true }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
             return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `导出 PDF 失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `PDF 已导出: ${response.data?.outputPath}（${response.data?.width}×${response.data?.height}）` }] };
+        const overwriteNote = response.data?.overwritten ? '（已覆盖原已存在的目标文件：overwrite:true）' : '';
+        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `PDF 已导出: ${response.data?.outputPath}（${response.data?.width}×${response.data?.height}）${overwriteNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

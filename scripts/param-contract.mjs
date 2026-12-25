@@ -4,9 +4,19 @@
 // a mismatch is silent: delete_sheet(name) deleted the active sheet, close_workbook(save) ignored
 // save=false, find_replace sent keys the bridge never looked at.
 //
-// Two defect classes are checked, both static (no COM call is made):
+// Four defect classes are checked, all static (no COM call is made):
 //   A. the handler sends a parameter the bridge never reads  -> silently ignored at runtime
 //   B. the schema advertises a parameter the handler never sends -> silently ignored by the tool
+//   C. a nested container property the action never reads
+//   D. a pass-through handler's schema advertises a key the bridge never reads
+//
+// 2026-12-22（设计评审第 2 项）：工具侧改为 TypeScript AST 抽取（scripts/lib/tool-action-map.mjs）。
+//   - passThrough handlers forward the caller's object unchanged: A/B are not meaningful for them;
+//     they are checked by D (schema -> bridge) instead.
+//   - "actions with no key table" is computed over the union of every action all tools drive
+//     (including unparsed handlers), not over the parseable subset only.
+//   - D only counts handlers whose bridge is real and non-empty (a validated key table with at least
+//     one accepted key); a missing table is reported separately, never silently counted as covered.
 //
 // The bridge side comes from its own generated key table (the __validateParams control frame),
 // so it always matches the shipped script. The tool side is parsed out of the handler source.
@@ -19,8 +29,17 @@
 // Usage: node scripts/param-contract.mjs [--json] [--check]
 import { spawn } from "node:child_process";
 import { analyseToolSource } from './lib/tool-action-map.mjs';
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import path from "node:path";
+
+const require = createRequire(import.meta.url);
+// Topology supplies the declared local parameters (schema keys the handler consumes itself and never
+// sends under their own name). Pass-through handlers forward everything else in their schema.
+let topology = [];
+try { topology = require(path.resolve('mcp/dist/spec/operations.js')).operations || []; } catch { /* handled per tool: no locals declared */ }
+const LOCAL_PARAMS = new Map(topology.map((op) => [op.tool, new Set(op.localParams || [])]));
 
 const PS = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 const jsonOut = process.argv.includes("--json");
@@ -84,7 +103,17 @@ function spawnServer() {
 }
 
 function spawnHost() {
-  const child = spawn(PS, ["-NoProfile", "-NoLogo", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", "host/wps-com-host.ps1"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+  // FIXES 129: this is a static check (it only asks the host for __validateParams), so it must not
+  // take the user's real single-instance lease. Give the probe host its own throw-away state dir
+  // and private mutex; it also means gates:verify keeps working while a real DSH session is busy.
+  const stateDir = mkdtempSync(path.join(tmpdir(), "wps-param-contract-"));
+  process.once("exit", () => { try { rmSync(stateDir, { recursive: true, force: true }); } catch { /* best effort */ } });
+  const env = {
+    ...process.env,
+    WPS_OFFICE_STATE_DIR: stateDir,
+    WPS_OFFICE_MUTEX_NAME: "Local\\dsh-plugin-wps-office-next-contract-" + process.pid + "-" + Date.now(),
+  };
+  const child = spawn(PS, ["-NoProfile", "-NoLogo", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File", "host/wps-com-host.ps1"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true, env });
   let buf = "";
   const pending = new Map();
   let ready = null;
@@ -169,22 +198,37 @@ const classA = []; // handler sends what the bridge never reads
 const classB = []; // schema advertises what the handler never sends
 const classC = []; // a nested object carries properties the action never reads
 const classD = []; // a pass-through handler advertises a parameter the bridge never reads
-const unvalidated = [];
 let checked = 0;
+let passThroughChecked = 0;
+let passThroughSkippedNoTable = 0;
+
+// Every action any tool drives, including handlers the AST could not read: the "no key table"
+// ledger must be computed over the full tool/action union, not just the parseable subset.
+const actionsDriven = new Map(); // action -> Set<tool>
+const noteAction = (action, toolName) => {
+  if (!action) return;
+  if (!actionsDriven.has(action)) actionsDriven.set(action, new Set());
+  actionsDriven.get(action).add(toolName);
+};
+for (const [toolName, info] of TOOLS) noteAction(info.action, toolName);
+for (const entry of unparsed) noteAction(entry.action, entry.tool);
 
 for (const [toolName, info] of TOOLS) {
   const tool = tools.get(toolName);
   if (!tool) continue;
   const bridge = await bridgeInfo(info.action);
-  if (!bridge) { unvalidated.push({ tool: toolName, action: info.action }); continue; }
+  if (!bridge) continue; // action without a key table: reported in `unvalidated` below
   const accepted = bridge.accepted;
   checked++;
-  const ignored = info.keys.filter((k) => !accepted.has(k));
-  if (ignored.length) classA.push({ tool: toolName, action: info.action, ignored, accepted: [...accepted] });
   const schema = Object.keys((tool.inputSchema && tool.inputSchema.properties) || {});
-  const dropped = schema.filter((k) => !info.mentioned(k));
-  if (dropped.length) classB.push({ tool: toolName, action: info.action, dropped, sent: info.keys });
-
+  // A pass-through handler forwards the caller's object unchanged, so "sent key names" and
+  // "mentioned in the handler" say nothing useful: A/B do not apply; its schema is checked by D.
+  if (!info.passThrough) {
+    const ignored = info.keys.filter((k) => !accepted.has(k));
+    if (ignored.length) classA.push({ tool: toolName, action: info.action, ignored, accepted: [...accepted] });
+    const dropped = schema.filter((k) => !info.mentioned(k));
+    if (dropped.length) classB.push({ tool: toolName, action: info.action, dropped, sent: info.keys });
+  }
 
   // Nested objects are merged onto the flat key set before the check, so their property names are
   // part of the contract too - and the tool schemas are the only place they are declared.
@@ -198,26 +242,37 @@ for (const [toolName, info] of TOOLS) {
   }
 }
 
-// A handler whose arguments cannot be read statically is normally a pass-through: it forwards the
-// caller's object unchanged, so its schema describes what reaches the bridge. Checking schema ->
-// bridge is the only static coverage those tools can get - and it is how evaluate_formula's 'cell'
-// was found advertised but never read.
-for (const entry of unparsed) {
-  if (!entry.action) continue;
-  const tool = tools.get(entry.tool);
-  if (!tool) continue;
-  const bridge = await bridgeInfo(entry.action);
-  if (!bridge) continue;
-  const schema = Object.keys((tool.inputSchema && tool.inputSchema.properties) || {});
+// D. Pass-through handlers (and any handler whose arguments are not statically readable): the schema
+// describes what reaches the bridge. Only a real, non-empty bridge key table counts as coverage; a
+// missing table is counted separately and never silently treated as "checked".
+async function checkSchemaAgainstBridge(toolName, action, kind) {
+  const tool = tools.get(toolName);
+  if (!tool) return;
+  const bridge = await bridgeInfo(action);
+  if (!bridge || bridge.accepted.size === 0) { passThroughSkippedNoTable++; return; }
+  const local = LOCAL_PARAMS.get(toolName) || new Set();
+  const schema = Object.keys((tool.inputSchema && tool.inputSchema.properties) || {}).filter((k) => !local.has(k));
   const unknown = schema.filter((k) => !bridge.accepted.has(k));
-  if (unknown.length) classD.push({ tool: entry.tool, action: entry.action, unknown, accepted: [...bridge.accepted] });
+  passThroughChecked++;
+  if (unknown.length) classD.push({ tool: toolName, action, unknown, accepted: [...bridge.accepted], kind });
+}
+for (const [toolName, info] of TOOLS) if (info.passThrough) await checkSchemaAgainstBridge(toolName, info.action, 'passThrough');
+for (const entry of unparsed) if (entry.action) await checkSchemaAgainstBridge(entry.tool, entry.action, 'unparsed');
+
+// Actions with no key table: the union of every action any tool drives (mapped handlers + unparsed
+// ones). Two dynamic actions were closed with explicit key sets (setCellFormat / setThemeColors), so
+// this is expected to be 0; a missing table is listed by action with the tools that drive it.
+const unvalidated = [];
+for (const [action, toolSet] of [...actionsDriven.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+  const bridge = await bridgeInfo(action);
+  if (!bridge) unvalidated.push({ action, tools: [...toolSet].sort() });
 }
 
 await host.invoke("__shutdown", {}).catch(() => { });
 host.child.kill();
 server.child.kill();
 
-const report = { tools: tools.size, checked, classA, classB, classC, classD, unvalidated, unparsed };
+const report = { tools: tools.size, checked, passThroughChecked, passThroughSkippedNoTable, classA, classB, classC, classD, unvalidated, unparsed };
 
 // The doc is generated so the remaining work is always the real, current list.
 const doc = [
@@ -225,14 +280,17 @@ const doc = [
   "",
   "Generated by `node scripts/param-contract.mjs` - do not edit by hand.",
   "",
-  "Every tool's own handler source is parsed for the parameter object it hands to the bridge, and",
-  "that key set is compared with the keys the action actually reads (the bridge derives those from",
-  "its own switch in `scripts/build-host-actions.ps1`). No COM call is made.",
+  "Every tool's own handler source is parsed with the TypeScript compiler API (`scripts/lib/tool-action-map.mjs`)",
+  "for the action and the key set it hands to the bridge, and that key set is compared with the keys the",
+  "action actually reads (the bridge derives those from its own switch in `scripts/build-host-actions.ps1`).",
+  "No COM call is made.",
   "",
   "| metric | count |",
   "| --- | --- |",
   "| tools in the full catalog | " + tools.size + " |",
   "| tool/action pairs checked | " + checked + " |",
+  "| pass-through handlers checked schema -> bridge (D) | " + passThroughChecked + " |",
+  "| pass-through handlers skipped (bridge key table missing/empty) | " + passThroughSkippedNoTable + " |",
   "| **A. handler sends a parameter the bridge never reads** | **" + classA.length + "** |",
   "| B. schema advertises a parameter the handler never uses | " + classB.length + " |",
   "| **C. nested object carries a property the action never reads** | **" + classC.length + "** |",
@@ -246,6 +304,9 @@ const doc = [
   "These parameters are dropped today: the tool appears to accept them and the action quietly",
   "proceeds without them. The bridge now rejects them with an explicit error instead, so each row",
   "is either an alias to reconcile or a capability to implement.",
+  "",
+  "Pass-through handlers (the caller's `args` object is forwarded unchanged) are excluded from A/B:",
+  "their schema is what reaches the bridge, and the D check compares that schema with the bridge.",
   "",
   "| tool | action | parameter(s) dropped | bridge reads |",
   "| --- | --- | --- | --- |",
@@ -270,10 +331,10 @@ const doc = [
   "(the common pass-through shape), the D check above compares its schema with the bridge directly.",
   "Only an entry with no action name has no coverage at all.",
   "",
-  "| tool | reason |",
+  "| subject | reason |",
   "| --- | --- |",
-  ...unvalidated.map((u) => "| `" + u.tool + "` | bridge has no key table for `" + u.action + "` |"),
-  ...unparsed.map((u) => "| `" + u.tool + "` | " + u.reason + " |"),
+  ...unvalidated.map((u) => "| `" + u.action + "` | bridge has no key table for this action; tools that drive it: " + u.tools.map((t) => "`" + t + "`").join(", ") + " |"),
+  ...unparsed.map((u) => "| `" + u.tool + "` | " + u.reason + (u.action ? " (action `" + u.action + "`; covered by D)" : " (no bridge action: nothing to check)") + " |"),
   "",
 ].join("\n");
 let docStale = false;
@@ -290,7 +351,7 @@ if (checkOnly) {
 
 if (jsonOut) console.log(JSON.stringify(report, null, 2));
 else {
-  console.log("tools=" + tools.size + " checked=" + checked);
+  console.log("tools=" + tools.size + " checked=" + checked + " passThroughChecked=" + passThroughChecked + " passThroughSkippedNoTable=" + passThroughSkippedNoTable);
   console.log("");
   console.log("A. handler SENDS a parameter the bridge NEVER READS  (silent no-op): " + classA.length);
   for (const m of classA) console.log("  " + m.tool + " -> " + m.action + "\n      sent-not-read: " + m.ignored.join(", ") + "\n      bridge reads: " + m.accepted.join(", "));
@@ -303,8 +364,8 @@ else {
   for (const m of classD) console.log("  " + m.tool + " -> " + m.action + "\n      never read: " + m.unknown.join(", ") + "\n      bridge reads: " + m.accepted.join(", "));
   for (const m of classC) console.log("  " + m.tool + " -> " + m.action + "  [" + m.container + "]\n      unused: " + m.unknown.join(", "));
   console.log("");
-  console.log("UNVALIDATED (bridge has no key table for the action): " + unvalidated.length);
-  for (const u of unvalidated) console.log("  " + u.tool + " -> " + u.action);
+  console.log("UNVALIDATED (bridge has no key table for the action; full tool/action union): " + unvalidated.length);
+  for (const u of unvalidated) console.log("  " + u.action + " <- " + u.tools.join(", "));
   console.log("UNPARSED (handler arguments not statically readable): " + unparsed.length);
   for (const u of unparsed) console.log("  " + u.tool + " (" + u.reason + ")");
 }

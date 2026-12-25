@@ -56,8 +56,10 @@ export declare class ComHost {
     private chain;
     private stderrTail;
     /**
-     * Set by a timeout and cleared by the next successful frame: while it is set, calls use the
-     * short suspect timeout so a blocked WPS cannot pin the session for a full minute per call.
+     * Set by a timeout and cleared by the next successful frame: while it is set, non-long calls use
+     * the short suspect timeout so a blocked WPS cannot pin the session for a full minute per call.
+     * LONG_ACTIONS keep their normal long budget (see timeoutFor) so a slow retry can still succeed
+     * and clear the flag.
      */
     private suspect;
     /**

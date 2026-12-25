@@ -1,0 +1,253 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ERROR_CODES = exports.ERROR_CODE_META = exports.ERROR_CODE_RULES = void 0;
+exports.errorMetaFor = errorMetaFor;
+exports.errorCodeFor = errorCodeFor;
+exports.errorCodeForError = errorCodeForError;
+exports.dataFromContent = dataFromContent;
+exports.buildResultEnvelope = buildResultEnvelope;
+exports.buildFailureEnvelope = buildFailureEnvelope;
+exports.resultErrorCode = resultErrorCode;
+/**
+ * 文案 → 错误码。**顺序敏感：先特定后通用**，第一个命中的规则生效。
+ * 新增规则时：把更具体的放前面，并在 test/runtime-contract.test.mjs 加一条样例。
+ */
+exports.ERROR_CODE_RULES = [
+    // 能力边界（capability.ts 的拒绝自带显式 errorCode；正则兜底用于文案被再次归类时）。
+    { code: 'CAPABILITY_DENIED', pattern: /CAPABILITY_DENIED/ },
+    { code: 'EXECUTE_METHOD_DISABLED', pattern: /EXECUTE_METHOD_DISABLED/ },
+    // 部分未生效（R11）：headline / 短欠附注。必须先于具体原因，否则 shortfall 条目里的
+    // 「目标文件已存在」之类会把一次部分失败误归成 OVERWRITE_EXISTS。
+    { code: 'SHORTFALL', pattern: /部分未生效|未生效（\d+ 条|未生效\(\d+ 条/ },
+    // 输出根白名单（WPS_OFFICE_OUTPUT_ROOTS，log-agent）：覆盖守卫之前先校验路径。
+    { code: 'OUTPUT_PATH_DENIED', pattern: /WPS_OFFICE_OUTPUT_ROOTS/ },
+    // 输出覆盖保护：桥的覆盖守卫 / TS export-notes 的默认不覆盖。
+    {
+        code: 'OVERWRITE_EXISTS',
+        pattern: /目标文件已存在|目标已存在|输出文件已存在|默认不覆盖|已存在[^。\n]{0,40}overwrite|already exists/i,
+    },
+    // 只读打开的目标不能写回（open_* 默认 readOnly:true）。
+    {
+        code: 'READONLY_TARGET',
+        pattern: /只读方式打开|不能写回原文件|只读[^。\n]{0,20}不能写|read[- ]?only[^.\n]{0,40}(cannot|can't|not be written)/i,
+    },
+    // 写前目标守卫（target agent）：活动对象与会话绑定不一致。
+    { code: 'TARGET_MISMATCH', pattern: /TARGET_MISMATCH|会话锁定目标|锁定目标[^。\n]{0,20}(不一致|不匹配)|目标不匹配/ },
+    // 单实例租约：另一个 DSH 会话/宿主正占用 WPS。\blease\b 避免误伤 please/release 这类普通英文词。
+    { code: 'LEASE_BUSY', pattern: /检测到另一个 DSH 会话|同一时间只允许一个宿主|another COM host|\blease\b/i },
+    // 常驻 COM host 进程退出/不可用/启动失败（不是 WPS 超时）。
+    {
+        code: 'HOST_EXITED',
+        pattern: /COM host (exited|is not available|write failed|process error|stopped|spawn failed|startup timed out)|COM host 启动超时/i,
+    },
+    // 超时：状态未知（动作可能已执行，后续非长动作进入 suspect 短超时）。
+    { code: 'TIMEOUT', pattern: /操作超时|超过 \d+ms 未返回|timed out|timeout calling|超时[^。\n]{0,20}(未返回|重试)/i },
+    // 只说了「状态未知」而没说超时（例如注入/外围包装）。
+    { code: 'STATE_UNKNOWN', pattern: /状态未知|state unknown/i },
+    // WPS 应用没在运行。
+    {
+        code: 'APP_NOT_RUNNING',
+        pattern: /No WPS application running|当前没有任何 WPS 应用在运行|WPS (Excel|Word|PPT) not running|WPS (表格|文字|演示)没有在运行|WPS (Excel|Word|PPT) 没有在运行/i,
+    },
+    // 应用在跑但没有活动文档/工作簿/演示文稿。
+    { code: 'NO_ACTIVE_WORKBOOK', pattern: /No active workbook|当前没有打开的工作簿|当前没有活动工作簿|没有活动工作簿/i },
+    { code: 'NO_ACTIVE_DOCUMENT', pattern: /No active document|当前没有打开的文档|当前没有活动文档|没有活动文档/i },
+    {
+        code: 'NO_ACTIVE_PRESENTATION',
+        pattern: /No active presentation|no presentation is open|当前没有打开的演示文稿|当前没有活动演示文稿/i,
+    },
+    // 参数结构校验：未知键（更具体）先于缺必填/形状错误。
+    { code: 'PARAM_UNKNOWN', pattern: /未知参数|unknown parameter/i },
+    {
+        code: 'INVALID_PARAMS',
+        pattern: /Missing required parameter|缺少[^。\n]{0,30}参数|参数[^。\n]{0,60}形状不对|形状不对|必须是键值对对象|不能为空|单次批量最多|不是合法的桥 action 名|appType 只接受|params 必须|缺少 tool 参数/i,
+    },
+    // 工具名不存在（MCP 直调 / wps_call / wps_batch / wps_help {tool}）。
+    { code: 'UNKNOWN_TOOL', pattern: /Unknown tool|Unknown action|未知工具|未知动作|Tool not found|未找到工具|工具不存在/i },
+    // 不支持的操作 / 内部 action / 门面递归。
+    { code: 'UNSUPPORTED', pattern: /不支持|unsupported|not supported|not implemented|未实现|拒绝内部 action|不能通过 wps_call 调用/i },
+];
+/**
+ * 每个错误码的重试语义（集中表）。
+ * - retryable：在核对状态/修正前置条件后值得再试；
+ * - stateUnknown：动作可能已执行，重试前必须先回读状态。
+ */
+exports.ERROR_CODE_META = {
+    CAPABILITY_DENIED: { retryable: false },
+    EXECUTE_METHOD_DISABLED: { retryable: false },
+    SHORTFALL: { retryable: false },
+    OUTPUT_PATH_DENIED: { retryable: false },
+    OVERWRITE_EXISTS: { retryable: false },
+    READONLY_TARGET: { retryable: false },
+    TARGET_MISMATCH: { retryable: false },
+    LEASE_BUSY: { retryable: true },
+    HOST_EXITED: { retryable: true },
+    TIMEOUT: { retryable: true, stateUnknown: true },
+    STATE_UNKNOWN: { retryable: true, stateUnknown: true },
+    APP_NOT_RUNNING: { retryable: false },
+    NO_ACTIVE_WORKBOOK: { retryable: false },
+    NO_ACTIVE_DOCUMENT: { retryable: false },
+    NO_ACTIVE_PRESENTATION: { retryable: false },
+    PARAM_UNKNOWN: { retryable: false },
+    INVALID_PARAMS: { retryable: false },
+    UNKNOWN_TOOL: { retryable: false },
+    UNSUPPORTED: { retryable: false },
+    INTERNAL: { retryable: false },
+};
+/** 已知错误码全集（测试与文档对账用；顺序 = 上表顺序）。 */
+exports.ERROR_CODES = Object.keys(exports.ERROR_CODE_META);
+/** 取错误码的重试语义；未知码按不可重试处理。 */
+function errorMetaFor(code) {
+    const meta = exports.ERROR_CODE_META[code];
+    return {
+        retryable: meta?.retryable === true,
+        ...(meta?.stateUnknown === true ? { stateUnknown: true } : {}),
+    };
+}
+/**
+ * 从一段错误文本（或桥原始 JSON 响应）里取可分类的文本。
+ * 若是 JSON 对象，优先看 errorType/code/error/message；否则用原文。
+ */
+function extractErrorText(message) {
+    if (typeof message === 'string') {
+        const trimmed = message.trim();
+        if (trimmed.startsWith('{')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                return joinErrorFields(parsed) || trimmed;
+            }
+            catch {
+                // 不是 JSON：用原文
+            }
+        }
+        return trimmed;
+    }
+    if (message && typeof message === 'object') {
+        return joinErrorFields(message) || String(message);
+    }
+    return message === null || message === undefined ? '' : String(message);
+}
+function joinErrorFields(obj) {
+    const parts = [];
+    for (const key of ['errorType', 'code', 'error', 'message']) {
+        const value = obj[key];
+        if (typeof value === 'string' && value.trim())
+            parts.push(value.trim());
+    }
+    return parts.join(' ');
+}
+/**
+ * 把错误文案归类成稳定错误码。显式 `errorCode` 优先（非空字符串直接返回）；否则按规则表首个命中；
+ * 都未命中 → INTERNAL。
+ */
+function errorCodeFor(message, explicit) {
+    if (typeof explicit === 'string' && explicit.trim())
+        return explicit.trim();
+    const text = extractErrorText(message);
+    if (!text)
+        return 'INTERNAL';
+    for (const rule of exports.ERROR_CODE_RULES) {
+        if (rule.pattern.test(text))
+            return rule.code;
+    }
+    return 'INTERNAL';
+}
+/** 从任意异常/值取错误码（MCP 层 catch 用）：按 message 走同一张表。 */
+function errorCodeForError(error) {
+    if (error instanceof Error)
+        return errorCodeFor(error.message);
+    return errorCodeFor(error);
+}
+function firstText(content) {
+    if (!Array.isArray(content))
+        return '';
+    for (const block of content) {
+        if (block && typeof block.text === 'string')
+            return block.text;
+    }
+    return '';
+}
+/** content[0].text 是合法 JSON **对象**（非数组/标量）时返回它；否则 undefined。 */
+function dataFromContent(content) {
+    const first = Array.isArray(content) ? content[0] : undefined;
+    if (!first || typeof first.text !== 'string')
+        return undefined;
+    const trimmed = first.text.trim();
+    if (!trimmed.startsWith('{'))
+        return undefined;
+    try {
+        const parsed = JSON.parse(trimmed);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+            return parsed;
+        }
+    }
+    catch {
+        // 纯文本/半截 JSON：不产出 data
+    }
+    return undefined;
+}
+function normalizeStrings(value) {
+    if (!Array.isArray(value))
+        return [];
+    return value.filter((item) => typeof item === 'string' && item.trim().length > 0);
+}
+/**
+ * 构建 structuredContent 信封。纯函数：不改输入、不改 content。
+ * 注意 `ok` 取最终 `success`（R11：有 shortfall 时 registry 已把 success 改判为 false）。
+ */
+function buildResultEnvelope(source) {
+    const data = dataFromContent(source.content);
+    const shortfalls = normalizeStrings(source.shortfalls);
+    const partial = source.partial === true || shortfalls.length > 0;
+    const ok = source.success === true;
+    const status = ok ? 'ok' : partial ? 'partial' : 'failed';
+    const warnings = normalizeStrings(source.warnings);
+    if (!warnings.length && data)
+        warnings.push(...normalizeStrings(data.warnings));
+    const envelope = { ok, status };
+    if (!ok) {
+        const rawMessage = typeof source.error === 'string' && source.error.trim() ? source.error : '';
+        const message = rawMessage || firstText(source.content) || '工具执行失败（无错误说明）';
+        const code = errorCodeFor(message, source.errorCode);
+        envelope.error = { code, message, ...errorMetaFor(code) };
+    }
+    if (partial)
+        envelope.partial = true;
+    if (shortfalls.length)
+        envelope.shortfalls = shortfalls;
+    if (warnings.length)
+        envelope.warnings = warnings;
+    if (data)
+        envelope.data = data;
+    return envelope;
+}
+/**
+ * 失败结果的便捷构造（MCP 层 catch / 协议层拒绝用）：正文与错误同一句原因，content 仍是纯文本，
+ * structuredContent 带稳定 code。若需要正文是别的，请直接用 buildResultEnvelope。
+ */
+function buildFailureEnvelope(message, options) {
+    const content = options?.content ?? [{ type: 'text', text: message }];
+    return buildResultEnvelope({
+        success: false,
+        error: message,
+        errorCode: options?.code,
+        content,
+        warnings: options?.warnings,
+        shortfalls: options?.shortfalls,
+        partial: options?.partial,
+    });
+}
+/** 供 mcp-server / wps_batch 读取一份 ToolCallResult 的稳定错误码（已带 errorCode 则直接用）。 */
+function resultErrorCode(result) {
+    if (result.errorCode && result.errorCode.trim())
+        return result.errorCode.trim();
+    if (result.success)
+        return 'OK';
+    const shortfalls = normalizeStrings(result.shortfalls);
+    if (result.partial === true || shortfalls.length > 0)
+        return 'SHORTFALL';
+    const content = (result.content ?? []);
+    return errorCodeFor(result.error || firstText(content));
+}
+exports.default = buildResultEnvelope;
+//# sourceMappingURL=result-envelope.js.map

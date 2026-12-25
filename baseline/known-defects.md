@@ -1,5 +1,7 @@
 # Known Defects (regression checklist)
 
+> **2026-12-19 审计注：本文件是 2026-09-13 的历史快照（当时 265 个 COM action），不随现值更新。** 当前桥 action 为 304、注册工具 310（见 `docs/current-numbers.md`）；正文中的 "265 COM actions" / "asserts 265 three ways" 仅描述当时状态。缺陷状态表保留当时结论。
+
 Every item was verified by reading upstream source at a825336, or is documented in upstream
 PR #36 (still open, unmerged). Each row is a required regression case for the MVP.
 

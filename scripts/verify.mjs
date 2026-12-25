@@ -13,10 +13,10 @@ import { readFileSync } from "node:fs";
 const argv = process.argv.slice(2);
 const staticOnly = argv.includes("--static");
 const entry = argv.find((arg) => !arg.startsWith("--")) || "mcp/dist/index.js";
-// D1 (locked 2026-09-13; source of record now FIXES 68): the advertised surface is allowed 120 tools / 80,000
+// D1 (locked 2026-09-13; source of record now FIXES 68): the advertised surface is allowed 120 tools / 120,000
 // bytes. It was 45 / 25,000, then 60 / 32,000, then 70 / 40,000 (FIXES 42), then 100 / 60,000
-// (FIXES 68). On 2026-10-21 the user raised the byte ceiling to 80,000 and the tool cap to 120.
-const BUDGET = { maxTools: 120, maxSchemaBytes: 80000 };
+// (FIXES 68), then 120 / 80,000 (2026-10-21), then 120 / 120,000 (2026-12-25, FIXES 132).
+const BUDGET = { maxTools: 120, maxSchemaBytes: 120000 };
 // Snapshot of how many actions the bridge dispatches. Ad-hoc source edits have silently dropped a
 // whole case before (a patch script swallowed "slide.unifyFont"), and nothing noticed because every
 // remaining action still worked. Update this number deliberately when adding or removing an action.

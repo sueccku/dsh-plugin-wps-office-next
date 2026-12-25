@@ -112,7 +112,7 @@ const badStyle = await call("wps_word_insert_page_numbers", { section: 2, number
 check("L3 非法 numberStyle 被拒绝", !ok(badStyle) && /numberStyle/.test(text(badStyle)), text(badStyle).slice(0, 120));
 
 // 域落盘：第2节页脚有 PAGE，第3节页脚有 PAGE + NUMPAGES
-const saved = await call("wps_common_save_as", { outputPath: docPath });
+const saved = await call("wps_common_save_as", { overwrite: true, outputPath: docPath });
 check("save_as 落盘", ok(saved), text(saved).slice(0, 90));
 
 const pageScan = zipScan(docPath, "PAGE", "word/footer");
@@ -126,7 +126,7 @@ check("插入表格", ok(tbl), text(tbl).slice(0, 80));
 const fmt = await call("wps_word_set_table_format", { table: 1, borders: true, headerRepeat: true });
 check("L5 set_table_format headerRepeat", ok(fmt), text(fmt).replace(/\n/g, " ").slice(0, 130));
 
-await call("wps_common_save_as", { outputPath: docPath });
+await call("wps_common_save_as", { overwrite: true, outputPath: docPath });
 
 const hdrScan = zipScan(docPath, "tblHeader", "word/document");
 check("L5 落盘文件里表头行有 w:tblHeader", !!hdrScan && hdrScan.count >= 1, JSON.stringify(hdrScan));

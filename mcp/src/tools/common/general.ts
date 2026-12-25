@@ -24,6 +24,9 @@ import {
 } from '../../types/tools';
 import { wpsClient } from '../../client/wps-client';
 
+/** 桥/结果里的应用键（excel/word/ppt）对应的中文名。 */
+const APP_KIND_LABELS: Record<string, string> = { excel: '表格', word: '文字', ppt: '演示' };
+
 // ============================================================
 // 1. wps_common_save - 保存当前文档
 // ============================================================
@@ -46,17 +49,31 @@ export const saveHandler: ToolHandler = async (
 ): Promise<ToolCallResult> => {
   try {
     const response = await wpsClient.executeMethod<{
-      success: boolean;
-      message: string;
       app?: string;
-    }>('save', args.appType ? { appType: args.appType } : {});
+      name?: string;
+      path?: string;
+      message?: string;
+    }>('save', { appType: args.appType });
 
     if (response.success) {
+      const data = response.data || {};
+      // 成功文案必须回报「实际保存到的应用 + 文件」：不传 appType 时桥按 Excel→Word→PPT 取第一个，
+      // 存错应用而只回一句“保存成功”是审计 P1-5 的假成功来源。
+      const actualApp = data.app || (response as unknown as { app?: string }).app || '';
+      const appLabel = actualApp ? `${APP_KIND_LABELS[actualApp] || actualApp}（${actualApp}）` : '';
+      const lines = ['文档保存成功！'];
+      if (appLabel) lines.push(`实际保存的应用: ${appLabel}`);
+      if (data.name) lines.push(`文件名: ${data.name}`);
+      if (data.path) lines.push(`路径: ${data.path}`);
+      if (data.message) lines.push(data.message);
+      if (!args.appType) {
+        lines.push('提醒: 本次未指定 appType；多应用同时打开时请显式传 appType（word/excel/ppt），以免保存到非预期应用。');
+      }
       return {
         id: uuidv4(),
         success: true,
         content: [
-          { type: 'text', text: `文档保存成功！${response.data?.message || ''}` },
+          { type: 'text', text: lines.join('\n') },
         ],
       };
     } else {
@@ -86,6 +103,9 @@ export const saveAsDefinition: ToolDefinition = {
   name: 'wps_common_save_as',
   description: `将当前文档另存为指定路径和格式。默认会创建不存在的输出目录（createDirs=true），避免"目录不存在"直接失败。
 
+输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。
+应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），.html/.pdf 等无法推断的扩展名必须显式传 appType。
+
 使用场景：
 - "另存为到桌面"
 - "换个名字保存"
@@ -94,7 +114,8 @@ export const saveAsDefinition: ToolDefinition = {
 特点：
 - 支持指定完整文件路径
 - 可选指定保存格式
-- 可自动创建输出目录（createDirs，默认 true）`,
+- 可自动创建输出目录（createDirs，默认 true）
+- 结果回报实际保存的应用、输出路径，以及是否覆盖了已有文件（overwritten）`,
   category: ToolCategory.COMMON,
   inputSchema: {
     type: 'object',
@@ -109,7 +130,16 @@ export const saveAsDefinition: ToolDefinition = {
       },
       createDirs: {
         type: 'boolean',
-        description: '输出目录不存在时是否自动创建，默认 true；传 false 则要求目录已存在',
+        description: '输出目录不存在时是否自动创建，默认 true；传 false 则要求目录已存在（目录不存在时报错并提示）',
+      },
+      appType: {
+        type: 'string',
+        enum: ['word', 'excel', 'ppt'],
+        description: '指定保存哪个应用（word/excel/ppt）；不传则按 outputPath 扩展名推断，.html/.pdf 等无法推断的扩展名必须显式指定',
+      },
+      overwrite: {
+        type: 'boolean',
+        description: '目标文件已存在时默认拒绝；确认覆盖才传 true（默认 false）',
       },
     },
     required: ['outputPath'],
@@ -119,10 +149,12 @@ export const saveAsDefinition: ToolDefinition = {
 export const saveAsHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { outputPath, format, createDirs } = args as {
+  const { outputPath, format, createDirs, appType, overwrite } = args as {
     outputPath: string;
     format?: string;
     createDirs?: boolean;
+    appType?: string;
+    overwrite?: boolean;
   };
 
   if (!outputPath || outputPath.trim() === '') {
@@ -137,28 +169,42 @@ export const saveAsHandler: ToolHandler = async (
   try {
     // The bridge reads "outputPath" for saveAs. Sending outputPath and outputPath as well was a bet that
     // one of them would be read, and the two that were not were silently discarded.
+    // overwrite 用 === true 归一成真布尔：默认 false（不覆盖已有文件），只有显式确认才放行。
+    const normalizedFormat = format ? format.toLowerCase().replace(/^\./, '') : undefined;
     const params: Record<string, unknown> = {
       outputPath: outputPath,
+      format: normalizedFormat,
       createDirs: createDirs === undefined ? true : createDirs,
+      appType: appType,
+      overwrite: overwrite === true,
     };
-    if (format) {
-      params.format = format.toLowerCase().replace(/^\./, '');
-    }
 
     const response = await wpsClient.executeMethod<{
-      success: boolean;
-      message: string;
-      outputPath: string;
+      success?: boolean;
+      message?: string;
+      outputPath?: string;
+      path?: string;
+      appType?: string;
+      app?: string;
+      overwritten?: boolean;
     }>('saveAs', params);
 
     if (response.success && response.data) {
+      const data = response.data;
+      const savedPath = data.path || data.outputPath || outputPath;
+      const savedApp = data.app || data.appType || appType || '';
+      const appLabel = savedApp ? `${APP_KIND_LABELS[savedApp] || savedApp}（${savedApp}）` : '';
+      const lines = ['另存为成功！'];
+      if (appLabel) lines.push(`实际保存的应用: ${appLabel}`);
+      lines.push(`输出路径: ${savedPath}`);
+      if (data.overwritten) lines.push('提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。');
       return {
         id: uuidv4(),
         success: true,
         content: [
           {
             type: 'text',
-            text: `另存为成功！\n输出路径: ${response.data.outputPath || outputPath}`,
+            text: lines.join('\n'),
           },
         ],
       };
@@ -344,7 +390,6 @@ export const getAppInfoDefinition: ToolDefinition = {
 // 此前 handler 只读 version/build，另外声明了 platform/activeDocument/message 三个**桥从不返回**的
 // 字段：那三行永远不会打印，而 appType/appName/hasSelection/fileVersion/visible 被整段丢掉
 // （同一类缺陷的另一次发作见 FIXES 101）。读不到就整行不打印，不编默认值。
-const APP_KIND_LABELS: Record<string, string> = { excel: '表格', word: '文字', ppt: '演示' };
 
 export const getAppInfoHandler: ToolHandler = async (
   _args: Record<string, unknown>

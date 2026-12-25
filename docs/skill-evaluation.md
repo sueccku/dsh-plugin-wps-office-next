@@ -1,20 +1,21 @@
 # Skill 任务评估：固定场景集与比较方法
 
+> **历史 / 冻结说明（2026-12-22 整理；本文件旧读数不改）**：本文件保留评估方法、15 个固定场景标准与当时的实测读数。
+> - **真实模型评测只跑过 D1（2026-10-17/18）**：12 个共享场景 × 3 轮 × 两臂 + 2 个新臂专属故障场景，基于**旧 95 个广告工具**的工具面；样本小、轮间方差大、**无统计显著性**（§4.4）。此后未再跑模型侧对比；表中「模型侧 ✅ 已跑」指的都是这轮 D1。
+> - **80 个场景只是评估目录，不是基准、从未执行**：`test/skilleval/scenarios-80.mjs` 的 80 条全部 `ready:false`、没有 runner；`benchmark80.mjs` 只做结构自检（`node test/skilleval/benchmark80.mjs`）。[scenario-review-270-tools-v2.md](scenario-review-270-tools-v2.md) 与 [scenario-review-270-tools.md](scenario-review-270-tools.md) 是 2026-10-19 基于旧 95 工具面的**纸面评估**，不是真机/模型结果，更不是已通过的基准。
+> - **本轮（2026-12-22）新增 smoke 评估**：从 14 个 ready 场景中选出的 **8 个**确定性场景 + 离线判定 + 汇总模板（清单唯一来源 `test/skilleval/smoke-scenarios.mjs`，理由见 [eval/README.md](eval/README.md)），见 [test/skilleval/README.md](../test/skilleval/README.md) 与 [eval/README.md](eval/README.md)。本轮**只做 dry-run / 离线判定，未跑真实模型轮次**；任何真实模型调用（`rounds.mjs` / `probe.mjs` / smoke 的真实轮次）都需先获用户明确同意（[AGENTS.md](../AGENTS.md) §1）。
+>
 > 依据：改进指南 §10.2 / §10.3 / §10.4。
 > 本文件固定**输入、初始文件、用户提示与成功标准**，让「新旧 Skill 谁更好」可以重复测量。
-> **状态说明（不要误读）**：本文件里的场景标准已经固定下来；本轮**没有跑模型侧对比**
-> （本环境没有可用的 DSH 交互会话，也没有跑三轮以上的预算）。因此下面每一行都明确标了
-> 「已有确定性证据」还是「仅固定标准，待跑」。**"写了测试用例"不等于"场景已经通过"。**
+> **状态说明（不要误读）**：场景标准已经固定；**§4 的 D1 实测（2026-10-17）确实跑过模型侧对比**（12 场景 × 3 轮 × 两臂 + 2 个故障场景），但样本小、轮间方差大、**无统计显著性**（见 §4.4）。除 §4 的 D1 之外，未再跑其他模型侧对比。**"写了测试用例"不等于"场景已经通过"。**
 
 ## 1. 场景集
 
 初始文件一律用**专用临时文档**（`test/.artifacts/<scenario>/`），不拿用户正在编辑的文件做破坏性测试。
 "确定性证据"一列指的是**不依赖模型**、可重复执行的检查（裸 COM / 外部解析 / 工具返回值）。
 
-> **就绪状态**：15 个场景里 **12 个已在 [test/skilleval/](../test/skilleval/README.md) 里可跑**
-> （有夹具 + 确定性断言），模型侧结果见 §4。剩下 3 个（#2 不是任务场景、#12 缺超时注入开关、
-> #14 缺确定性 shortfall 触发点）在 README 里写明了原因，**不计入已跑**。
-> 最后一列只是"这个场景在模型侧跑没跑过"的状态；数值结果在 §4。
+> **就绪状态（2026-12-22 核对）**：15 个场景里 **14 个 ready**（[test/skilleval/](../test/skilleval/README.md) 里有夹具 + 确定性断言）；只有 #2（只加载 Word Skill）不是任务场景、不做，原因见 README。当前 ready 状态以 `test/skilleval/scenarios.mjs` 为准；D1 时只跑了其中 12 个共享场景 + #12/#14 两个故障注入场景（§4.3），**其余未跑模型侧**。
+> 最后一列记录的是 **D1（2026-10-17/18，旧 95 工具面）** 是否跑过，不代表当前工具面的结果，也不代表 2026-12-22 smoke 已跑；数值结果在 §4。
 
 | # | 场景 | 用户提示要点 | 成功标准（核心检查） | 确定性证据 | 模型侧 |
 |---|---|---|---|---|---|
@@ -39,7 +40,7 @@
 > 可执行的场景表、夹具生成、提示词与**确定性断言**已落到 [test/skilleval/](../test/skilleval/README.md)：
 > `node test/skilleval/run.mjs --dry-run` 生成输入夹具与断言清单（不调模型、不需要 WPS），
 > `node test/skilleval/verify.mjs <场景key>` 对产物做判定（正例/反例都已验证过会 PASS/FAIL）。
-> §1 的 15 条与 `test/skilleval/scenarios.mjs` 一一对应：**12 条可跑**，3 条写明未做原因。
+> §1 的 15 条与 `test/skilleval/scenarios.mjs` 一一对应：**14 条 ready**（1、3–15），#2 写明不做原因。D1 当时在此之上跑了 12 个共享场景 + #12/#14 两个故障注入场景；D1 之后没有新的模型侧轮次。
 
 对同一场景、新旧 Skill 各跑一轮，**必须固定**：模型、Harness 版本、工具档位（`WPS_OFFICE_STANDARD` = standard）、
 初始文件（同一份 fixture）、温度等采样参数。
@@ -85,7 +86,7 @@
    （`WPS_OFFICE_FAULT_INJECT`，见 [test/skilleval/README.md](../test/skilleval/README.md)），
    #12/#14 各 3 轮全绿。契约层仍由 `test/watchdog.test.mjs` / `test/honest-reporting.test.mjs` 钉住。
 
-## 4. D1 实测结果（2026-10-17，两轮）
+## 4. D1 实测结果（2026-10-17/18；旧 95 工具面；历史读数，之后未重跑）
 
 **设置**：同一模型（deepseek-flash）、同一 Harness、同一 `WPS_OFFICE_TOOLSET=standard`、同一夹具与提示词；
 两臂只换插件代码。新臂 = `wpse2e`（junction → 工作区，代码含本轮全部改动）；
@@ -170,11 +171,12 @@
    - 新臂在 8 个场景更省 token、4 个更贵，整臂均值 +2%；
    - 两个故障场景新臂 6/6 如实处理（旧代码无法对照）。
 
-### 4.5 下一步
+### 4.5 下一步（2026-12-22 更新）
 
-- 只剩 #2（只加载 Word Skill）没跑：它不是任务场景，插件没有"只注册一个技能"的配置项；它要回答的
+- 历史 D1 的剩余项：#2（只加载 Word Skill）不是任务场景，插件没有"只注册一个技能"的配置项；它要回答的
   问题已由 §3 的 Harness 实测回答（单独加载应用 Skill **不会**带出总 Skill）。
-- 想扩大样本就把 `--rounds` 提到 5–10 重跑两臂（成本线性增长，且已知轮间方差大，建议 5 轮起）；
-  结论仍以"产物判定"为准，不看模型自述。
-- 复现命令：`node test/skilleval/rounds.mjs --profile wpse2e --label new --rounds 3 --reap-wps`，
+- **当前建议**：新增评测/回归先走 smoke（见 [eval/README.md](eval/README.md) 与 [test/skilleval/README.md](../test/skilleval/README.md)）：先 dry-run + 离线 `verify`，不花模型钱；要跑真实模型轮次（`rounds.mjs` / `probe.mjs` / smoke 真实轮次）先说明用途、轮数、费用并取得用户明确同意（AGENTS §1）。80 场景若要启用，需先补夹具/runner 并逐条标 `ready:true`，**不能把纸面评估当已跑结果**。
+- 想扩大历史 D1 的样本可把 `--rounds` 提到 5–10 重跑两臂（成本线性增长，且已知轮间方差大，建议 5 轮起）；
+  结论仍以"产物判定"为准，不看模型自述；这属于**历史评测的复现**，不是本轮已执行项。
+- 历史复现命令（仅在用户同意后）：`node test/skilleval/rounds.mjs --profile wpse2e --label new --rounds 3 --reap-wps`，
   旧臂把 `--profile` 换成 `wpse2e-old`；对比用 `node test/skilleval/compare.mjs --new new --old old`。

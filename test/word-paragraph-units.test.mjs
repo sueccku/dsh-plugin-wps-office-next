@@ -67,7 +67,7 @@ const applied = await call("wps_word_set_paragraph", {
 });
 check("set_paragraph reports success", ok(applied), text(applied).replace(/\s+/g, " ").slice(0, 120));
 
-const saved = await call("wps_common_save_as", { outputPath: OUT });
+const saved = await call("wps_common_save_as", { overwrite: true, outputPath: OUT });
 check("scratch document saved", ok(saved), text(saved).replace(/\s+/g, " ").slice(0, 80));
 // 裸 COM 读回必须在**关闭文档之前**做（关掉之后 ActiveDocument 就没了 → 读到空串）。
 const readback = fmt();

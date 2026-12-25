@@ -28,8 +28,18 @@
 #
 # Sibling tool: scripts\reap-wps.ps1 cleans a machine by hand (single-file runs, wedged instances).
 #
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 [-Filter <wildcard>] [-KeepOrphans] [-AllWps] [-Static] [-PerFileTimeoutSec <sec>]
-param([string]$Filter = '', [switch]$KeepOrphans, [switch]$AllWps, [switch]$Static, [int]$PerFileTimeoutSec = 600)
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 [-Tier smoke|core|full] [-Filter <wildcard>] [-KeepOrphans] [-AllWps] [-Static] [-PerFileTimeoutSec <sec>]
+#
+# 选择语义（2026-12-22，风险分层唯一来源 scripts/lib/regression-tiers.mjs）：
+#   - 不带 -Tier / -Filter / -Static：整轮（全部 test/*.test.mjs；写 test/summary.json；核对并只升不降抬升 baseline）。
+#   - -Tier smoke|core：分层子集（先 tier 再 -Filter）；**不写** test/summary.json、**不**核对/抬升 baseline（同 -Filter 子集）。
+#   - -Tier full：等同整轮（写 summary + baseline）；若同时带 -Filter 则仍是子集。
+#   - -Static：优先于 -Tier（忽略 tier），按 scripts/lib/static-tests.mjs 的清单**完整路径**运行（含
+#     test/skilleval/benchmark80.mjs；与 npm run test:static 同一份清单）；不写 summary/baseline。
+#   - -Filter <wildcard>：按文件叶子名通配过滤，在 tier / -Static 选择之后应用。
+#   - 整轮 fail=0 且 baseline 通过时，自动把 minFiles/minAssertions 抬到 max(现值, 本次实测)——只升不降；
+#     要显式降低底线：手改 test/baseline.json（并加 "autoRaise": false 可保持手改值，不被下次整轮抬回）。
+param([string]$Filter = '', [switch]$KeepOrphans, [switch]$AllWps, [switch]$Static, [string]$Tier = '', [int]$PerFileTimeoutSec = 600)
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -68,16 +78,65 @@ if ($AllWps) {
     Start-Sleep -Milliseconds 600
 }
 Set-WpsBaseline
-$files = Get-ChildItem (Join-Path $root 'test') -Filter '*.test.mjs' | Sort-Object Name
-if ($Filter) { $files = $files | Where-Object { $_.Name -like $Filter } }
-if ($Static) {
-    # 不需要 WPS 的那批：清单的**唯一来源**是 scripts/lib/static-tests.mjs（CI 的 static job 读同一份）。
-    $names = (& node -e "import('./scripts/lib/static-tests.mjs').then(m => console.log(m.STATIC_TESTS.join(',')))") -split ',' | ForEach-Object { Split-Path $_ -Leaf }
-    $files = $files | Where-Object { $names -contains $_.Name }
+if ($Tier -and (@('smoke', 'core', 'full') -notcontains $Tier)) {
+    Write-Host ("UNKNOWN TIER: '" + $Tier + "'（可用：smoke | core | full）")
+    exit 2
 }
-# 「整轮」才会写权威快照、才检查断言底线：-Filter / -Static 是子集运行，拿它覆盖 test/summary.json
-# （文档数字的唯一来源）或用底线判失败都没有意义。
-$isFullRun = (-not $Filter) -and (-not $Static)
+$allTestFiles = @(Get-ChildItem (Join-Path $root 'test') -Filter '*.test.mjs' | Sort-Object Name)
+$files = $allTestFiles
+$staticMissing = @()
+if ($Static) {
+    # 不需要 WPS 的那批：清单的**唯一来源**是 scripts/lib/static-tests.mjs（CI 的 static job、test:static 读同一份）。
+    # 2026-12-22：直接按清单里的**完整相对路径**取文件（旧实现按 `test/*.test.mjs` 叶子名匹配，漏掉了
+    # `test/skilleval/benchmark80.mjs`：run-tests 21 个 vs test:static 22 个）。-Filter 仍按叶子名通配。
+    $staticPaths = @(& node -e "import('./scripts/lib/static-tests.mjs').then(m => console.log(m.STATIC_TESTS.join(',')))") -split ',' | Where-Object { $_ }
+    if ($LASTEXITCODE -ne 0) { Write-Host 'FAILED to read scripts/lib/static-tests.mjs (node import failed)'; exit 1 }
+    $files = @()
+    foreach ($rel in $staticPaths) {
+        $full = Join-Path $root ($rel -replace '/', '\')
+        if (Test-Path -LiteralPath $full) { $files += Get-Item -LiteralPath $full }
+        else { $staticMissing += $rel }
+    }
+    $files = @($files | Sort-Object Name)
+    'STATIC selected ' + $files.Count + ' file(s) (scripts/lib/static-tests.mjs)'
+    if ($Tier) { 'NOTE: -Static 优先，忽略 -Tier ' + $Tier + '（按 STATIC_TESTS 清单的完整路径运行）' }
+    if ($staticMissing.Count -gt 0) { 'STATIC MANIFEST MISSING: ' + ($staticMissing -join ', ') }
+} elseif ($Tier) {
+    if ($Tier -eq 'full') {
+        $files = $allTestFiles
+    } else {
+        # 分层清单唯一来源 scripts/lib/regression-tiers.mjs；未创建的测试名会被 selectTier 跳过。
+        $tierNames = @(& node -e "import('./scripts/lib/regression-tiers.mjs').then(m => console.log(m.selectTier('$Tier').join(',')))") -split ',' | Where-Object { $_ }
+        if ($LASTEXITCODE -ne 0) { Write-Host 'FAILED to read scripts/lib/regression-tiers.mjs (node import failed)'; exit 1 }
+        $files = @()
+        foreach ($name in $tierNames) {
+            $full = Join-Path $root (Join-Path 'test' $name)
+            if (Test-Path -LiteralPath $full) { $files += Get-Item -LiteralPath $full }
+        }
+        $files = @($files | Sort-Object Name)
+        'TIER ' + $Tier + ' selected ' + $files.Count + ' file(s) (scripts/lib/regression-tiers.mjs)'
+    }
+}
+if ($Filter) { $files = @($files | Where-Object { $_.Name -like $Filter }) }
+if ($files.Count -eq 0) {
+    'NO TEST FILES SELECTED' + $(if ($Filter) { ' (filter: ' + $Filter + ')' } else { '' }) + $(if ($Static -and $staticMissing.Count -gt 0) { '；STATIC MANIFEST MISSING: ' + ($staticMissing -join ', ') } else { '' })
+    exit 1
+}
+# 「整轮」才会写权威快照、才检查断言底线：-Filter / -Static / -Tier smoke|core 是子集运行，拿它覆盖
+# test/summary.json（文档数字的唯一来源）或用底线判失败都没有意义。`-Tier full` 无 Filter/Static = 整轮。
+$isFullRun = (-not $Filter) -and (-not $Static) -and (($Tier -eq '') -or ($Tier -eq 'full'))
+$modeLabel = if ($isFullRun) { 'full' } elseif ($Static) { 'static' } elseif ($Tier) { 'tier-' + $Tier } else { 'filtered' }
+# `-Static` 与 `npm run test:static`（scripts/run-static-tests.mjs）对齐：给子进程一个**一次性**的状态目录 +
+# 私有互斥量，并设 WPS_OFFICE_STATIC=1 —— 不读写用户真实租约/状态（deprecated / arg-shape-guard 的 live 路径
+# 在静态模式下只跑纯检查）；结束（含失败）时清掉这个自己创建的临时目录。
+$staticStateDir = ''
+if ($Static) {
+    $staticStateDir = Join-Path ([System.IO.Path]::GetTempPath()) ('wps-static-state-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $staticStateDir -Force | Out-Null
+    $env:WPS_OFFICE_STATE_DIR = $staticStateDir
+    $env:WPS_OFFICE_MUTEX_NAME = 'Local\dsh-plugin-wps-office-next-static-' + $PID + '-' + [guid]::NewGuid().ToString('N')
+    $env:WPS_OFFICE_STATIC = '1'
+}
 $totalPass = 0; $totalFail = 0; $reaped = 0; $badFiles = @()
 # FIXES 91（B4）：把这次整轮的权威计数落成一份机器可读的快照，供 docs/current-numbers.md 与
 # spec/current-numbers.json 引用 —— 文档里的数字从此只有一个来源（这个文件由跑测试产生，不手写）。
@@ -135,6 +194,7 @@ if ($AllWps) {
     $left = @(Get-WpsProcesses).Count
 }
 ""
+"MODE=$modeLabel TIER=$Tier FILTER=$Filter STATIC=$Static"
 "TOTAL PASS=$totalPass FAIL=$totalFail FILES=$($files.Count) REAPED=$reaped ORPHANS_LEFT=$left"
 if ($badFiles.Count -gt 0) { 'BAD FILES: ' + ($badFiles -join ', ') } else { 'ALL TEST FILES GREEN' }
 
@@ -152,11 +212,13 @@ if ($isFullRun) {
     [System.IO.File]::WriteAllText($summaryPath, ($summary | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
     "SUMMARY written: test/summary.json (assertions=$($summary.assertions) files=$($summary.files))"
 } else {
-    "SUMMARY skipped (subset run: -Filter / -Static 不覆盖权威快照)"
+    "SUMMARY skipped (subset run: -Filter / -Static / -Tier smoke|core 不覆盖权威快照)"
 }
 
 # ---- P6：断言数 / 文件数的底线 ---------------------------------------------------------------
 # 低于底线说明有测试被顺手删掉或漏跑（这在以前完全看不出来）。要降低必须显式改 test/baseline.json。
+# 2026-12-22：整轮 fail=0 且底线通过时自动把 minFiles/minAssertions **只升不降**地抬到实测值
+# （max(现值, 实测)）；要显式降低底线，手改本文件并把 "autoRaise": false 写进去即可保持手改值。
 $baselineViolations = @()
 $baselinePath = Join-Path $root 'test/baseline.json'
 if (-not $isFullRun) {
@@ -174,7 +236,35 @@ if (-not $isFullRun) {
         if ($summary.assertions -lt [int]$baseline.minAssertions) { $baselineViolations += "assertions $($summary.assertions) < $($baseline.minAssertions)" }
         if ($summary.files -lt [int]$baseline.minFiles) { $baselineViolations += "files $($summary.files) < $($baseline.minFiles)" }
         if ($baselineViolations.Count -gt 0) { 'BASELINE VIOLATION: ' + ($baselineViolations -join '; ') }
-        else { "BASELINE OK (assertions=$($summary.assertions) >= $($baseline.minAssertions), files=$($summary.files) >= $($baseline.minFiles))" }
+        else {
+            "BASELINE OK (assertions=$($summary.assertions) >= $($baseline.minAssertions), files=$($summary.files) >= $($baseline.minFiles))"
+            $canRaise = $true
+            if ($baseline.PSObject.Properties.Name -contains 'autoRaise') { $canRaise = [bool]$baseline.autoRaise }
+            $curMinFiles = [int]$baseline.minFiles
+            $curMinAssertions = [int]$baseline.minAssertions
+            $actualFiles = [int]$summary.files
+            $actualAssertions = [int]$summary.assertions
+            if ($canRaise -and $totalFail -eq 0 -and $badFiles.Count -eq 0 -and ($actualFiles -gt $curMinFiles -or $actualAssertions -gt $curMinAssertions)) {
+                $newMinFiles = [Math]::Max($curMinFiles, $actualFiles)
+                $newMinAssertions = [Math]::Max($curMinAssertions, $actualAssertions)
+                $note = ''
+                if ($baseline.PSObject.Properties.Name -contains 'note') { $note = [string]$baseline.note }
+                if (-not $note) { $note = '断言数/文件数的**底线**（P6）。低于它说明有测试被顺手删掉或漏跑；要降低必须显式改这个文件。' }
+                $raised = [ordered]@{
+                    note = $note
+                    updated = (Get-Date).ToString('yyyy-MM-dd')
+                    minFiles = $newMinFiles
+                    minAssertions = $newMinAssertions
+                }
+                if ($baseline.PSObject.Properties.Name -contains 'autoRaise') { $raised['autoRaise'] = $canRaise }
+                [System.IO.File]::WriteAllText($baselinePath, ($raised | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
+                "BASELINE RAISED: files $curMinFiles -> $newMinFiles, assertions $curMinAssertions -> $newMinAssertions（整轮 fail=0；只升不降）"
+            } elseif (-not $canRaise) {
+                'BASELINE autoRaise=false（手工底线保持，不自动抬升）'
+            }
+        }
     }
 }
-if ($totalFail -gt 0 -or $badFiles.Count -gt 0 -or $baselineViolations.Count -gt 0) { exit 1 }
+if ($staticMissing.Count -gt 0) { 'STATIC MANIFEST MISSING: ' + ($staticMissing -join ', ') }
+if ($staticStateDir) { try { Remove-Item -LiteralPath $staticStateDir -Recurse -Force -ErrorAction SilentlyContinue } catch { } }
+if ($totalFail -gt 0 -or $badFiles.Count -gt 0 -or $baselineViolations.Count -gt 0 -or $staticMissing.Count -gt 0) { exit 1 }

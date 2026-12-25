@@ -47,7 +47,7 @@ wps_word_apply_style {styleName:"标题 1", range:{start:120, end:135}}   # 再�
 wps_word_generate_toc {action:"update"}     # 已有目录：刷新
 wps_word_generate_toc {action:"insert"}     # 没有目录：新插一份（update 报错就说明没有）
 wps_word_insert_page_numbers {section:1, position:"footer", alignment:"right", includeTotal:true}
-wps_word_get_header_footer {section:1}      # 回读：页码域 / 总页数域到底有没有进去
+wps_call {tool:"wps_word_get_header_footer", args:{section:1}}      # 回读：页码域 / 总页数域到底有没有进去
 ```
 
 `update` 报错 = 文档里没有目录 → 改用 `insert`。这就是"有没有目录"的判据。
@@ -60,7 +60,7 @@ wps_word_set_page_setup {section:2, orientation:"landscape", paperSize:"A4"}
 wps_word_get_page_setup {section:2}                          # 只回读目标节
 ```
 
-- 边距单位**磅**（整数，0-1584）。工具固定"先方向纸张、后边距"，所以改完方向要**回读边距**确认没有跑位。
+- 边距单位**磅**（整数，0-1584）。工具固定按「**先纸张 → 再方向 → 最后边距**」应用，所以改完方向要**回读边距**确认没有跑位。
 - 改完抽查**相邻节**没有变化；页眉页脚按节核对（可能有"链接前节"）。
 
 ## 5. 核对
@@ -77,7 +77,7 @@ wps_word_get_page_setup {section:2}                          # 只回读目标�
 
 ## 6. 保存与交付
 
-- 覆盖原件：`wps_common_save`。
+- 覆盖原件：`wps_common_save {appType:"word"}`（`save` 没有 `path` 参数；多应用同开必须带 `appType`）。
 - 保留原件：先 `wps_common_save_as {outputPath}` 建副本，**确认后续改动落在副本上**，再排版。
 - 用户没要求关闭就**不要关闭**。
 - 能导出就 `wps_convert_to_pdf {appType:"word", outputPath:"..."}`；**只有真的看过渲染结果**才在报告里说"版式正常"，否则写"内容与属性已核对，视觉效果未验证"。

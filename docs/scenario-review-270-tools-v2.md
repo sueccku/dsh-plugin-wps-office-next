@@ -1,5 +1,7 @@
 # 80 个真实 WPS 场景综合评估与修改建议（v2）
 
+> **历史快照 / 冻结（2026-10-19）**：本文基于当时的 v0.9.0 检出（**95 个广告工具 / 270 个注册工具**的模型可见面）做成，方法是**网上调研 + 纸面仿真 + schema/源码核验**，未跑 WPS 真机、未跑仓库测试。**80 场景只是纸面评估目录，不是已执行/已通过的基准**（评测目录见 [test/skilleval/README.md](../test/skilleval/README.md) 与 [skill-evaluation.md](skill-evaluation.md)）。**结论、读数与建议按当时事实保留，不随现值刷新**，也**不作为当前工具数、能力或流程的依据**。现行状态看 [HANDOFF.md](HANDOFF.md) 与 [current-numbers.md](current-numbers.md)；文档分层见 [docs/README.md](README.md)。
+
 > 日期：2026-10-19（Asia/Shanghai）　基线：v0.9.0 检出（`D:\dsh\a`）
 > 数据：第一轮 20 个场景（见 [scenario-review-270-tools.md](scenario-review-270-tools.md)）＋ 第二轮 60 个新场景。
 > 方法：网上调研（真实用户原话 + 可打开来源）→ 按模型可见面（95 广告工具 + `wps_help/wps_call/wps_batch`）做纸面仿真 → 对工具名/参数/桥实现做 schema 与源码核验。

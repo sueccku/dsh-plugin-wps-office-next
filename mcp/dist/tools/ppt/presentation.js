@@ -121,7 +121,10 @@ const openPresentationHandler = async (args) => {
                 content: [
                     {
                         type: 'text',
-                        text: `演示文稿打开成功！\n名称: ${response.data.name}\n路径: ${response.data.path}`,
+                        text: `演示文稿打开成功！\n名称: ${response.data.name}\n路径: ${response.data.path}\n` +
+                            (readOnly === false
+                                ? '生效模式：可写（readOnly:false）'
+                                : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）'),
                     },
                 ],
             };
@@ -506,6 +509,9 @@ const setActiveTargetHandler = async (args) => {
     const { name, clear } = args;
     if (clear || !name) {
         (0, wps_client_1.setPptTarget)(undefined);
+        // 手工锁定与自动绑定是同一份会话目标：取消锁定时把 ppt 绑定一起清掉，
+        // 否则写前守卫仍会按旧绑定拦截“当前活动文稿”。
+        (0, wps_client_1.setTargetBinding)('ppt', undefined);
         return {
             id: (0, uuid_1.v4)(),
             success: true,
@@ -517,6 +523,9 @@ const setActiveTargetHandler = async (args) => {
         const names = resp.success && resp.data ? resp.data.presentations.map((x) => x.name) : [];
         const matched = names.includes(name);
         (0, wps_client_1.setPptTarget)(name);
+        // 记录锁定（即使没校验通过也照记，见下方 FIXES 88 说明）并同步进会话级目标绑定：
+        // 之后活动文稿不是它时，宿主会回 TARGET_MISMATCH 并提示先 switch 到目标。
+        (0, wps_client_1.setTargetBinding)('ppt', name);
         if (!matched) {
             // FIXES 88（L9）：名字对不上以前也回 success:true（只在正文里挂个 ⚠️），调用方看不见。
             // 锁已经按名字记下了 —— 文件可能稍后才打开 —— 但"没校验通过"这件事必须如实报成失败。
@@ -548,6 +557,7 @@ const setActiveTargetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         (0, wps_client_1.setPptTarget)(name);
+        (0, wps_client_1.setTargetBinding)('ppt', name);
         // FIXES 88（L9）：校验失败不再伪装成成功。锁照记（名字仍会被注入后续调用），但结论是"未校验通过"。
         return {
             id: (0, uuid_1.v4)(),

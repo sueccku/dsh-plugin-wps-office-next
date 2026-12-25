@@ -21,6 +21,9 @@ import {
 import { wpsClient } from '../../client/wps-client';
 import { WpsAppType } from '../../types/wps';
 
+/** 桥返回的应用键（excel/word/ppt）对应的中文名。 */
+const APP_KIND_LABELS: Record<string, string> = { excel: '表格', word: '文字', ppt: '演示' };
+
 /**
  * 根据文件扩展名判断应该用哪个WPS应用类型
  */
@@ -138,7 +141,9 @@ export const convertToPdfDefinition: ToolDefinition = {
 特点：
 - 自动检测当前打开的文档类型
 - 可以指定输出路径，不指定则使用原文件名.pdf
-- 保持原文档格式和排版`,
+- 保持原文档格式和排版
+
+输出覆盖保护：目标 PDF 已存在时默认拒绝（包括不指定 outputPath 时派生出的同名 .pdf）；确认覆盖才传 overwrite:true。`,
   category: ToolCategory.COMMON,
   inputSchema: {
     type: 'object',
@@ -156,6 +161,10 @@ export const convertToPdfDefinition: ToolDefinition = {
         enum: ['excel', 'word', 'ppt'],
         description: '要导出的应用；不填则按 Excel→Word→PPT 选第一个正在运行的文档',
       },
+      overwrite: {
+        type: 'boolean',
+        description: '目标 PDF 已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+      },
     },
     required: [],
   },
@@ -164,35 +173,48 @@ export const convertToPdfDefinition: ToolDefinition = {
 export const convertToPdfHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { outputPath, openAfterExport, appType } = args as {
+  const { outputPath, openAfterExport, appType, overwrite } = args as {
     outputPath?: string;
     openAfterExport?: boolean;
     appType?: string;
+    overwrite?: boolean;
   };
 
   try {
     // 调用WPS加载项执行转换
     const response = await wpsClient.executeMethod<{
       success: boolean;
-      message: string;
+      message?: string;
       sourcePath: string;
       outputPath: string;
       appType: string;
       pageCount?: number;
+      overwritten?: boolean;
+      openAfterExport?: string | null;
+      opened?: string;
+      failed?: string;
     }>(
       'convertToPDF',
       {
         // The bridge reads outputPath. The path/filePath aliases carried the same value and were
         // never read; the parameter guard now rejects them outright.
         outputPath: outputPath || '',
-        openAfterExport: openAfterExport || false,
+        openAfterExport: openAfterExport === true,
         appType: appType,
+        overwrite: overwrite === true,
       }
       // 不指定appType，让WPS加载项自动检测当前活动的应用
     );
 
     if (response.success && response.data) {
       const result = response.data;
+      // 桥把「导出后自动打开」的结果放在 openAfterExport（"opened" / "failed: 原因" / null）。
+      // 以前 handler 不打印它，SKILL 却承诺会回报；这里按实际结果如实回报，不假装已打开。
+      const openState = result.openAfterExport || result.opened || (result.failed ? `failed: ${result.failed}` : '');
+      let openNote = '';
+      if (openState === 'opened') openNote = '\n自动打开: 已打开导出的 PDF';
+      else if (openState.startsWith('failed')) openNote = `\n注意: PDF 已导出，但自动打开失败（${openState.replace(/^failed:\s*/i, '')}）`;
+      const overwriteNote = result.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '';
 
       return {
         id: uuidv4(),
@@ -203,7 +225,7 @@ export const convertToPdfHandler: ToolHandler = async (
             text: `PDF导出成功！
 源文件: ${result.sourcePath}
 输出路径: ${result.outputPath}
-文档类型: ${result.appType}${result.pageCount ? `\n页数: ${result.pageCount}` : ''}`,
+文档类型: ${result.appType}${result.pageCount ? `\n页数: ${result.pageCount}` : ''}${overwriteNote}${openNote}`,
           },
         ],
       };
@@ -248,7 +270,9 @@ export const convertFormatDefinition: ToolDefinition = {
 
 注意：
 - 转换时会保留原文档，另存为新格式
-- 某些格式转换可能会丢失部分效果（如doc不支持的新特性）`,
+- 某些格式转换可能会丢失部分效果（如doc不支持的新特性）
+
+输出覆盖保护：目标文件已存在时默认拒绝；确认覆盖才传 overwrite:true。`,
   category: ToolCategory.COMMON,
   inputSchema: {
     type: 'object',
@@ -266,6 +290,10 @@ export const convertFormatDefinition: ToolDefinition = {
         enum: ['excel', 'word', 'ppt'],
         description: '要转换的应用；不填则按 Excel→Word→PPT 选第一个正在运行的文档',
       },
+      overwrite: {
+        type: 'boolean',
+        description: '目标文件已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+      },
     },
     required: ['targetFormat'],
   },
@@ -274,10 +302,11 @@ export const convertFormatDefinition: ToolDefinition = {
 export const convertFormatHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { targetFormat, outputPath, appType } = args as {
+  const { targetFormat, outputPath, appType, overwrite } = args as {
     targetFormat: string;
     outputPath?: string;
     appType?: string;
+    overwrite?: boolean;
   };
 
   if (!targetFormat || targetFormat.trim() === '') {
@@ -293,24 +322,34 @@ export const convertFormatHandler: ToolHandler = async (
     // 调用WPS加载项执行格式转换
     const response = await wpsClient.executeMethod<{
       success: boolean;
-      message: string;
+      message?: string;
       sourcePath: string;
-      sourceFormat: string;
+      sourceFormat?: string;
       targetFormat: string;
       outputPath: string;
       appType: string;
+      overwritten?: boolean;
     }>(
       'convertFormat',
       {
         targetFormat: targetFormat.toLowerCase().replace(/^\./, ''), // 去掉开头的点
         outputPath: outputPath || '',
         appType: appType,
+        overwrite: overwrite === true,
       }
       // 不指定appType，让WPS加载项自动检测
     );
 
     if (response.success && response.data) {
       const result = response.data;
+      // 桥的 convertFormat 实际返回 sourcePath/outputPath/appType/overwritten/targetFormat，
+      // 不含 sourceFormat：插件以前会打印「源格式: undefined」，现在只在有值时打印。
+      const lines = ['格式转换成功！', `源文件: ${result.sourcePath}`];
+      if (result.sourceFormat) lines.push(`源格式: ${result.sourceFormat}`);
+      lines.push(`目标格式: ${result.targetFormat}`);
+      lines.push(`输出路径: ${result.outputPath}`);
+      if (result.appType) lines.push(`应用: ${APP_KIND_LABELS[result.appType] || result.appType}（${result.appType}）`);
+      if (result.overwritten) lines.push('提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。');
 
       return {
         id: uuidv4(),
@@ -318,11 +357,7 @@ export const convertFormatHandler: ToolHandler = async (
         content: [
           {
             type: 'text',
-            text: `格式转换成功！
-源文件: ${result.sourcePath}
-源格式: ${result.sourceFormat}
-目标格式: ${result.targetFormat}
-输出路径: ${result.outputPath}`,
+            text: lines.join('\n'),
           },
         ],
       };

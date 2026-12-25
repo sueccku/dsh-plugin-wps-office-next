@@ -1,0 +1,402 @@
+[
+ {
+  "name": "wps_status",
+  "description": "连接/版本/已打开应用的体检：开场一次即可（可选）；编辑前先读目标身份（get_active_document / get_sheet_info / get_slide_info），之后以身份读回为准；连接可疑时也可随时再调。"
+ },
+ {
+  "name": "wps_help",
+  "description": "查询工具目录与参数 schema：无参看分组概览；传 app 列某应用目录（默认每页 30 条，已广告工具排前，offset/limit 翻页）；传 query 按相关度搜索（默认前 8 条，limit 可放大、offset 翻页；app 与 query 可组合，只在指定应用里搜）；传 tool 取完整参数 schema（含 annotations）。已广告工具可直接调用，未广告工具用 wps_call {tool,args} 执行。"
+ },
+ {
+  "name": "wps_call",
+  "description": "执行任意已注册但未直接广告的 WPS 工具；先用 wps_help 取到工具名与参数。readonly 能力模式下内层工具仍按 effect=read 裁决，写类工具会被 CAPABILITY_DENIED 拒绝。"
+ },
+ {
+  "name": "wps_batch",
+  "description": "按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。"
+ },
+ {
+  "name": "wps_excel_set_formula",
+  "description": "在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数。"
+ },
+ {
+  "name": "wps_excel_evaluate_formula",
+  "description": "计算并返回公式结果（由 Excel 求值，不写入任何单元格）。 需要在某个单元格里求值并保留公式时，用 wps_excel_set_formula 写入再从该格读值。"
+ },
+ {
+  "name": "wps_excel_read_range",
+  "description": "读取Excel指定范围的单元格数据。用 startRow/maxRows 分页，避免一次把大表全部读进上下文；返回的是格式化文本（不是 JSON 二维数组）。"
+ },
+ {
+  "name": "wps_excel_write_range",
+  "description": "向Excel指定范围写入数据。数据格式为二维数组，从指定单元格开始向右下方填充。"
+ },
+ {
+  "name": "wps_excel_sort_range",
+  "description": "对Excel区域排序。单键用 column/ascending；多键用 keys:[{column,ascending}]（最多3键）。hasHeader 控制是否把首行当表头。"
+ },
+ {
+  "name": "wps_excel_find_replace",
+  "description": "在Excel中查找并替换内容。可限定 range/sheet（不填则整张活动表的已用区域），支持全字匹配。"
+ },
+ {
+  "name": "wps_excel_set_conditional_format",
+  "description": "设置条件格式：cellValue 比较（condition/format）、色阶（type=colorScale）、数据条（type=dataBar）。"
+ },
+ {
+  "name": "wps_excel_create_pivot_table",
+  "description": "创建Excel透视表，用于数据汇总和分析。 使用场景： - \"帮我按部门统计销售额\" -> 行字段=部门，值字段=销售额(SUM) - \"按月份和产品分析数量\" -> 行字段=月份，列字段=产品，值字段=数量(SUM) - \"统计各地区的订单数\" -> 行字段=地区，值字段=订单号(COUNT) 注意事项： - sourceRange必须包含表头行 - rowFields、columnFields、valueFields中的field必须是表头中的列名 - 透视表会从destinationCell开始向右下方扩展"
+ },
+ {
+  "name": "wps_excel_create_chart",
+  "description": "在Excel中创建图表。 支持柱状图、折线图、饼图、散点图等多种类型。 - column_clustered: 簇状柱形图（默认，最常用）…"
+ },
+ {
+  "name": "wps_excel_export_chart_as_image",
+  "description": "将工作表中指定的图表导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认，推荐用于截图与无损展示） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - chartName 可以给**名字**（\"Chart 1\"、\"图表 1\"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略** - 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可…"
+ },
+ {
+  "name": "wps_excel_export_range_as_image",
+  "description": "将工作表中指定区域导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认）/ JPG / JPEG / GIF / BMP（JPEG 在底层归一化为 JPG） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 此方法依赖剪贴板，并发或 headless 模式下可能失败，handler 内部已包含临时图表清理与异常回滚 - range 必须为合法 A1 范围格式（如 \"A1:F20\"），不支持命名范围…"
+ },
+ {
+  "name": "wps_excel_create_sheet",
+  "description": "在当前工作簿中创建新的工作表。可指定名称和插入位置。"
+ },
+ {
+  "name": "wps_excel_get_sheet_list",
+  "description": "获取当前工作簿的所有工作表列表，包含名称、索引和是否为活动工作表。"
+ },
+ {
+  "name": "wps_excel_switch_sheet",
+  "description": "切换到指定的工作表，使其成为活动工作表。"
+ },
+ {
+  "name": "wps_excel_freeze_panes",
+  "description": "冻结/取消冻结窗格。可指定冻结的行和列位置。"
+ },
+ {
+  "name": "wps_excel_set_cell_format",
+  "description": "设置Excel单元格格式，包括字体、颜色、背景色、粗体、斜体、字号等。format 可整体传入，也可省略 format 直接用顶层扁平参数（如 bold、fontSize、bgColor）；两种写法等价，同时给出时 format.* 优先，扁平参数只补 format 里没写的键。range 必填。"
+ },
+ {
+  "name": "wps_excel_set_number_format",
+  "description": "设置Excel单元格的数字格式。 常用格式代码： - #,##0.00 - 千分位+2位小数 - 0.00% - 百分比 - yyyy-mm-dd - 日期 - ¥#,##0.00 - 人民币 - $#,##0.00 - 美元 - 0.00E+00 - 科学计数法 - @ - 文本格式"
+ },
+ {
+  "name": "wps_excel_unmerge_cells",
+  "description": "拆分Excel中已合并的单元格，恢复为独立的单元格。"
+ },
+ {
+  "name": "wps_excel_set_column_width",
+  "description": "设置Excel指定列的列宽。支持单列或连续多列。"
+ },
+ {
+  "name": "wps_excel_open_workbook",
+  "description": "打开指定路径的Excel工作簿文件。默认以只读打开（readOnly=true），防止读来源数据时误改原件；要编辑时显式传 readOnly:false。updateLinks 控制外部链接是否随之更新。"
+ },
+ {
+  "name": "wps_excel_get_open_workbooks",
+  "description": "获取当前所有已打开的Excel工作簿列表。"
+ },
+ {
+  "name": "wps_excel_switch_workbook",
+  "description": "切换到指定名称的Excel工作簿。"
+ },
+ {
+  "name": "wps_excel_close_workbook",
+  "description": "关闭指定的Excel工作簿。默认不保存（save=false），避免批量收尾时回写源文件；要保存改动必须显式传 save:true。"
+ },
+ {
+  "name": "wps_excel_get_cell_info",
+  "description": "获取单元格的详细信息（值、公式、格式等）。"
+ },
+ {
+  "name": "wps_excel_clear_range",
+  "description": "清除指定范围的内容、格式或全部。"
+ },
+ {
+  "name": "wps_excel_copy_range",
+  "description": "复制Excel指定范围到目标位置。"
+ },
+ {
+  "name": "wps_excel_delete_rows",
+  "description": "删除Excel中指定位置的一行或多行。"
+ },
+ {
+  "name": "wps_excel_get_sheet_info",
+  "description": "获取工作表的结构信息：工作簿与工作表名、已用范围地址、表头、当前单元格。 使用场景： - \"这张表有多大\" / \"数据到哪一行\" - 读数据之前先确定范围，而不是猜一个很大的区域 先调用它拿到 usedRange，再用 read_range 精确读取，避免把整片空白也读回来。"
+ },
+ {
+  "name": "wps_excel_auto_fit",
+  "description": "按内容自动调整列宽与行高。使用场景：\"列宽太窄看不清\"、\"让表格自适应内容\"。"
+ },
+ {
+  "name": "wps_excel_find_in_sheet",
+  "description": "在工作表里查找文本并返回每一个命中的单元格地址（不改动任何内容）。 使用场景： - \"帮我找一下'华东'出现在哪些格子里\" - 先定位再决定怎么改，比直接替换安全 只统计、不修改。要替换请用 wps_excel_find_replace。"
+ },
+ {
+  "name": "wps_excel_get_named_ranges",
+  "description": "列出工作簿里的全部命名范围及其引用位置。使用场景：\"这个工作簿里定义了哪些名字\"。"
+ },
+ {
+  "name": "wps_excel_copy_format",
+  "description": "把一块区域的格式复制到另一块区域（只复制格式，不改数值与公式）。使用场景：把 A1 的样式刷到整个 A 列、统一表头外观。要连值一起搬请用 wps_excel_write_range。"
+ },
+ {
+  "name": "wps_excel_clear_formats",
+  "description": "清除区域的格式（字体、颜色、边框、数字格式），单元格内容保留。使用场景：格式被弄乱了，恢复成默认样子。"
+ },
+ {
+  "name": "wps_excel_get_conditional_formats",
+  "description": "列出区域上生效的条件格式规则（序号 + 类型），用于先看清楚再改。使用场景：这个表为什么某些格子会变红；删规则之前先确认删哪一条。"
+ },
+ {
+  "name": "wps_excel_calculate",
+  "description": "强制重算公式。all 为 true 时重算整个工作簿，否则只重算指定工作表。使用场景：刚写入公式要立刻拿结果；表格显示的是过期值（手动计算模式）。"
+ },
+ {
+  "name": "wps_excel_create_list_object",
+  "description": "把一块区域变成「表」（ListObject）：自动带表头与筛选按钮，并可用结构化引用（表名[列名]）写公式，之后能按表加行/删行/加总计行。使用场景：数据要反复增删、要按列筛选、要用结构化引用。默认认为首行是标题。"
+ },
+ {
+  "name": "wps_excel_get_list_objects",
+  "description": "列出工作簿（或指定工作表）里的全部「表」及其结构：名字、范围、行列数、列名、表格样式、总计行开关，以及每列可直接写进公式的结构化引用。使用场景：先看清有哪几张表、列名叫什么，再决定怎么改。"
+ },
+ {
+  "name": "wps_excel_add_list_row",
+  "description": "给表末尾追加一行，可同时写入这一行的值（按列顺序）。列的格式与公式会自动带上。使用场景：往结构化表格里持续追加记录。"
+ },
+ {
+  "name": "wps_excel_get_sheet_settings",
+  "description": "读一张工作表的页面设置、打印设置、页眉页脚与外观：方向、纸张、页边距（磅）、缩放或按页适配、是否居中、打印区域与打印标题、页眉页脚、可见性、标签色、手动分页符数量。使用场景：打印前先看清现状；改完再回读确认。"
+ },
+ {
+  "name": "wps_excel_set_sheet_page_setup",
+  "description": "设置工作表的页面：方向、纸张、页边距、缩放、是否居中、是否打印网格线与行列标题。页边距单位是磅（1 厘米 ≈ 28.35 磅），与 Word 侧一致。缩放比例与按页适配互斥，同时给以后者为准。使用场景：把表调成横向 A4、一页宽、水平居中再打印。"
+ },
+ {
+  "name": "wps_excel_set_sheet_print_titles",
+  "description": "设置打印时每页重复的行/列（打印标题）：如行 $1:$1 让表头每页都出现，列 $A:$A 让第一列每页都出现。使用场景：多页表格打印出来每一页都有表头。"
+ },
+ {
+  "name": "wps_excel_set_sheet_header_footer",
+  "description": "设置打印页眉页脚。文本里可以用 Excel 的域代码：&P 页码、&N 总页数、&D 日期、&T 时间、&F 文件名、&A 工作表名。使用场景：页脚写「第 &P 页 / 共 &N 页」。"
+ },
+ {
+  "name": "wps_excel_set_sheet_appearance",
+  "description": "设置工作表的可见性与标签色：可见 / 隐藏 / 深度隐藏（veryHidden，用户界面上无法取消隐藏），以及标签颜色（十六进制如 #FF9900）。使用场景：把中间计算表藏起来、给关键工作表标个颜色。"
+ },
+ {
+  "name": "wps_excel_clear_pivot_table",
+  "description": "清除透视表在表上的报表区域（数据源不动）。注意：WPS 清掉报表后透视表对象会留到保存/重开，期间它仍出现在透视表列表里——工具会如实报告剩余数量，不谎称已删除。使用场景：把临时透视表从工作表上拿掉。"
+ },
+ {
+  "name": "wps_excel_goal_seek",
+  "description": "单变量求解：反复调整 changingCell，直到 cell 的公式结果等于 goal。cell 必须是带公式的单元格。使用场景：\"要利润到 100 万，销量得多少\"。结果是近似解，工具会回读调整后的取值。"
+ },
+ {
+  "name": "wps_excel_set_chart_labels",
+  "description": "给图表加标题与坐标轴标题（分类轴 = 横轴，数值轴 = 纵轴）。使用场景：裸图没人看得懂，补上「月度销售」「月份」「金额」。"
+ },
+ {
+  "name": "wps_excel_get_links",
+  "description": "列出当前工作簿的外部链接源（LinkSources），用于源被改名/移走、更新链接弹窗的排查。"
+ },
+ {
+  "name": "wps_word_apply_style",
+  "description": "应用Word样式到当前选中区域或指定范围。 支持的常用样式（**用中文名最稳**）： - 标题 1 … 标题 9（注意中间有空格）、标题、副标题 - 正文、正文文本、正文首行缩进 - 引用、明显引用、强调、明显强调、题注、列表段落 英文别名会自动翻译：Heading 1 → 标题 1、Normal → 正文、Title → 标题、Subtitle → 副标题、Quote → 引用； 「标题1」（少空格）也会自动补成「标题 1」。**中文版 WPS 里没有英文样式名**，传别的英文名不会生效。 使用场景： - \"把这段设成标题1\" - \"应用正文样式\""
+ },
+ {
+  "name": "wps_word_set_font",
+  "description": "设置字体格式，包括字体名称、字号、加粗、斜体、颜色等。 使用场景： - \"把标题改成微软雅黑24号加粗\" - \"把这段文字改成红色\" - \"全文字体改成宋体小四\""
+ },
+ {
+  "name": "wps_word_generate_toc",
+  "description": "根据文档中的标题样式自动生成目录。 前提条件：文档中的标题必须使用\"标题1\"、\"标题2\"等样式。 使用场景： - \"帮我生成目录\" - \"在文档开头插入目录\""
+ },
+ {
+  "name": "wps_word_set_page_setup",
+  "description": "设置**某一节**的页面布局：页面方向、纸张大小、页边距。 注意： - 只影响**点名的那一节**（不填 section 就是第 1 节）。 - **横向必须和纸张一起给**（orientation + paperSize）。"
+ },
+ {
+  "name": "wps_word_get_page_setup",
+  "description": "读取某一节的页面设置：纸张方向、纸张大小、页边距（磅）与页面宽高。使用场景： - \"现在页边距是多少\" - 改页面设置之前先看一眼，改完再核对生效了没有"
+ },
+ {
+  "name": "wps_word_insert_text",
+  "description": "在Word文档中插入文本。 使用场景： - \"在文档开头加个标题\" - \"在光标位置插入这段话\" - \"在文档末尾添加备注\""
+ },
+ {
+  "name": "wps_word_find_replace",
+  "description": "在Word文档中查找并替换文本。 使用场景： - \"把所有的'公司'替换成'集团'\" - \"把文档里的错别字改过来\" - \"批量替换某个词\" 支持选项： - 区分大小写 - 全字匹配 - 全部替换或仅替换一处"
+ },
+ {
+  "name": "wps_word_set_paragraph",
+  "description": "设置段落格式：对齐方式、行间距、段前/段后间距、缩进。 使用场景： - \"把这段设成居中\" - \"行距改成 1.5 倍\" - \"首行缩进 2 个字符\" 作用范围默认是**当前选区所在的段落**；也可以用 range 指定字符范围（坐标从 wps_word_get_paragraphs 取）或 \"all\"（整篇）。 至少要给一个要设置的属性 —— 一个都不给会明确报错，而不是假装成功。"
+ },
+ {
+  "name": "wps_word_get_active_document",
+  "description": "获取当前WPS Writer活动文档的基本信息"
+ },
+ {
+  "name": "wps_word_get_paragraphs",
+  "description": "获取Word文档的段落结构信息，返回每段的文本、样式和字符位置。 返回信息包括：段落索引、文本内容、样式名称，以及每段的**字符起止坐标**（@start-end，0 基、end 不含）。 支持分页获取（startParagraph/endParagraph），默认返回前50段。"
+ },
+ {
+  "name": "wps_word_smart_fill_field",
+  "description": "智能填写Word模板中的字段。 自动识别关键字附近的填写模式，在正确位置插入内容并保持原有格式。 支持的填写模式（fillMode，默认auto自动判断）： 重要：模板填写场景应优先使用此工具，而非find_replace。"
+ },
+ {
+  "name": "wps_word_get_open_documents",
+  "description": "获取当前WPS Writer中所有已打开的文档列表。 使用场景： - \"看看现在打开了哪些文档\" - \"列出所有打开的Word文件\" - \"查看当前文档列表\""
+ },
+ {
+  "name": "wps_word_switch_document",
+  "description": "切换到指定名称的文档。 使用场景： - \"切换到报告.docx\" - \"打开另一个文档窗口\" - \"切换到那个合同文档\""
+ },
+ {
+  "name": "wps_word_open_document",
+  "description": "打开指定路径的Word文档。默认以只读打开（readOnly=true），防止读来源文档时误改原件；要编辑时显式传 readOnly:false。 使用场景： - \"打开桌面上的报告.docx\" - \"帮我打开这个文件路径的文档\" - \"加载指定位置的Word文件\""
+ },
+ {
+  "name": "wps_word_create_document",
+  "description": "新建一个空白 Word 文档（不是打开已有文件）。 使用场景： - \"新建一个 Word 文档\" - \"把结论写进一个新文档里\" - 需要从零起草，而不是编辑现有文档时 新建后用 wps_word_insert_text 写内容，用 wps_common_save_as 保存到磁盘。"
+ },
+ {
+  "name": "wps_word_close_document",
+  "description": "关闭 Word 文档。默认不保存（save=false），避免批量收尾时回写源文档；要保存改动必须显式传 save:true。 使用场景： - \"关掉这个文档，别留着\" - 一批任务收尾时清理打开的文档 从未保存到磁盘的文档不会被强制保存（不会弹出保存对话框），此时结果里会带 warning 说明。"
+ },
+ {
+  "name": "wps_word_get_document_text",
+  "description": "获取当前Word文档的文本内容。 使用场景： - \"读取文档内容\" - \"获取文档的前100个字符\" - \"查看文档从第50到第200个字符的内容\" 可指定起始和结束位置来获取部分文本（0 基字符索引）；默认只回前 10,000 字符，超出会标 truncated。"
+ },
+ {
+  "name": "wps_word_replace_range",
+  "description": "按字符范围精确替换Word文档中的文本。 在修订模式下，此操作会自动产生修订标记。 使用场景： - 校对时替换指定位置的错别字 - 精确替换某一段落中的文本 - 在已知字符起止位置时替换内容 注意：普通替换不要求先开修订；只有需要留痕/修订时才先开启 wps_word_enable_track_changes。"
+ },
+ {
+  "name": "wps_word_get_comments",
+  "description": "列出文档里的全部批注：序号、正文、作者、时间。使用场景：汇总一批审阅意见。加批注用 wps_word_insert_comment。"
+ },
+ {
+  "name": "wps_word_get_document_stats",
+  "description": "文档统计：页数、字数、字符数、段落数、行数。使用场景：「这份文档多少字」「排出来几页」。页数按当前排版计算。"
+ },
+ {
+  "name": "wps_word_get_tables",
+  "description": "列出文档里的全部表格：序号、行列数、样式、文本预览。使用场景：先看清文档里有几张表、哪张是要改的，再用其他表格工具按序号操作。"
+ },
+ {
+  "name": "wps_word_get_table_data",
+  "description": "按行列读出某张表的全部单元格文本（合并单元格的非起点格子会是空字符串）。使用场景：把 Word 表格里的数据取出来核对。"
+ },
+ {
+  "name": "wps_word_set_table_cell",
+  "description": "写入表格的某个单元格（行列都从 1 开始）。使用场景：填表格、改一处数据。合并单元格只有起点能写。"
+ },
+ {
+  "name": "wps_word_insert_page_numbers",
+  "description": "给**某一节**的页眉或页脚插入页码。 注意： - **只影响点名的那一节**；多节文档要逐节调用。 （WPS 的 PageNumbers.StartingNumber 是只读的，写 1 回读仍是 0），所以只能\"从 1 重开\"， 不能\"从第 7 页起\"——请求这种会被明确记进 warnings，不会假装成功。"
+ },
+ {
+  "name": "wps_word_get_revisions",
+  "description": "列出文档里的修订（插入/删除/替换等），并报告「修订跟踪」当前是否打开。使用场景：接手别人的稿子，先看改了什么。"
+ },
+ {
+  "name": "wps_word_get_notes",
+  "description": "列出文档里的脚注与尾注及其内容。使用场景：核对注释有没有漏、内容对不对。"
+ },
+ {
+  "name": "wps_word_mail_merge",
+  "description": "邮件合并：以当前文档为母版，接一个数据文件（CSV），把表格里的值填到母版的占位符处；默认合并成一份新文档，给了 splitDir 就每个数据行单独存一份（母版不动）。使用场景：一份通知模板 + 一张名单，每人一份。占位符在模板里写成 ⟨字段名⟩（也认 {{字段名}} / «字段名»）。单文档模式下 outputPath 已存在时默认拒绝（不覆盖已有文件），确认覆盖才传 overwrite:true；splitDir 模式遇到同名文件自动编号，不覆盖。"
+ },
+ {
+  "name": "wps_word_get_fields",
+  "description": "列出 Word 文档里的域（PAGE/NUMPAGES/SEQ/TOC/REF/INCLUDEPICTURE 等）：序号、类型、域代码、当前结果。用于题注/交叉引用/目录/页码的体检。"
+ },
+ {
+  "name": "wps_word_protect",
+  "description": "保护/取消保护 Word 文档：type=readOnly/comments/revisions/forms，可带 password。protect=false 取消保护。"
+ },
+ {
+  "name": "wps_word_compare_documents",
+  "description": "比较两份已打开的 Word 文档（原始稿 + 修订稿），生成带修订标记的比较结果文档。两份文档都必须已打开。"
+ },
+ {
+  "name": "wps_ppt_add_slide",
+  "description": "添加新幻灯片到演示文稿。 支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）： - title: 标题页 - titleContent: 标题+内容（最常用） - twoColumn: 两栏内容 - comparison: 对比布局 - titleOnly: 仅标题 - blank: 空白页 使用场景： - \"新建一页PPT\" - \"添加一个标题页\" - \"在第3页后面插入一页\""
+ },
+ {
+  "name": "wps_ppt_get_slide_count",
+  "description": "获取演示文稿中的幻灯片总数。 使用场景： - \"一共有多少页幻灯片\" - \"PPT有几页\" - \"查看幻灯片数量\""
+ },
+ {
+  "name": "wps_ppt_get_slide_info",
+  "description": "获取指定幻灯片的详细信息，包括布局、元素列表等。 使用场景： - \"查看第3页的信息\" - \"这页有什么内容\" - \"获取幻灯片详情\""
+ },
+ {
+  "name": "wps_ppt_add_textbox",
+  "description": "在幻灯片中添加文本框。 坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。 不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。 使用场景： - \"在第1页添加一个文本框\" - \"插入一个写着标题的文本框\" - \"添加文本框并设置字号\""
+ },
+ {
+  "name": "wps_ppt_set_slide_title",
+  "description": "设置幻灯片的标题文本。 使用场景： - \"把第1页标题改成'年度总结'\" - \"设置标题为'项目进展'\" - \"修改幻灯片标题\""
+ },
+ {
+  "name": "wps_ppt_set_shape_text",
+  "description": "设置幻灯片中指定形状的文字内容。 使用场景： - \"把第1页的第2个形状文字改成'销售额'\" - \"修改形状里的文字\""
+ },
+ {
+  "name": "wps_ppt_set_shape_fill",
+  "description": "设置幻灯片中指定形状的填充颜色。 使用场景： - \"把第1页的第2个形状填充为红色\" - \"修改形状背景色为#00FF00\" - \"设置形状的填充颜色\""
+ },
+ {
+  "name": "wps_ppt_open_presentation",
+  "description": "打开指定路径的演示文稿文件。默认以只读打开（readOnly=true），防止读来源稿时误改原件；要编辑时显式传 readOnly:false。 支持的文件格式： - .pptx: PowerPoint 演示文稿 - .ppt: 旧版 PowerPoint 格式 - .dps: WPS 演示格式 使用场景： - \"打开桌面上的演示文稿\" - \"打开这个PPT文件\""
+ },
+ {
+  "name": "wps_ppt_set_slide_content",
+  "description": "设置幻灯片的正文内容区域。"
+ },
+ {
+  "name": "wps_ppt_get_shapes",
+  "description": "获取幻灯片中所有形状的列表信息。 返回每个形状的类型、位置、大小等属性。 使用场景： - \"这页PPT有哪些形状\" - \"列出第3页的所有元素\""
+ },
+ {
+  "name": "wps_ppt_insert_ppt_image",
+  "description": "插入图片到幻灯片中。 支持常见图片格式（PNG、JPG、BMP、GIF等）。 可以指定图片的位置和大小，不指定则使用默认值。 使用场景： - \"在第2页插入一张图片\" - \"把这张图片放到PPT里\" - \"在幻灯片右下角插入logo\""
+ },
+ {
+  "name": "wps_ppt_export_slide_as_image",
+  "description": "将指定幻灯片导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认，推荐用于截图与无损展示） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）…"
+ },
+ {
+  "name": "wps_ppt_set_table_format",
+  "description": "设置表格的外观与样式。位置尺寸：left/top/width/height。样式作用域：给 row 和 col 就只改那一格，只给 row 改一整行，都不给但有样式键就改整张表；样式键为 backgroundColor/fontColor/fontSize/bold。使用场景：给表头行加底色、把表格挪到中间。"
+ },
+ {
+  "name": "wps_ppt_insert_table",
+  "description": "在幻灯片中插入表格。 支持指定： - 表格行列数 - 表格位置（左上角坐标） 使用场景： - \"在第2页插入一个3行4列的表格\" - \"添加一个表格到当前页\" - \"插入数据表格\""
+ },
+ {
+  "name": "wps_ppt_export_notes",
+  "description": "把演示文稿全部演讲者备注导出为 text/markdown 文件（每页一节，空备注跳过）。用于交付讲稿/提词稿；不做 Word 排版。安全约束：只允许写 .md/.txt 文本文件；目标文件已存在时默认拒绝，只有显式传 overwrite:true 才覆盖（同目录临时文件+原子替换；非覆盖用 wx 原子创建）；父目录不存在时会自动创建；若设置了 WPS_OFFICE_OUTPUT_ROOTS（分号/逗号分隔的允许根目录），输出必须是允许根目录内的绝对路径。"
+ },
+ {
+  "name": "wps_convert_to_pdf",
+  "description": "将当前文档转换为PDF格式。支持Word、Excel、PPT文档。 使用场景： - \"把这个Word转成PDF\" - \"导出PDF给客户看\" - \"把表格保存成PDF格式\" - \"PPT转PDF方便打印\" 特点： - 自动检测当前打开的文档类型 - 可以指定输出路径，不指定则使用原文件名.pdf - 保持原文档格式和排版 输出覆盖保护：目标 PDF 已存在时默认拒绝（包括不指定 outputPath 时派生出的同名 .pdf）；确认覆盖才传 overwrite:true。"
+ },
+ {
+  "name": "wps_convert_format",
+  "description": "将当前文档转换为其他格式。 注意： - 转换时会保留原文档，另存为新格式 输出覆盖保护：目标文件已存在时默认拒绝；确认覆盖才传 overwrite:true。"
+ },
+ {
+  "name": "wps_common_save",
+  "description": "保存当前文档。多应用同时打开时用 appType 指定目标（word/excel/ppt）；不传保持旧的 Excel→Word→PPT 顺序。"
+ },
+ {
+  "name": "wps_common_save_as",
+  "description": "将当前文档另存为指定路径和格式。 默认会创建不存在的输出目录（createDirs=true），避免\"目录不存在\"直接失败。 输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。 应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），.html/.pdf 等无法推断的扩展名必须显式传 appType。 - 可自动创建输出目录（createDirs，默认 true）…"
+ }
+]

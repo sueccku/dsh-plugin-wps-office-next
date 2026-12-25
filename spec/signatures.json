@@ -22,7 +22,7 @@
  {
   "tool": "wps_common_ping",
   "signature": "common_ping()",
-  "effect": "write"
+  "effect": "read"
  },
  {
   "tool": "wps_common_save",
@@ -31,7 +31,7 @@
  },
  {
   "tool": "wps_common_save_as",
-  "signature": "common_save_as(outputPath*, format?)",
+  "signature": "common_save_as(outputPath*, format?, createDirs?, appType?, overwrite?)",
   "effect": "lifecycle"
  },
  {
@@ -42,16 +42,16 @@
  {
   "tool": "wps_common_wire_check",
   "signature": "common_wire_check()",
-  "effect": "write"
+  "effect": "read"
  },
  {
   "tool": "wps_convert_format",
-  "signature": "convert_format(targetFormat*, outputPath?, appType?)",
+  "signature": "convert_format(targetFormat*, outputPath?, appType?, overwrite?)",
   "effect": "lifecycle"
  },
  {
   "tool": "wps_convert_to_pdf",
-  "signature": "convert_to_pdf(outputPath?, openAfterExport?, appType?)",
+  "signature": "convert_to_pdf(outputPath?, openAfterExport?, appType?, overwrite?)",
   "effect": "lifecycle"
  },
  {
@@ -62,7 +62,7 @@
  {
   "tool": "wps_help",
   "signature": "help(app?, query?, tool?, offset?, limit?)",
-  "effect": "write"
+  "effect": "read"
  },
  {
   "tool": "wps_status",
@@ -77,7 +77,7 @@
  {
   "tool": "wps_excel_add_list_row",
   "signature": "excel_add_list_row(table*, values?, sheet?)",
-  "effect": "read"
+  "effect": "write"
  },
  {
   "tool": "wps_excel_add_sparkline",
@@ -236,12 +236,12 @@
  },
  {
   "tool": "wps_excel_export_chart_as_image",
-  "signature": "excel_export_chart_as_image(chartName?, outputPath*, format?, sheet?)",
+  "signature": "excel_export_chart_as_image(chartName?, outputPath*, format?, sheet?, overwrite?)",
   "effect": "export"
  },
  {
   "tool": "wps_excel_export_range_as_image",
-  "signature": "excel_export_range_as_image(range*, outputPath*, format?, sheet?)",
+  "signature": "excel_export_range_as_image(range*, outputPath*, format?, sheet?, overwrite?)",
   "effect": "export"
  },
  {
@@ -256,8 +256,8 @@
  },
  {
   "tool": "wps_excel_find_replace",
-  "signature": "excel_find_replace(find*, replace*, matchCase?)",
-  "effect": "read"
+  "signature": "excel_find_replace(find*, replace*, matchCase?, matchWholeWord?, range?, sheet?)",
+  "effect": "write"
  },
  {
   "tool": "wps_excel_freeze_panes",
@@ -267,7 +267,7 @@
  {
   "tool": "wps_excel_generate_formula",
   "signature": "excel_generate_formula(description*, target_cell?)",
-  "effect": "write"
+  "effect": "read"
  },
  {
   "tool": "wps_excel_get_cell_comments",
@@ -317,7 +317,7 @@
  {
   "tool": "wps_excel_get_open_workbooks",
   "signature": "excel_get_open_workbooks()",
-  "effect": "lifecycle"
+  "effect": "read"
  },
  {
   "tool": "wps_excel_get_pivot_tables",
@@ -401,7 +401,7 @@
  },
  {
   "tool": "wps_excel_open_workbook",
-  "signature": "excel_open_workbook(path*)",
+  "signature": "excel_open_workbook(path*, readOnly?, updateLinks?)",
   "effect": "lifecycle"
  },
  {
@@ -421,7 +421,7 @@
  },
  {
   "tool": "wps_excel_read_range",
-  "signature": "excel_read_range(range*, sheet?, include_header?)",
+  "signature": "excel_read_range(range*, sheet?, include_header?, startRow?, maxRows?)",
   "effect": "read"
  },
  {
@@ -462,12 +462,12 @@
  {
   "tool": "wps_excel_reset_page_breaks",
   "signature": "excel_reset_page_breaks(sheet?)",
-  "effect": "write"
+  "effect": "delete"
  },
  {
   "tool": "wps_excel_resize_list_object",
   "signature": "excel_resize_list_object(table*, range*, sheet?)",
-  "effect": "read"
+  "effect": "write"
  },
  {
   "tool": "wps_excel_set_array_formula",
@@ -481,12 +481,12 @@
  },
  {
   "tool": "wps_excel_set_cell_format",
-  "signature": "excel_set_cell_format(range*, format*, bold?, italic?, fontSize?, fontName?, fontColor?, bgColor?, underline?, strikethrough?, horizontalAlignment?, verticalAlignment?, wrapText?, numberFormat?, sheet?)",
+  "signature": "excel_set_cell_format(range*, format?, bold?, italic?, fontSize?, fontName?, fontColor?, bgColor?, underline?, strikethrough?, horizontalAlignment?, verticalAlignment?, wrapText?, numberFormat?, sheet?)",
   "effect": "write"
  },
  {
   "tool": "wps_excel_set_cell_style",
-  "signature": "excel_set_cell_style(range*, style*, sheet?)",
+  "signature": "excel_set_cell_style(range*, style?, fontName?, fontSize?, bold?, italic?, fontColor?, backgroundColor?, horizontalAlignment?, verticalAlignment?, border?, borderColor?, sheet?)",
   "effect": "write"
  },
  {
@@ -506,12 +506,12 @@
  },
  {
   "tool": "wps_excel_set_conditional_format",
-  "signature": "excel_set_conditional_format(range*, condition*, format*)",
+  "signature": "excel_set_conditional_format(range*, condition?, format?, type?, operator?, value1?, value2?, colorScaleType?, sheet?)",
   "effect": "write"
  },
  {
   "tool": "wps_excel_set_data_validation",
-  "signature": "excel_set_data_validation(range*, type*, formula*, sheet?)",
+  "signature": "excel_set_data_validation(range*, type*, formula*, operator?, formula2?, inputTitle?, inputMessage?, errorTitle?, errorMessage?, showDropdown?, sheet?)",
   "effect": "write"
  },
  {
@@ -527,7 +527,7 @@
  {
   "tool": "wps_excel_set_list_object_totals",
   "signature": "excel_set_list_object_totals(table*, show?, column?, function?, sheet?)",
-  "effect": "read"
+  "effect": "write"
  },
  {
   "tool": "wps_excel_set_named_range",
@@ -546,7 +546,7 @@
  },
  {
   "tool": "wps_excel_set_print_area",
-  "signature": "excel_set_print_area(range*)",
+  "signature": "excel_set_print_area(range*, sheet?)",
   "effect": "write"
  },
  {
@@ -596,7 +596,7 @@
  },
  {
   "tool": "wps_excel_sort_range",
-  "signature": "excel_sort_range(range*, column*, ascending?)",
+  "signature": "excel_sort_range(range*, column?, ascending?, keys?, hasHeader?, sheet?)",
   "effect": "write"
  },
  {
@@ -627,7 +627,7 @@
  {
   "tool": "wps_excel_unlist_list_object",
   "signature": "excel_unlist_list_object(table*, sheet?)",
-  "effect": "read"
+  "effect": "delete"
  },
  {
   "tool": "wps_excel_unmerge_cells",
@@ -647,7 +647,7 @@
  {
   "tool": "wps_excel_update_list_object",
   "signature": "excel_update_list_object(table*, name?, tableStyle?, showHeaders?, showAutoFilter?, sheet?)",
-  "effect": "read"
+  "effect": "write"
  },
  {
   "tool": "wps_excel_update_pivot_table",
@@ -756,7 +756,7 @@
  },
  {
   "tool": "wps_ppt_export_slide_as_image",
-  "signature": "ppt_export_slide_as_image(slideIndex*, outputPath*, format?, width?, height?)",
+  "signature": "ppt_export_slide_as_image(slideIndex*, outputPath*, format?, width?, height?, overwrite?)",
   "effect": "export"
  },
  {
@@ -772,7 +772,7 @@
  {
   "tool": "wps_ppt_get_open_presentations",
   "signature": "ppt_get_open_presentations()",
-  "effect": "lifecycle"
+  "effect": "read"
  },
  {
   "tool": "wps_ppt_get_shapes",
@@ -796,7 +796,7 @@
  },
  {
   "tool": "wps_ppt_get_slide_notes",
-  "signature": "ppt_get_slide_notes(slideIndex*)",
+  "signature": "ppt_get_slide_notes(slideIndex?, all?)",
   "effect": "read"
  },
  {
@@ -836,7 +836,7 @@
  },
  {
   "tool": "wps_ppt_insert_table",
-  "signature": "ppt_insert_table(slideIndex*, rows*, cols*, left?, top?)",
+  "signature": "ppt_insert_table(slideIndex*, rows?, cols?, data?, left?, top?)",
   "effect": "write"
  },
  {
@@ -846,7 +846,7 @@
  },
  {
   "tool": "wps_ppt_open_presentation",
-  "signature": "ppt_open_presentation(path*)",
+  "signature": "ppt_open_presentation(path*, readOnly?)",
   "effect": "lifecycle"
  },
  {
@@ -886,12 +886,12 @@
  },
  {
   "tool": "wps_ppt_set_background_color",
-  "signature": "ppt_set_background_color(slideIndex*, color*)",
+  "signature": "ppt_set_background_color(slideIndex?, color*, applyToAll?, presentationName?)",
   "effect": "write"
  },
  {
   "tool": "wps_ppt_set_background_gradient",
-  "signature": "ppt_set_background_gradient(slideIndex*, gradient*)",
+  "signature": "ppt_set_background_gradient(slideIndex*, color1?, color2?, gradient?)",
   "effect": "write"
  },
  {
@@ -981,7 +981,7 @@
  },
  {
   "tool": "wps_ppt_set_slide_size",
-  "signature": "ppt_set_slide_size(width*, height*)",
+  "signature": "ppt_set_slide_size(width*, height*, scaleContent?)",
   "effect": "write"
  },
  {
@@ -1112,7 +1112,7 @@
  {
   "tool": "wps_word_find_replace",
   "signature": "word_find_replace(findText*, replaceText?, replaceAll?, matchCase?, matchWholeWord?, selectFound?)",
-  "effect": "read"
+  "effect": "write"
  },
  {
   "tool": "wps_word_generate_toc",
@@ -1157,7 +1157,7 @@
  {
   "tool": "wps_word_get_open_documents",
   "signature": "word_get_open_documents()",
-  "effect": "lifecycle"
+  "effect": "read"
  },
  {
   "tool": "wps_word_get_paragraphs",
@@ -1201,12 +1201,12 @@
  },
  {
   "tool": "wps_word_insert_footer",
-  "signature": "word_insert_footer(text*, section?)",
+  "signature": "word_insert_footer(text?, section?, alignment?, includePageNumber?, firstPageDifferent?, oddEvenDifferent?, linkToPrevious?)",
   "effect": "write"
  },
  {
   "tool": "wps_word_insert_header",
-  "signature": "word_insert_header(text*, section?)",
+  "signature": "word_insert_header(text?, section?, alignment?, firstPageDifferent?, oddEvenDifferent?, linkToPrevious?)",
   "effect": "write"
  },
  {
@@ -1246,7 +1246,7 @@
  },
  {
   "tool": "wps_word_insert_table",
-  "signature": "word_insert_table(rows*, cols*)",
+  "signature": "word_insert_table(rows?, cols?, data?)",
   "effect": "write"
  },
  {
@@ -1256,7 +1256,7 @@
  },
  {
   "tool": "wps_word_mail_merge",
-  "signature": "word_mail_merge(dataFile*, fields?, splitDir?, fileNameField?, outputPath?, imageField?)",
+  "signature": "word_mail_merge(dataFile*, fields?, splitDir?, fileNameField?, outputPath?, imageField?, overwrite?)",
   "effect": "write"
  },
  {
@@ -1266,13 +1266,13 @@
  },
  {
   "tool": "wps_word_open_document",
-  "signature": "word_open_document(path*)",
+  "signature": "word_open_document(path*, readOnly?)",
   "effect": "lifecycle"
  },
  {
   "tool": "wps_word_proofread_basic",
   "signature": "word_proofread_basic(text*, start_offset?)",
-  "effect": "write"
+  "effect": "read"
  },
  {
   "tool": "wps_word_reject_revisions",
@@ -1451,8 +1451,8 @@
  },
  {
   "tool": "wps_ppt_export_notes",
-  "signature": "ppt_export_notes(outputPath*, format?)",
-  "effect": "write"
+  "signature": "ppt_export_notes(outputPath*, format?, overwrite?)",
+  "effect": "export"
  },
  {
   "tool": "wps_word_set_content_control",
@@ -1531,8 +1531,8 @@
  },
  {
   "tool": "wps_ppt_embed_fonts",
-  "signature": "ppt_embed_fonts(outputPath*)",
-  "effect": "write"
+  "signature": "ppt_embed_fonts(outputPath*, overwrite?)",
+  "effect": "export"
  },
  {
   "tool": "wps_ppt_compress_images",
@@ -1541,8 +1541,8 @@
  },
  {
   "tool": "wps_ppt_export_pdf",
-  "signature": "ppt_export_pdf(outputPath*, width?, height?)",
-  "effect": "write"
+  "signature": "ppt_export_pdf(outputPath*, width?, height?, overwrite?)",
+  "effect": "export"
  },
  {
   "tool": "wps_excel_group_pivot_dates",

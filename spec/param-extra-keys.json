@@ -1,0 +1,30 @@
+{
+ "setCellFormat": [
+  "bgColor",
+  "bold",
+  "fontColor",
+  "fontName",
+  "fontSize",
+  "horizontalAlignment",
+  "italic",
+  "numberFormat",
+  "strikethrough",
+  "underline",
+  "verticalAlignment",
+  "wrapText"
+ ],
+ "setThemeColors": [
+  "accent1",
+  "accent2",
+  "accent3",
+  "accent4",
+  "accent5",
+  "accent6",
+  "dark1",
+  "dark2",
+  "followedHyperlink",
+  "hyperlink",
+  "light1",
+  "light2"
+ ]
+}

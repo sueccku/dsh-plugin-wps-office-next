@@ -39,7 +39,7 @@ await viaAction("createWorkbook", {});
 await call("wps_excel_write_range", { range: "A1:B2", data: [["k", "v"], ["1", "2"]] });
 
 // save_as used to send path+outputPath and rely on one being read; the bridge reads path.
-const saved = await call("wps_common_save_as", { outputPath: XLSX });
+const saved = await call("wps_common_save_as", { overwrite: true, outputPath: XLSX });
 check("save_as accepts path", ok(saved), text(saved).replace(/\s+/g, " ").slice(0, 90));
 check("save_as actually wrote the file to the requested path", existsSync(XLSX), XLSX);
 
@@ -47,10 +47,10 @@ check("save_as actually wrote the file to the requested path", existsSync(XLSX),
 // P0 起 save_as 默认 createDirs:true（自动建目录）；显式 createDirs:false 时仍必须给出可行动的错误。
 const missingDir = path.join(OUT, "no-such-dir", "sub", "probe.xlsx");
 rmSync(path.join(OUT, "no-such-dir"), { recursive: true, force: true });
-const badSave = await call("wps_common_save_as", { outputPath: missingDir, createDirs: false });
+const badSave = await call("wps_common_save_as", { overwrite: true, outputPath: missingDir, createDirs: false });
 check("save_as reports a missing output directory clearly", !ok(badSave) && /输出目录不存在/.test(text(badSave)), text(badSave).replace(/\s+/g, " ").slice(0, 130));
 check("the refused save did not create the directory", !existsSync(path.join(OUT, "no-such-dir")), "");
-const autoSave = await call("wps_common_save_as", { outputPath: missingDir });
+const autoSave = await call("wps_common_save_as", { overwrite: true, outputPath: missingDir });
 check("save_as creates the parent directory by default (P0)", ok(autoSave) && existsSync(missingDir), text(autoSave).replace(/\s+/g, " ").slice(0, 130));
 
 // open_workbook had the same mismatch.

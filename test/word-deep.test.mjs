@@ -65,7 +65,7 @@ check('an unrecognized shading colour is rejected', !ok(await call('wps_word_set
 
 // ---- 独立 oracle ①：转成文本之前，读磁盘上的 docx ----
 const WD1 = resolve('test/.artifacts/word-deep-1.docx');
-check('document saved for independent verification (1)', ok(await call('wps_common_save_as', { outputPath: WD1, format: 'docx' })), '');
+check('document saved for independent verification (1)', ok(await call('wps_common_save_as', { overwrite: true, outputPath: WD1, format: 'docx' })), '');
 const dt1 = docxTables(WD1);
 check('oracle reads exactly one table out of the file', Array.isArray(dt1) && dt1.length === 1, 'tables=' + JSON.stringify(dt1 && dt1.length));
 if (dt1 && dt1[0]) {
@@ -82,7 +82,7 @@ check('no table remains after conversion', tablesAfter.includes('没有表格'),
 
 // ---- 独立 oracle ②：转成文本之后 —— 文件里**真的没有表**，而文字还在 ----
 const WD2 = resolve('test/.artifacts/word-deep-2.docx');
-check('document saved for independent verification (2)', ok(await call('wps_common_save_as', { outputPath: WD2, format: 'docx' })), '');
+check('document saved for independent verification (2)', ok(await call('wps_common_save_as', { overwrite: true, outputPath: WD2, format: 'docx' })), '');
 const dt2 = docxTables(WD2);
 check('file says the table object is really gone', Array.isArray(dt2) && dt2.length === 0, JSON.stringify(dt2));
 const body2 = docxText(WD2);

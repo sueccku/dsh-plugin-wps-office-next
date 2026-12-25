@@ -21,8 +21,23 @@ check(
   (patch.split(/\r?\n/).find((l) => /^\s*command:/.test(l)) || "(no command line)").trim()
 );
 check(
-  "cordis.patch.yml resolves `command` through !!js WPS_OFFICE_MCP_NODE",
-  /^\s*command:\s*!!js\s+"process\.env\.WPS_OFFICE_MCP_NODE/mu.test(patch),
+  "cordis.patch.yml resolves `command` through the injected wpsOfficeNextRuntime service",
+  /^\s*command:\s*!!js\s+"wpsOfficeNextRuntime\.nodeExecutable"\s*$/mu.test(patch),
+  ""
+);
+check(
+  "cordis.patch.yml no longer reads WPS_OFFICE_MCP_NODE / ENTRY from process.env",
+  !/process\.env\.WPS_OFFICE_MCP_(NODE|ENTRY|CWD)/u.test(patch),
+  ""
+);
+check(
+  "the MCP row injects wpsOfficeNextRuntime",
+  /^\s*inject:\s*\r?\n\s*-\s*wpsOfficeNextRuntime\s*$/mu.test(patch),
+  ""
+);
+check(
+  "the MCP row takes args, cwd and host script from wpsOfficeNextRuntime",
+  ["mcpEntry", "cwd", "hostScript"].every((key) => patch.includes("wpsOfficeNextRuntime." + key)),
   ""
 );
 
@@ -77,10 +92,49 @@ check("resolveNodeExecutable() returns an absolute existing path on this machine
   if (saved === undefined) delete process.env.WPS_OFFICE_MCP_NODE; else process.env.WPS_OFFICE_MCP_NODE = saved;
 }
 
-// --- 3. plugin.js must publish WPS_OFFICE_MCP_NODE for the patch to read ---
+// Candidate order: explicit override → DSH_PRIMARY_RUNTIME → DSH_HOME dsh-runtimes → process.execPath.
+{
+  const saved = {
+    override: process.env.WPS_OFFICE_MCP_NODE,
+    primary: process.env.DSH_PRIMARY_RUNTIME,
+    home: process.env.DSH_HOME,
+  };
+  process.env.WPS_OFFICE_MCP_NODE = "C:\\probe\\node.exe";
+  process.env.DSH_PRIMARY_RUNTIME = "D:\\dsh-primary-probe";
+  process.env.DSH_HOME = "D:\\dsh-home-probe";
+  const ordered = mcpNode.nodeExecutableCandidates();
+  const primaryCandidate = join("D:\\dsh-primary-probe", "dependencies", "node", "bin", "node.exe");
+  const homeCandidate = join("D:\\dsh-home-probe", "dsh-runtimes", "dsh-primary-runtime", "dependencies", "node", "bin", "node.exe");
+  const idx = [
+    ordered.indexOf("C:\\probe\\node.exe"),
+    ordered.indexOf(primaryCandidate),
+    ordered.indexOf(homeCandidate),
+    ordered.indexOf(process.execPath),
+  ];
+  check(
+    "candidate order is override → DSH_PRIMARY_RUNTIME → DSH_HOME dsh-runtimes → process.execPath",
+    idx.every((v) => v >= 0) && idx[0] < idx[1] && idx[1] < idx[2] && idx[2] < idx[3],
+    idx.join(" < ") + " | " + ordered.join(" | ")
+  );
+  if (saved.override === undefined) delete process.env.WPS_OFFICE_MCP_NODE; else process.env.WPS_OFFICE_MCP_NODE = saved.override;
+  if (saved.primary === undefined) delete process.env.DSH_PRIMARY_RUNTIME; else process.env.DSH_PRIMARY_RUNTIME = saved.primary;
+  if (saved.home === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = saved.home;
+}
+
+// --- 3. plugin.js provides the service; it also keeps publishing the env vars for child processes ---
 const plugin = readFileSync("plugin.js", "utf8");
 check("plugin.js publishes WPS_OFFICE_MCP_NODE", /process\.env\.WPS_OFFICE_MCP_NODE\s*=/.test(plugin), "");
 check("plugin.js publishes WPS_OFFICE_MCP_ENTRY", /process\.env\.WPS_OFFICE_MCP_ENTRY\s*=/.test(plugin), "");
+check(
+  "plugin.js defines and provides wpsOfficeNextRuntime",
+  /runtimeServiceName\s*=\s*['"]wpsOfficeNextRuntime['"]/.test(plugin) && /ctx\.provide\(runtimeServiceName,\s*runtime\)/.test(plugin),
+  ""
+);
+check(
+  "the runtime service carries all paths the MCP row reads",
+  ["nodeExecutable", "mcpEntry", "hostScript", "cwd"].every((key) => new RegExp("\\b" + key + "\\b").test(plugin)),
+  ""
+);
 
 // --- 4. the doctor's mcp node verdict must follow what the resolver actually returns ---
 // Case A: no DSH-managed runtime, but the interpreter IS a real node (the documented "no node on
@@ -89,7 +143,12 @@ check("plugin.js publishes WPS_OFFICE_MCP_ENTRY", /process\.env\.WPS_OFFICE_MCP_
   const doctor = spawnSync(process.execPath, ["scripts/doctor.mjs"], {
     encoding: "utf8",
     windowsHide: true,
-    env: { ...process.env, DSH_HOME: join(tmpdir(), "dsh-doctor-no-runtime-" + process.pid) },
+    env: {
+      ...process.env,
+      DSH_HOME: join(tmpdir(), "dsh-doctor-no-runtime-" + process.pid),
+      DSH_PRIMARY_RUNTIME: "",
+      WPS_OFFICE_MCP_NODE: "",
+    },
   });
   const out = String(doctor.stdout || "");
   const line = (out.split(/\r?\n/).find((l) => /mcp node/.test(l)) || "(missing)").trim();

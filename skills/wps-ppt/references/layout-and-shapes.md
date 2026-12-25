@@ -111,7 +111,7 @@ wps_ppt_get_slide_info {slideIndex:1}
 ## 8. 导出与视觉检查
 
 ```
-wps_common_save
+wps_common_save {appType:"ppt"}
 wps_ppt_export_slide_as_image {slideIndex:1, outputPath:"...\\slide1.png", width:1920, height:1080}
 ```
 

@@ -1,5 +1,7 @@
 # 270 个工具 × 20 个真实场景：设计评估与改进建议
 
+> **历史快照 / 冻结（2026-10-19）**：本文基于当时的 v0.9.0 检出（**95 个广告工具 / 270 个注册工具**的模型可见面）做成，方法是**网上调研 + 纸面仿真 + schema/源码核验**，未跑 WPS 真机、未跑仓库测试。**结论、读数与建议按当时事实保留，不随现值刷新**，也**不作为当前工具数、能力或流程的依据**。现行状态看 [HANDOFF.md](HANDOFF.md) 与自动生成的 [current-numbers.md](current-numbers.md)；80 场景的 v2 报告见 [scenario-review-270-tools-v2.md](scenario-review-270-tools-v2.md)；文档分层见 [docs/README.md](README.md)。
+
 > 日期：2026-10-19（Asia/Shanghai）　基线：v0.9.0 检出（`D:\dsh\a`）
 > 方法：**网上调研 20 个真实 WPS 用户场景 → 按模型可见面（95 个广告工具 + `wps_help/wps_call/wps_batch`）做纸面仿真 → 对工具名/参数/桥实现做 schema 与源码核验**。
 > 状态：**未跑 WPS 真机、未跑仓库测试**（遵循 [AGENTS.md](../AGENTS.md) §1 的 R13）。本文是"设计层评估"，真机行为另列待验证项（§7）。

@@ -17,7 +17,7 @@ const PROMOTED = [
   'wps_word_get_fields', 'wps_word_protect', 'wps_word_compare_documents',
   'wps_ppt_export_notes', 'wps_excel_get_links',
 ];
-const BUDGET = { maxTools: 120, maxSchemaBytes: 80000 };
+const BUDGET = { maxTools: 120, maxSchemaBytes: 120000 };
 
 const srv = startServer({ clientName: 'advertised-surface' });
 const { call, req, text, ok } = srv;

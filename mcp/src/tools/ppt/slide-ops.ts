@@ -435,14 +435,13 @@ export const setSlideLayoutDefinition: ToolDefinition = {
   name: 'wps_ppt_set_slide_layout',
   description: `设置幻灯片的版式布局。
 
-支持的布局类型：
+支持的布局类型（宿主只认这些 camelCase 键名；snake_case 会被明确报错）：
 - title: 标题页
-- title_content: 标题+内容
+- titleContent: 标题+内容
 - blank: 空白页
-- two_column: 两栏内容
+- twoColumn: 两栏内容
 - comparison: 对比布局
-- section_header: 节标题
-- title_only: 仅标题
+- titleOnly: 仅标题
 
 使用场景：
 - "把这页改成空白布局"
@@ -458,7 +457,8 @@ export const setSlideLayoutDefinition: ToolDefinition = {
       },
       layout: {
         type: 'string',
-        description: '布局名称',
+        description: '布局名称：title / titleContent / twoColumn / comparison / titleOnly / blank（只认这些 camelCase 键名）',
+        enum: ['title', 'titleContent', 'twoColumn', 'comparison', 'titleOnly', 'blank'],
       },
     },
     required: ['slideIndex', 'layout'],
@@ -486,11 +486,13 @@ export const setSlideLayoutHandler: ToolHandler = async (
     if (response.success) {
       const layoutName: Record<string, string> = {
         title: '标题页',
+        titleContent: '标题+内容',
         title_content: '标题+内容',
         blank: '空白页',
+        twoColumn: '两栏内容',
         two_column: '两栏内容',
         comparison: '对比布局',
-        section_header: '节标题',
+        titleOnly: '仅标题',
         title_only: '仅标题',
       };
 
@@ -714,6 +716,9 @@ export const addShapeDefinition: ToolDefinition = {
 - heart: 心形
 - cloud: 云形
 
+坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddShape。
+不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。
+
 使用场景：
 - "在第1页添加一个矩形"
 - "插入一个蓝色的圆形"
@@ -733,19 +738,19 @@ export const addShapeDefinition: ToolDefinition = {
       },
       left: {
         type: 'number',
-        description: '左边距（像素），默认100',
+        description: '左边距（磅），默认100',
       },
       top: {
         type: 'number',
-        description: '上边距（像素），默认100',
+        description: '上边距（磅），默认100',
       },
       width: {
         type: 'number',
-        description: '宽度（像素），默认100',
+        description: '宽度（磅），默认100',
       },
       height: {
         type: 'number',
-        description: '高度（像素），默认100',
+        description: '高度（磅），默认100',
       },
       text: {
         type: 'string',
@@ -957,6 +962,9 @@ export const addTextboxDefinition: ToolDefinition = {
   name: 'wps_ppt_add_textbox',
   description: `在幻灯片中添加文本框。
 
+坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。
+不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。
+
 使用场景：
 - "在第1页添加一个文本框"
 - "插入一个写着标题的文本框"
@@ -971,19 +979,19 @@ export const addTextboxDefinition: ToolDefinition = {
       },
       left: {
         type: 'number',
-        description: '左边距（像素），默认100',
+        description: '左边距（磅），默认100',
       },
       top: {
         type: 'number',
-        description: '上边距（像素），默认100',
+        description: '上边距（磅），默认100',
       },
       width: {
         type: 'number',
-        description: '宽度（像素），默认200',
+        description: '宽度（磅），默认200',
       },
       height: {
         type: 'number',
-        description: '高度（像素），默认50',
+        description: '高度（磅），默认50',
       },
       text: {
         type: 'string',

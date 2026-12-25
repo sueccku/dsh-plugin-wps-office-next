@@ -33,8 +33,8 @@ exports.insertRowsDefinition = {
     inputSchema: {
         type: 'object',
         properties: {
-            row: { type: 'number', description: '在第几行前插入（从1开始）' },
-            count: { type: 'number', description: '插入行数，默认1' },
+            row: { type: 'number', description: '在第几行前插入（从1开始，必须 ≥1）' },
+            count: { type: 'number', description: '插入行数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
             sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
         },
         required: ['row'],
@@ -42,7 +42,8 @@ exports.insertRowsDefinition = {
 };
 const insertRowsHandler = async (args) => {
     const { row, count, sheet } = args;
-    const insertCount = count || 1;
+    // 不能用 count || 1：0 是非法行数（桥会拒绝），不能被悄悄改成 1；只有 undefined 才取默认值。
+    const insertCount = count === undefined ? 1 : count;
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertRows', { row, count: insertCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
@@ -99,9 +100,9 @@ exports.deleteRowsDefinition = {
     inputSchema: {
         type: 'object',
         properties: {
-            startRow: { type: 'number', description: '起始行号（从1开始）' },
+            startRow: { type: 'number', description: '起始行号（从1开始，必须 ≥1）' },
             row: { type: 'number', description: '要删除的行号（与 startRow 等价，便于合并旧工具）' },
-            count: { type: 'number', description: '删除行数，默认1' },
+            count: { type: 'number', description: '删除行数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
             sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
         },
         required: [],
@@ -109,7 +110,8 @@ exports.deleteRowsDefinition = {
 };
 const deleteRowsHandler = async (args) => {
     const { startRow, row, count, sheet } = args;
-    const deleteCount = count || 1;
+    // 同 insert_rows：只有 undefined 才取默认 1；0/负数原样交给桥，由桥给出明确的拒绝原因。
+    const deleteCount = count === undefined ? 1 : count;
     try {
         const response = await wps_client_1.wpsClient.executeMethod('deleteRows', { startRow, row, count: deleteCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {

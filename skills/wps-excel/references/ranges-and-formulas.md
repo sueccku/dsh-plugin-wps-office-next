@@ -34,7 +34,7 @@
 ## 3. 写公式之后的核对（三样都要看）
 
 ```
-wps_excel_get_formula {cell:"B2"}          # 或 get_cell_info：公式文本
+wps_call {tool:"wps_excel_get_formula", args:{sheet:"汇总", cell:"B2"}}   # sheet 必填；或用 get_cell_info
 wps_excel_calculate {sheet}                # 强制重算（手动计算模式下必须）
 wps_excel_evaluate_formula {formula:"=SUM(C2:C4)"}   # 某个表达式的求值结果
 wps_excel_read_range {range:"B2:B5"}       # 目标区域的实际值

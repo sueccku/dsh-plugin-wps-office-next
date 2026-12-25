@@ -7,15 +7,27 @@
 //
 // This file needs no WPS and no mcp/dist build of the client - it drives host/wps-com-host.ps1
 // directly. Run: node test/host-lease.test.mjs
+//
+// FIXES 129: it used to read/write the REAL lease at ~/.wps-office-mcp/com-host.json and take the
+// global host mutex. Running test:static while a real DSH session owned the lease therefore
+// overwrote that session's lease (or failed with a misleading "another DSH session" error).
+// The host now honours WPS_OFFICE_STATE_DIR + WPS_OFFICE_MUTEX_NAME, so this test is hermetic:
+// all lease churn happens in a temp dir under a private mutex, and the user's own lease is
+// compared byte-for-byte before/after as an explicit assertion.
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const HOST = resolve('host/wps-com-host.ps1');
 const POWERSHELL = process.env.WPS_OFFICE_POWERSHELL ||
   join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-const STATE_FILE = join(homedir(), '.wps-office-mcp', 'com-host.json');
+const STATE_DIR = mkdtempSync(join(tmpdir(), 'wps-host-lease-'));
+const STATE_FILE = join(STATE_DIR, 'com-host.json');
+const MUTEX_NAME = 'Local\\dsh-plugin-wps-office-next-test-' + process.pid + '-' + Date.now();
+const USER_LEASE = join(homedir(), '.wps-office-mcp', 'com-host.json');
+const userLeaseBefore = existsSync(USER_LEASE) ? readFileSync(USER_LEASE) : null;
+process.on('exit', () => { try { rmSync(STATE_DIR, { recursive: true, force: true }); } catch { /* best effort */ } });
 
 const results = [];
 function check(name, ok, detail) { results.push({ name, ok }); console.log((ok ? 'PASS ' : 'FAIL ') + name + (detail ? '  ' + detail : '')); }
@@ -23,7 +35,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Start a host and collect its protocol frames until it says ready (or refuses). */
 function startHost(clientPid) {
-  const env = { ...process.env, WPS_OFFICE_CLIENT_PID: String(clientPid) };
+  const env = {
+    ...process.env,
+    WPS_OFFICE_CLIENT_PID: String(clientPid),
+    WPS_OFFICE_STATE_DIR: STATE_DIR,
+    WPS_OFFICE_MUTEX_NAME: MUTEX_NAME,
+  };
   const child = spawn(POWERSHELL, ['-NoProfile', '-NoLogo', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', HOST], {
     windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env,
   });
@@ -168,6 +185,13 @@ try { impostor.kill(); } catch { /* already gone */ }
 const finalLease = leaseOf();
 check('state file is valid JSON after the churn', !!finalLease, JSON.stringify(finalLease || {}).slice(0, 110));
 check('state file never records a pid of 0', !!finalLease && Number(finalLease.hostPid) > 0, finalLease ? 'hostPid=' + finalLease.hostPid : 'none');
+
+// ---------------- FIXES 129: no side effects on the real user state ----------------
+const userLeaseAfter = existsSync(USER_LEASE) ? readFileSync(USER_LEASE) : null;
+const userLeaseUntouched = userLeaseBefore === null
+  ? userLeaseAfter === null
+  : userLeaseAfter !== null && Buffer.compare(userLeaseBefore, userLeaseAfter) === 0;
+check('the real user lease file was not created or modified', userLeaseUntouched, USER_LEASE);
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(failed === 0 ? 'HOST LEASE TESTS OK (' + results.length + ')' : 'HOST LEASE TESTS FAILED (' + failed + '/' + results.length + ')');

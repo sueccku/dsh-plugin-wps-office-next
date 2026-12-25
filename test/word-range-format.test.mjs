@@ -287,7 +287,7 @@ check("get_paragraphs prints character offsets", /@\d+-\d+/.test(paras), paras.r
 const WR = resolvePath("test/.artifacts/word-range-format.docx");
 rmSync(WR, { force: true });
 mkdirSync(dirname(WR), { recursive: true });
-const savedWr = await call("wps_common_save_as", { outputPath: WR, format: "docx" });
+const savedWr = await call("wps_common_save_as", { overwrite: true, outputPath: WR, format: "docx" });
 check("document saved for independent verification", ok(savedWr), text(savedWr).replace(/\s+/g, " ").slice(0, 100));
 const wrBody = docxText(WR);
 const wrFlat = Array.isArray(wrBody) ? wrBody.join("|") : "";

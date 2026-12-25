@@ -63,7 +63,7 @@ const SAMPLES = [
   ["openPresentation", {}],
   ["insertPptChart", {}],
   ["replacePptText", {}],
-  ["__definitely_not_an_action", {}],
+  ["definitelyNotAnAction", {}],
 ];
 
 const openBefore = openCounts();
@@ -88,8 +88,22 @@ check("the rejected sample opened no new presentation", openAfter.presentations 
 
 // A mapping case: the app-not-running wording when a kind is not reachable is covered by the table in
 // the bridge, so assert the table is present and returns the three-part shape for a known phrase.
-const known = payload(await viaAction("__definitely_not_an_action", {}));
-check("an unknown action still names the action", String(known.error || "").includes("__definitely_not_an_action"), String(known.error || "").slice(0, 110));
+const known = payload(await viaAction("definitelyNotAnAction", {}));
+check("an unknown action still names the action", String(known.error || "").includes("definitelyNotAnAction"), String(known.error || "").slice(0, 110));
+
+// FIXES 130 moved the __* control-channel rejection to the tool layer (before the bridge), so it
+// returns the prose refusal + structuredContent rather than the bridge's JSON error. It must still
+// name the rejected action and say why; the bridge's three-part wording is covered by the normal
+// unknown action above.
+const internalRes = await viaAction("__definitely_not_an_action", {});
+const internalText = text(internalRes);
+check(
+  "an internal __* action is rejected at the tool layer and names the action",
+  !!(internalRes && internalRes.result && internalRes.result.isError) &&
+    internalText.includes("__definitely_not_an_action") &&
+    internalText.includes("不对模型开放"),
+  internalText.slice(0, 110)
+);
 
 child.kill();
 const failed = results.filter((r) => !r.ok).length;

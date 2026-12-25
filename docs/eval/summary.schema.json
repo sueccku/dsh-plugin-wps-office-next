@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wnluo/dsh-plugin-wps-office-next/docs/eval/summary.schema.json",
+  "title": "skilleval smoke summary",
+  "description": "test/skilleval/smoke.mjs --verify（以及 --record 写入 docs/eval/smoke-<date>.json）的输出。只含小体积判定汇总，不含原始模型日志/轨迹；未运行的场景 status=not-run、checksTotal=0，绝不表示通过。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "generatedAt",
+    "commit",
+    "workdir",
+    "label",
+    "round",
+    "status",
+    "scenarios",
+    "totals"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "skilleval-smoke-summary"
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "生成汇总的时刻（UTC ISO 8601）。"
+    },
+    "commit": {
+      "type": "string",
+      "description": "verify 时的 git HEAD（`git rev-parse HEAD`；取不到为 \"unknown\"）。对历史产物做离线复核时它不是产物生成时的 commit，新轮次请跑完立刻 record。"
+    },
+    "workdir": {
+      "type": "string",
+      "description": "产物根目录（test/.artifacts/skill-eval 在仓内显示为相对路径；临时目录显示为绝对路径）。"
+    },
+    "label": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "轮次臂标签；默认 smoke。用 --dir 指向 run-<label>-r<N> 时会自动推断（显式 --label 优先）。"
+    },
+    "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "轮次号；默认 1。--dir 指向 run-<label>-r<N> 时会自动推断。"
+    },
+    "status": {
+      "enum": ["not-run", "partial", "complete"],
+      "description": "not-run=所有选定场景都找不到运行目录（无产物，整体未运行）；partial=有场景已判定、有场景未运行；complete=所有选定场景都有产物并已判定（仍可能 failed/incomplete）。"
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "key",
+          "title",
+          "app",
+          "round",
+          "status",
+          "commit",
+          "fixtureHash",
+          "plannedChecks",
+          "checksTotal",
+          "checksPassed",
+          "checksFailed",
+          "checksSkipped",
+          "failedChecks",
+          "tokens",
+          "runDir"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "scenarios.mjs 里的场景编号（smoke 复用原编号）。"
+          },
+          "key": {
+            "type": "string",
+            "description": "场景 key（与 scenarios.mjs 一致）。"
+          },
+          "title": {
+            "type": "string"
+          },
+          "app": {
+            "enum": ["word", "excel", "ppt"]
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "enum": ["passed", "failed", "incomplete", "not-run"],
+            "description": "passed=verify 的 PASS 数等于计划断言数且无 FAIL/SKIP；failed=有 FAIL；incomplete=有产物但证据不齐（SKIP/verify 中断/断言数对不上），不算通过；not-run=未找到运行目录，不算通过。"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "fixtureHash": {
+            "type": ["string", "null"],
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "description": "夹具输入指纹：对 fingerprint.json 里 files 的 `rel + NUL + sha256` 按 rel 排序后取 sha256；无夹具场景是空集合哈希；找不到基线时为 null。"
+          },
+          "plannedChecks": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "smoke 清单为该场景计划的断言数（原场景 checks + extraChecks）。"
+          },
+          "checksTotal": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "verify 实际报告的断言行数（PASS+FAIL+SKIP）；not-run 时为 0。"
+          },
+          "checksPassed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checksFailed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "checksSkipped": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failedChecks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "verify.mjs 原始 FAIL 行（`FAIL <spec>  <detail>`）；passed/not-run 时为空数组。"
+          },
+          "tokens": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "运行目录 result.json 的 usage.totalTokens（自定义 workdir 的 probe-*/metrics.json 同口径）；没有可用 usage 时为 null，不是 0 消耗。"
+          },
+          "runDir": {
+            "type": "string",
+            "description": "被判定的运行目录（仓内相对路径 / 仓外绝对路径，统一用 /）。"
+          },
+          "note": {
+            "type": "string",
+            "description": "可选说明：not-run 的原因、incomplete 的缺失证据等。"
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenarios",
+        "ran",
+        "passed",
+        "failed",
+        "incomplete",
+        "notRun",
+        "checksTotal",
+        "checksPassed",
+        "checksFailed",
+        "checksSkipped",
+        "tokens"
+      ],
+      "properties": {
+        "scenarios": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "ran": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "有产物并完成判定的场景数 = passed + failed + incomplete。"
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "incomplete": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notRun": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksTotal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksPassed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksFailed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checksSkipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "已读取到的 tokens 合计；未运行/无 usage 的场景不计入（整体无数据时为 0，不代表真实消耗）。"
+        }
+      }
+    }
+  }
+}

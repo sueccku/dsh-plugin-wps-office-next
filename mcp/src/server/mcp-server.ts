@@ -5,6 +5,15 @@
  * MCP Server实现 - 老王的MCP协议实现
  * 这是整个系统的核心，处理MCP协议通信
  * 基于stdio传输，Claude Desktop就是这么连的
+ * 2026-12-20 审计修复 B：wps_execute_method 拒绝 __* 并只映射四个读 appType 的桥 action、失败带结构化 error/partial/shortfalls；
+ *   wps_status 区分 hostReachable / wpsRunning / hasActiveDocument（connected = wpsRunning）；wps_help 排序改为 advertised/短名/词根优先。
+ * 2026-12-22（runtime，设计评审 4/6/7）：
+ *   - tools/list 与 wps_help {tool} 附 annotations（spec/annotations.ts 的 annotationsFor(effect)，effect 取自 operations 拓扑）；
+ *   - 所有 tools/call 返回 structuredContent 信封（server/result-envelope.ts；content/isError 不变），
+ *     未知工具/参数错误也带稳定 code；wps_batch 每项带 code；
+ *   - 能力边界由 registry 统一裁决（server/capability.ts：WPS_OFFICE_CAPABILITY / WPS_OFFICE_DISABLE_EXECUTE_METHOD）；
+ *     wps_status 增 targetBindings/capability/executeMethodDisabled/capabilityNote，描述改为开场体检（可选）；
+ *   - wps_help 默认分页（app 30 / query 8）、摘要 ≤40 字（摘要变化不影响排序）、{app,query} 可组合、说明直达/wps_call。
  */
 
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -18,24 +27,73 @@ import {
 
 import { toolRegistry, ToolRegistry } from './tool-registry';
 import { wpsClient } from '../client/wps-client';
+import * as wpsClientModule from '../client/wps-client';
 import { comHost } from '../client/com-host';
 import { ToolCallResult, ToolCategory } from '../types/tools';
+import { WpsAppType } from '../types/wps';
 import {
   ToolsetMode,
   resolveMode,
   selectTools,
   compactDescription,
+  helpSummary,
+  HELP_SUMMARY_MAX,
+  HELP_APP_DEFAULT_LIMIT,
+  HELP_QUERY_DEFAULT_LIMIT,
+  HELP_LIMIT_MAX,
   scoreToolHelpMatchExpanded,
   tokenizeHelpQuery,
   matchHelpScenarios,
+  helpQueryNameRoots,
+  helpNameMatchesQueryRoot,
   FACADE_TOOLS,
 } from './toolset';
 import { allTools } from '../tools';
 import { createChildLogger } from '../utils/logger';
 import { parseWpsVersion, wpsVersionTooOld, wpsCompatibilityWarning } from '../utils/wps-version';
 import { McpError } from '../utils/error';
+import { annotationsFor, ToolAnnotations } from '../spec/annotations';
+import { effectForTool, currentCapability } from './capability';
+import { buildResultEnvelope, buildFailureEnvelope, errorCodeForError, resultErrorCode } from './result-envelope';
 
 const logger = createChildLogger('McpServer');
+
+/**
+ * 工具 → MCP annotations：唯一来源是 operations 拓扑的 effect（经 capability.ts 的只读表与
+ * spec/annotations.ts 的 annotationsFor）。tools/list、wps_help {tool} 与 spec/tool-definitions.json 同源。
+ * 未分类工具（理论上不存在）不附 annotations，避免把未知风险误标成「非破坏性」。
+ */
+function annotationsForTool(toolName: string): ToolAnnotations | undefined {
+  const effect = effectForTool(toolName);
+  // toolName 必传：wps_call / wps_batch / wps_execute_method 是通用派发器（可到 delete），
+  // annotationsFor 对它们返回 { destructiveHint: true }，与 gen-tool-surface 写进 spec 的一致。
+  return effect ? annotationsFor(effect, toolName) : undefined;
+}
+
+type TargetBindings = { word?: string; excel?: string; ppt?: string };
+
+/**
+ * 会话级目标绑定（target agent 在 client/wps-client 导出的 getTargetBindings）。
+ * 绑定只是状态展示：导出尚未就绪/读取失败时返回 {}，绝不影响 wps_status 的其余字段。
+ */
+function readTargetBindings(): TargetBindings {
+  try {
+    const getter = (wpsClientModule as unknown as { getTargetBindings?: () => unknown }).getTargetBindings;
+    if (typeof getter !== 'function') return {};
+    const value = getter();
+    if (!value || typeof value !== 'object') return {};
+    const raw = value as Record<string, unknown>;
+    const out: TargetBindings = {};
+    for (const app of ['word', 'excel', 'ppt'] as const) {
+      const name = raw[app];
+      if (typeof name === 'string' && name.trim()) out[app] = name.trim();
+    }
+    return out;
+  } catch {
+    // 仅展示字段：读不到就按无绑定返回，不让状态查询失败。
+    return {};
+  }
+}
 
 /**
  * MCP Server配置
@@ -57,6 +115,117 @@ const DEFAULT_CONFIG: McpServerConfig = {
   version: '1.0.0',
   debug: false,
 };
+
+/**
+ * 桥里真正读取 `params.appType` 的 action（见 host/wps-actions.ps1 的键表）。
+ * 其余 action（尤其 close*）的键表**不接受 appType** —— 把 appType 注进去会被桥判成 unknown parameter，
+ * 所以逃生舱只对这 4 个 action 做映射转发，其它 method 一律忽略 appType（保持旧行为）。
+ */
+export const EXECUTE_METHOD_APP_TYPE_ACTIONS: ReadonlySet<string> = new Set([
+  'save',
+  'saveAs',
+  'convertToPDF',
+  'convertFormat',
+]);
+
+/** `wps_execute_method` 的 schema 枚举（WPS 系名字）→ 桥 action 真正认的 appType 值。 */
+export const EXECUTE_METHOD_APP_TYPE_MAP: Readonly<Record<'wps' | 'et' | 'wpp', 'word' | 'excel' | 'ppt'>> = {
+  wps: 'word',
+  et: 'excel',
+  wpp: 'ppt',
+};
+
+/** 桥 action 名的合法形状：字母开头，仅字母/数字/下划线（`__*` 是宿主控制通道，不在此列）。 */
+export const EXECUTE_METHOD_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+
+export type ExecuteMethodPlan =
+  | {
+      ok: true;
+      /** 实际转发给桥的 action 名（已 trim）。 */
+      method: string;
+      /** 合并后的 params（不会原地修改调用方传入的 params 对象）。 */
+      params: Record<string, unknown>;
+      /** 传给 wpsClient.executeMethod 的第三参：只有原始 appType 为 wpp 时才带，用于注入 presentationName。 */
+      targetAppType?: WpsAppType;
+    }
+  | { ok: false; error: string };
+
+/**
+ * wps_execute_method 的入参裁决（纯函数，单测直接覆盖，不需要宿主/WPS）。
+ *
+ * 边界：
+ *   - method 必须是形如桥 action 的 `[A-Za-z][A-Za-z0-9_]*`；`__env` / `__validateParams` / `__shutdown` 等
+ *     宿主控制 action 在到达桥之前就被拒绝；
+ *   - params 必须是键值对对象，复制一份再合并，不覆盖调用方显式传入的 `params.appType`；
+ *   - appType 仅对 save / saveAs / convertToPDF / convertFormat 映射（wps→word、et→excel、wpp→ppt）；
+ *     其它 method 忽略 appType（close* 等键表不接受它）。原始 appType=wpp 时仍带第三参，保留
+ *     `set_active_target` 的 presentationName 注入语义。
+ */
+export function planExecuteMethodCall(args: Record<string, unknown>): ExecuteMethodPlan {
+  const rawMethod = args.method;
+  if (typeof rawMethod !== 'string' || !rawMethod.trim()) {
+    return {
+      ok: false,
+      error: '缺少 method 参数：wps_execute_method 需要桥 action 名（如 save / getDocumentText / replaceRange），不是任意 WPS COM 方法名。',
+    };
+  }
+  const method = rawMethod.trim();
+  if (method.startsWith('__')) {
+    return {
+      ok: false,
+      error: 'wps_execute_method 拒绝内部 action "' + method + '"：__* 是宿主控制通道，不对模型开放；请改用已注册的桥 action 或第一方工具。',
+    };
+  }
+  if (!EXECUTE_METHOD_NAME_RE.test(method)) {
+    return {
+      ok: false,
+      error:
+        'method 不是合法的桥 action 名：' + JSON.stringify(method) +
+        '。只接受字母开头、仅含字母/数字/下划线的桥 action 名（如 save / getDocumentText / replaceRange）；它不是任意 WPS COM 方法名。',
+    };
+  }
+
+  const rawParams = args.params;
+  if (rawParams !== undefined && rawParams !== null && (typeof rawParams !== 'object' || Array.isArray(rawParams))) {
+    return {
+      ok: false,
+      error: 'params 必须是键值对对象（如 {"range":"A1"}），收到 ' + (Array.isArray(rawParams) ? 'array' : typeof rawParams) + '。',
+    };
+  }
+  const params: Record<string, unknown> = { ...((rawParams as Record<string, unknown> | undefined) || {}) };
+  const rawAppType = args.appType;
+  let targetAppType: WpsAppType | undefined;
+  if (rawAppType === 'wpp') targetAppType = WpsAppType.PRESENTATION;
+
+  if (EXECUTE_METHOD_APP_TYPE_ACTIONS.has(method) && rawAppType !== undefined && rawAppType !== null) {
+    if (
+      typeof rawAppType !== 'string' ||
+      !Object.prototype.hasOwnProperty.call(EXECUTE_METHOD_APP_TYPE_MAP, rawAppType)
+    ) {
+      return {
+        ok: false,
+        error:
+          'appType 只接受 wps（文字）/ et（表格）/ wpp（演示），收到 ' + JSON.stringify(rawAppType) +
+          '。想直接传桥值（word/excel/ppt）请放进 params.appType；appType 也仅对 save / saveAs / convertToPDF / convertFormat 生效。',
+      };
+    }
+    if (params.appType === undefined) {
+      params.appType = EXECUTE_METHOD_APP_TYPE_MAP[rawAppType as keyof typeof EXECUTE_METHOD_APP_TYPE_MAP];
+    }
+  }
+
+  return { ok: true, method, params, targetAppType };
+}
+
+/** 失败结果：正文与 error 同一句原因（与第一方工具失败口径一致），供 wps_batch 逐项带出。 */
+function executeMethodRejection(message: string): ToolCallResult {
+  return {
+    id: '',
+    success: false,
+    content: [{ type: 'text', text: message }],
+    error: message,
+  };
+}
 
 
 
@@ -116,11 +285,15 @@ export class WpsMcpServer {
       logger.info('Returning ' + advertised.length + '/' + tools.length + ' tools (mode=' + mode + ')');
 
       return {
-        tools: advertised.map((tool) => ({
-          name: tool.name,
-          description: mode === 'full' ? tool.description : compactDescription(tool.description),
-          inputSchema: tool.inputSchema,
-        })),
+        tools: advertised.map((tool) => {
+          const annotations = annotationsForTool(tool.name);
+          return {
+            name: tool.name,
+            description: mode === 'full' ? tool.description : compactDescription(tool.description),
+            inputSchema: tool.inputSchema,
+            ...(annotations ? { annotations } : {}),
+          };
+        }),
       };
     });
 
@@ -135,28 +308,39 @@ export class WpsMcpServer {
 
       // 检查Tool是否存在
       if (!this.registry.hasTool(targetName)) {
-        throw new SdkMcpError(
-          McpErrorCode.MethodNotFound,
-          `Unknown tool: ${name}`
-        );
+        // 保持 JSON-RPC 协议错误与原文案 "Unknown tool: <name>" 不变；在 error.data 上附稳定
+        // code 与 structuredContent（协议级错误没有 result.structuredContent 可挂）。
+        // 经 wps_call/wps_batch/wps_help 走的是普通 isError 结果，code 在 structuredContent.error.code。
+        const unknownMessage = `Unknown tool: ${name}`;
+        const unknownEnvelope = buildFailureEnvelope(unknownMessage, { code: 'UNKNOWN_TOOL' });
+        throw new SdkMcpError(McpErrorCode.MethodNotFound, unknownMessage, {
+          code: 'UNKNOWN_TOOL',
+          tool: name,
+          structuredContent: unknownEnvelope,
+        });
       }
 
       try {
         // 创建调用请求并执行
         const callRequest = ToolRegistry.createRequest(targetName, targetArgs);
         const result: ToolCallResult = await this.registry.callTool(callRequest);
+        const envelope = buildResultEnvelope(result);
 
         return {
           content: result.content,
           isError: !result.success,
+          structuredContent: envelope as unknown as Record<string, unknown>,
         };
       } catch (error) {
         logger.error('Tool call failed', error);
 
         if (error instanceof McpError) {
+          const message = error.message;
+          const envelope = buildFailureEnvelope(message, { code: errorCodeForError(error) });
           return {
-            content: [{ type: 'text', text: error.message }],
+            content: [{ type: 'text', text: message }],
             isError: true,
+            structuredContent: envelope as unknown as Record<string, unknown>,
           };
         }
 
@@ -183,22 +367,36 @@ export class WpsMcpServer {
         name: 'wps_execute_method',
         // P5-1 决策：保留为**隐藏**逃生舱（不进广告面）。理由：未工具化 action 台账只剩 7 个刻意的
         // 重复实现，日常不需要它；但水印与文档属性是实测的 WPS 缺口，没有它就没有任何出路。
-        // 描述里把契约说死，免得模型把它当常规手段。
-        description: '最后手段：直接调用原始 WPS COM 方法。优先用现成工具（先用 wps_help 或技能参考表找）；只有在确认没有对应工具时才用它，参数与返回值都不会被校验。',
+        // 描述里把契约说死，免得模型把它当常规手段：
+        //   - 它转发的是**桥 action 名**（不是任意 WPS COM 方法名）；
+        //   - 内部 __* 控制 action 在工具层就被拒绝；
+        //   - 已知 action 的 params 键仍由桥的键表校验；
+        //   - 正文永远是桥的原始 JSON（失败也是）；失败时结果另带结构化 error/partial/shortfalls。
+        // 第一句保持自包含：gen-skill-tools 的 reference.md 摘要只取首句。
+        description:
+          '最后手段：按桥 action 名转发（不是任意 WPS COM 方法；如 save / getDocumentText / replaceRange），不是常规路径。' +
+          '优先用现成工具（先用 wps_help 或技能参考表找），确认没有对应工具时才用它。' +
+          '只接受宿主已注册的 action：内部 __* 控制 action 一律拒绝；已知 action 的 params 键仍由桥严格校验（多传或拼错会报 unknown parameter）；' +
+          '返回正文是桥的原始 JSON（成功/失败都是）。' +
+          'appType 仅对 save / saveAs / convertToPDF / convertFormat 生效：wps→word、et→excel、wpp→ppt，映射后合并进 params.appType（不覆盖显式 params.appType）；其他 action 忽略 appType。' +
+          '受能力边界约束：WPS_OFFICE_CAPABILITY=readonly 时只放行能映射到 effect=read 的 action（未知 action 拒绝）；WPS_OFFICE_DISABLE_EXECUTE_METHOD=1 时整体禁用。',
         inputSchema: {
           type: 'object',
           properties: {
             method: {
               type: 'string',
-              description: 'API方法名',
+              description:
+                '桥 action 名（如 save / getDocumentText / replaceRange），不是任意 WPS COM 方法名；必须以字母开头、只能含字母/数字/下划线；内部 __* 控制 action 会被拒绝。',
             },
             params: {
               type: 'object',
-              description: '方法参数',
+              description:
+                '传给桥 action 的参数对象：键名必须在该 action 的键表里（桥会拒绝未知键），值按桥的规则校验；形状/必须项由桥裁决。',
             },
             appType: {
               type: 'string',
-              description: '应用类型：wps（文字）、et（表格）、wpp（演示）',
+              description:
+                '仅对 save / saveAs / convertToPDF / convertFormat 生效：wps（文字）→ word、et（表格）→ excel、wpp（演示）→ ppt，映射后合并进 params.appType（不覆盖显式 params.appType）。其他 action 忽略 appType（close* 等键表不接受它）。',
               enum: ['wps', 'et', 'wpp'],
             },
           },
@@ -207,19 +405,13 @@ export class WpsMcpServer {
         category: ToolCategory.COMMON,
       },
       async (args) => {
-        const method = args.method as string;
-        const params = args.params as Record<string, unknown> | undefined;
-        const appType = args.appType as string | undefined;
+        const plan = planExecuteMethodCall(args || {});
+        if (!plan.ok) return executeMethodRejection(plan.error);
 
-        const response = await wpsClient.executeMethod(
-          method,
-          params,
-          appType as any
-        );
-
-        return {
+        const response = await wpsClient.executeMethod(plan.method, plan.params, plan.targetAppType);
+        const result: ToolCallResult = {
           id: '',
-          success: response.success,
+          success: response.success === true,
           content: [
             {
               type: 'text',
@@ -227,6 +419,17 @@ export class WpsMcpServer {
             },
           ],
         };
+        if (!result.success) {
+          // 失败也保持正文为桥的原始 JSON（不改 content 契约）；另外把 error/partial/shortfalls 结构化带出，
+          // 这样 wps_batch 的失败项能拿到 error，而不必让调用方去解析正文 JSON。
+          const responseError = typeof response.error === 'string' ? response.error.trim() : '';
+          result.error =
+            responseError ||
+            'wps_execute_method 失败：桥 action ' + plan.method + ' 返回 success=false 但没有 error 文案（原始响应见正文 JSON）。';
+          if ((response as unknown as { partial?: unknown }).partial === true) result.partial = true;
+          if (Array.isArray(response.shortfalls) && response.shortfalls.length) result.shortfalls = response.shortfalls;
+        }
+        return result;
       }
     );
   }
@@ -244,11 +447,12 @@ export class WpsMcpServer {
       content: [{ type: 'text', text: JSON.stringify(value) }],
     });
 
-    const failure = (message: string): ToolCallResult => ({
+    const failure = (message: string, errorCode?: string): ToolCallResult => ({
       id: '',
       success: false,
       content: [{ type: 'text', text: message }],
       error: message,
+      ...(errorCode ? { errorCode } : {}),
     });
 
     const callable = (name: string): boolean => {
@@ -260,29 +464,71 @@ export class WpsMcpServer {
     this.registry.register(
       {
         name: 'wps_status',
-        description: '查看 WPS 连接状态、当前活动应用与所选工具面；编辑前先调用它',
+        // 字段语义（2026-12-20 审计修复 B）：
+        //   hostReachable = 宿主进程响应了 ping（ping 本身不代表 WPS 在运行）；
+        //   wpsRunning    = getAppInfo 成功（至少有一个已注册的 WPS 实例可读）；
+        //   connected     = wpsRunning（兼容字段；不再等于 ping 成功）；
+        //   hasActiveDocument = 检测到的那个应用当前是否至少打开了一个文档/工作簿/演示文稿；
+        //   appInfo       = 按 Excel→Word→PPT 固定优先级找到的第一个已注册应用，不是前台活动窗口。
+        // 状态查询必须保持只读：getAppInfo 走 ROT 只读查找；只有它确认应用已注册后，才对同一个应用调用
+        // getOpenWorkbooks / getOpenDocuments / getOpenPresentations（它们对已注册实例不会新建 WPS 进程）。
+        // 2026-12-22：定位为「开场/连接/版本体检（可选）」，编辑前读目标身份、之后以身份读回为准；
+        //   增 targetBindings / capability / executeMethodDisabled（仅无效能力值带 capabilityNote）。
+        description:
+          '连接/版本/已打开应用的体检：开场一次即可（可选）；编辑前先读目标身份（get_active_document / get_sheet_info / get_slide_info），之后以身份读回为准；连接可疑时也可随时再调。' +
+          '字段：hostReachable=宿主 ping 成功；wpsRunning=WPS 已响应（getAppInfo 成功）；connected=wpsRunning（兼容字段，不再等于 ping 成功）；' +
+          'hasActiveDocument=检测到的应用是否至少打开了一个文档/工作簿/演示文稿；appInfo=按 Excel→Word→PPT 固定优先级找到的第一个已注册应用，不代表前台活动窗口；' +
+          'targetBindings=会话级目标绑定（word/excel/ppt 名称，无绑定为 {}）；capability=能力模式（readonly/standard/full）；executeMethodDisabled=逃生舱是否被禁用。',
         inputSchema: { type: 'object', properties: {} },
         category: ToolCategory.COMMON,
       },
       async () => {
         const started = Date.now();
-        let connected = false;
-        let appInfo: unknown = null;
+        let hostReachable = false;
+        let wpsRunning = false;
+        let appInfo: Record<string, unknown> | null = null;
+        let hasActiveDocument: boolean | undefined;
         let note = '';
         try {
           const ping = await wpsClient.executeMethod('ping');
-          connected = ping.success === true;
+          hostReachable = ping.success === true;
+          if (!hostReachable && typeof ping.error === 'string' && ping.error.trim()) note = ping.error.trim();
         } catch (error) {
           note = error instanceof Error ? error.message : String(error);
         }
-        if (connected) {
+        if (hostReachable) {
           try {
             const info = await wpsClient.executeMethod('getAppInfo');
-            appInfo = info.success ? (info.data || null) : null;
+            // getAppInfo 只做只读的 ROT 查找：没有 WPS 在跑时回 success=false（"No WPS application running"）。
+            if (info.success && info.data && typeof info.data === 'object') {
+              wpsRunning = true;
+              appInfo = info.data as Record<string, unknown>;
+            } else if (!note && typeof info.error === 'string' && info.error.trim()) {
+              note = info.error.trim();
+            }
           } catch (error) {
             note = error instanceof Error ? error.message : String(error);
           }
         }
+        // 只有确认应用已注册（wpsRunning）才去数打开的文档：未注册时调 getOpen* 会启动新的 WPS 进程，
+        // 状态查询绝不能有这个副作用。数量只对"检测到的那个应用"有意义，不代表前台窗口。
+        if (wpsRunning && appInfo) {
+          const kind = typeof appInfo.appType === 'string' ? appInfo.appType : '';
+          const probeAction =
+            kind === 'excel' ? 'getOpenWorkbooks' :
+            kind === 'word' ? 'getOpenDocuments' :
+            kind === 'ppt' ? 'getOpenPresentations' : '';
+          if (probeAction) {
+            try {
+              const probe = await wpsClient.executeMethod<{ count?: unknown }>(probeAction);
+              const count = probe.success && probe.data && typeof probe.data === 'object' ? probe.data.count : undefined;
+              if (typeof count === 'number' && Number.isFinite(count)) hasActiveDocument = count > 0;
+            } catch {
+              // 只是状态补充：读不到就省略 hasActiveDocument（unknown），不影响 connected/wpsRunning。
+            }
+          }
+        }
+        const connected = wpsRunning;
         // 版本前置检查：判定逻辑是 utils/wps-version.ts 里的纯函数，CI 有单测；这里只负责读与报。
         // 必须用 fileVersion（exe 文件版本）：Application.Version 是 Office 兼容值，WPS 12.1 会报 12.0。
         const info = (appInfo || {}) as { appName?: string; version?: string; build?: string; fileVersion?: string };
@@ -292,9 +538,19 @@ export class WpsMcpServer {
 
         const all = this.registry.listTools().tools;
         const advertised = selectTools(currentMode(), all);
+        const capability = currentCapability();
+        const targetBindings = readTargetBindings();
         return text({
           connected,
+          hostReachable,
+          wpsRunning,
+          // wpsRunning=false 时确定没有活动文档；为 true 但计数读不到时省略该字段（unknown，不猜）。
+          hasActiveDocument: wpsRunning ? hasActiveDocument : false,
           appInfo,
+          targetBindings,
+          capability: capability.mode,
+          executeMethodDisabled: capability.disableExecuteMethod,
+          ...(capability.note ? { capabilityNote: capability.note } : {}),
           wpsVersion: info.fileVersion || undefined,
           officeCompatVersion: info.version || undefined,
           wpsBuild: info.build || undefined,
@@ -315,15 +571,17 @@ export class WpsMcpServer {
       {
         name: 'wps_help',
         description:
-          '查询工具目录与参数 schema：无参看分组概览，传 app 查某应用目录（默认分页 200 条，隐藏工具优先），传 query 搜索，传 tool 取完整参数 schema。',
+          '查询工具目录与参数 schema：无参看分组概览；传 app 列某应用目录（默认每页 30 条，已广告工具排前，offset/limit 翻页）；' +
+          '传 query 按相关度搜索（默认前 8 条，limit 可放大、offset 翻页；app 与 query 可组合，只在指定应用里搜）；传 tool 取完整参数 schema（含 annotations）。' +
+          '已广告工具可直接调用，未广告工具用 wps_call {tool,args} 执行。',
         inputSchema: {
           type: 'object',
           properties: {
-            app: { type: 'string', description: '应用：excel / word / ppt / common' },
-            query: { type: 'string', description: '按名称或描述搜索关键字（支持中文场景词，如 题注/文档比较/母版）' },
-            tool: { type: 'string', description: '工具名，返回完整 inputSchema' },
-            offset: { type: 'number', description: '分页起点（从 0 开始），默认 0' },
-            limit: { type: 'number', description: '本页最多返回几条，默认 200，上限 500' },
+            app: { type: 'string', description: '应用：excel / word / ppt / common / convert / builtin；可与 query 组合（只在该应用里搜）' },
+            query: { type: 'string', description: '按名称或描述搜索关键字（支持中文场景词与常见同义词，如 题注/文档比较/母版/保存/限制编辑）；默认前 8 条；可与 app 组合' },
+            tool: { type: 'string', description: '工具名，返回完整 inputSchema 与 annotations' },
+            offset: { type: 'number', description: '分页起点（从 0 开始），默认 0；配合 nextOffset 翻页' },
+            limit: { type: 'number', description: '本页最多返回几条：app 目录默认 30、query 搜索默认 8，显式传入可放大（上限 500）' },
           },
         },
         category: ToolCategory.COMMON,
@@ -336,15 +594,26 @@ export class WpsMcpServer {
           const exact = all.find((tool) => tool.name === wanted);
           const found = exact || all.find((tool) => tool.name.endsWith(wanted));
           if (!found) return failure('未找到工具 ' + wanted + '，请先用 wps_help 查询目录');
-          return text({ name: found.name, description: found.description, inputSchema: found.inputSchema });
+          // 与 tools/list / spec 同源：完整定义（描述不截断）+ annotations。
+          const foundAnnotations = annotationsForTool(found.name);
+          return text({
+            name: found.name,
+            description: found.description,
+            inputSchema: found.inputSchema,
+            ...(foundAnnotations ? { annotations: foundAnnotations } : {}),
+          });
         }
 
         const app = typeof args.app === 'string' ? args.app.trim().toLowerCase() : '';
         const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
         const requestedOffset = typeof args.offset === 'number' ? Math.floor(args.offset) : 0;
-        const requestedLimit = typeof args.limit === 'number' ? Math.floor(args.limit) : 200;
+        // 显式 limit 才覆盖默认；默认按查询类型分：app 目录 30 / query 搜索 8（2026-12-22 设计评审第 7 项）。
+        const explicitLimit =
+          typeof args.limit === 'number' && Number.isFinite(args.limit) ? Math.floor(args.limit) : undefined;
         const offset = Number.isFinite(requestedOffset) ? Math.max(0, requestedOffset) : 0;
-        const limit = Number.isFinite(requestedLimit) ? Math.min(500, Math.max(1, requestedLimit)) : 200;
+        const defaultLimit = query ? HELP_QUERY_DEFAULT_LIMIT : HELP_APP_DEFAULT_LIMIT;
+        const limit =
+          explicitLimit === undefined ? defaultLimit : Math.min(HELP_LIMIT_MAX, Math.max(1, explicitLimit));
         const advertisedNames = new Set(selectTools(currentMode(), all).map((tool) => tool.name));
         const appOf = (name: string): string => {
           const match = /^wps_(excel|word|ppt|common|convert)_/.exec(name);
@@ -358,17 +627,21 @@ export class WpsMcpServer {
           }
           return text({
             toolset: currentMode(),
+            capability: currentCapability().mode,
             groups,
             total: discoverable.length,
             advertised: advertisedNames.size,
             hidden: discoverable.length - advertisedNames.size,
-            usage: 'wps_help 传 app 查某应用目录，传 query 搜索，传 tool 取参数 schema，然后用 wps_call 执行',
+            usage:
+              'wps_help 传 app 列某应用目录（默认每页 30 条，offset/limit 翻页）；传 query 搜索（默认前 8 条，limit 可放大；app 与 query 可组合，只在该应用里搜）；传 tool 取完整参数 schema；已广告工具直接调用，未广告工具用 wps_call {tool,args} 执行',
           });
         }
 
         let pool = discoverable;
         if (app) {
-          pool = pool.filter((tool) => tool.name.startsWith('wps_' + app + '_'));
+          // 用分组口径（与概览的 groups 一致）而不是名字前缀：convert / builtin 没有
+          // wps_<app>_ 前缀，以前 app:"builtin" 匹配 0 条、app:"convert" 也查不到。
+          pool = pool.filter((tool) => appOf(tool.name) === app);
         }
         let scored = pool.map((tool) => ({ tool, score: 0 }));
         if (query) {
@@ -382,43 +655,63 @@ export class WpsMcpServer {
             }))
             .filter((entry) => entry.score > 0);
         }
-        // Hidden tools first: wps_help exists to surface the 175 tools the model cannot see.
+        // 相关度优先；同分时（2026-12-20 审计 P1-10）不再 hidden-first：先已广告工具（避免泛查询里
+        // 隐藏工具靠字母序压过直达工具），再是工具名含查询词根、短名、字母序。隐藏工具只在相关度
+        // 更高或同分且更匹配时排前（如「母版」「题注」这类直达工具本来就在隐藏面）。
+        const rootTerms = helpQueryNameRoots(query);
         scored.sort((a, b) => {
           if (b.score !== a.score) return b.score - a.score;
           const aAdv = advertisedNames.has(a.tool.name) ? 1 : 0;
           const bAdv = advertisedNames.has(b.tool.name) ? 1 : 0;
-          if (aAdv !== bAdv) return aAdv - bAdv;
+          if (aAdv !== bAdv) return bAdv - aAdv;
+          const aRoot = helpNameMatchesQueryRoot(a.tool.name, rootTerms) ? 1 : 0;
+          const bRoot = helpNameMatchesQueryRoot(b.tool.name, rootTerms) ? 1 : 0;
+          if (aRoot !== bRoot) return bRoot - aRoot;
+          if (a.tool.name.length !== b.tool.name.length) return a.tool.name.length - b.tool.name.length;
           return a.tool.name.localeCompare(b.tool.name);
         });
         const matched = scored.length;
-        if (query && matched === 0) {
-          return text({
+        if (matched === 0) {
+          const empty: Record<string, unknown> = {
             matched: 0,
-            shown: 0,
+            total: 0,
             offset,
             limit,
+            shown: 0,
+            returned: 0,
             truncated: false,
             nextOffset: null,
+            apps: {},
             tools: [],
-            scenarios: matchHelpScenarios(query),
-            hint: '没有匹配的工具。改试 wps_help {app:"excel"|"word"|"ppt"} 列该应用目录，或 wps_help {tool:"完整工具名"} 取参数 schema。',
-          });
+          };
+          if (query) {
+            empty.scenarios = matchHelpScenarios(query);
+            empty.hint =
+              '没有匹配的工具。改试 wps_help {app:"excel"|"word"|"ppt"} 列该应用目录，或 wps_help {tool:"完整工具名"} 取参数 schema。';
+          } else {
+            empty.hint =
+              '未知应用 ' + JSON.stringify(app) + '：app 可选 excel / word / ppt / common / convert / builtin；也可传 query 搜索或 tool 取 schema。';
+          }
+          return text(empty);
         }
         const page = scored.slice(offset, offset + limit);
         const shown = page.map((entry) => ({
           name: entry.tool.name,
           app: appOf(entry.tool.name),
           advertised: advertisedNames.has(entry.tool.name),
-          description: compactDescription(entry.tool.description, 80),
+          // 摘要 ≤40 字（被截短必带 `…`）；匹配/排序用的是完整描述，摘要截断不影响排序。
+          description: helpSummary(entry.tool.description, HELP_SUMMARY_MAX),
         }));
         const apps: Record<string, number> = {};
         for (const entry of page) apps[appOf(entry.tool.name)] = (apps[appOf(entry.tool.name)] || 0) + 1;
         const truncated = offset + shown.length < matched;
         const result: Record<string, unknown> = {
           matched,
+          total: matched,
           offset,
           limit,
           shown: shown.length,
+          returned: shown.length,
           truncated,
           nextOffset: truncated ? offset + shown.length : null,
           apps,
@@ -431,6 +724,12 @@ export class WpsMcpServer {
             result.disambiguation = '结果跨多个应用：app 字段标出归属；同名能力（如"保护/公式/排序"）请按当前活动应用选择，勿把 Excel 工具当 Word 工具用。';
           }
         }
+        if (truncated) {
+          // 下一页提示：query 用 limit 放大或 offset 翻页；app 目录同理。nextOffset 已是下一页起点。
+          result.hint =
+            '还有 ' + (matched - offset - shown.length) + ' 条未显示：用 offset=' + (offset + shown.length) +
+            ' 翻页（本页 limit=' + limit + '，上限 ' + HELP_LIMIT_MAX + '；需要更多可显式传更大的 limit）。';
+        }
         return text(result);
       }
     );
@@ -439,11 +738,13 @@ export class WpsMcpServer {
     this.registry.register(
       {
         name: 'wps_call',
-        description: '执行任意已注册但未直接广告的 WPS 工具；先用 wps_help 取到工具名与参数',
+        description:
+          '执行任意已注册但未直接广告的 WPS 工具；先用 wps_help 取到工具名与参数。' +
+          'readonly 能力模式下内层工具仍按 effect=read 裁决，写类工具会被 CAPABILITY_DENIED 拒绝。',
         inputSchema: {
           type: 'object',
           properties: {
-            tool: { type: 'string', description: '完整工具名，如 wps_ppt_set_animation' },
+            tool: { type: 'string', description: '完整工具名，如 wps_ppt_add_animation' },
             args: { type: 'object', description: '该工具的参数对象' },
           },
           required: ['tool'],
@@ -452,10 +753,10 @@ export class WpsMcpServer {
       },
       async (args) => {
         const name = typeof args.tool === 'string' ? args.tool.trim() : '';
-        if (!name) return failure('缺少 tool 参数');
-        if (FACADE_TOOLS.includes(name)) return failure('门面工具 ' + name + ' 不能通过 wps_call 调用');
+        if (!name) return failure('缺少 tool 参数', 'INVALID_PARAMS');
+        if (FACADE_TOOLS.includes(name)) return failure('门面工具 ' + name + ' 不能通过 wps_call 调用', 'UNSUPPORTED');
         if (!this.registry.hasTool(name)) {
-          return failure('未知工具 ' + name + '，请先用 wps_help 查询');
+          return failure('未知工具 ' + name + '，请先用 wps_help 查询', 'UNKNOWN_TOOL');
         }
         const inner = args.args && typeof args.args === 'object' ? (args.args as Record<string, unknown>) : {};
         return this.registry.callTool(ToolRegistry.createRequest(name, inner));
@@ -469,6 +770,7 @@ export class WpsMcpServer {
         description:
           '按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。' +
           '默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；' +
+          '每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；' +
           '整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。',
         inputSchema: {
           type: 'object',
@@ -501,8 +803,8 @@ export class WpsMcpServer {
       },
       async (args) => {
         const raw = Array.isArray(args.calls) ? args.calls : [];
-        if (raw.length === 0) return failure('calls 不能为空');
-        if (raw.length > 50) return failure('单次批量最多 50 项');
+        if (raw.length === 0) return failure('calls 不能为空', 'INVALID_PARAMS');
+        if (raw.length > 50) return failure('单次批量最多 50 项', 'INVALID_PARAMS');
         const stopOnError = args.stopOnError !== false;
         const requestedMax = typeof args.maxResultChars === 'number' ? Math.floor(args.maxResultChars) : 2000;
         const maxResultChars = Number.isFinite(requestedMax) ? Math.min(20000, Math.max(200, requestedMax)) : 2000;
@@ -516,7 +818,8 @@ export class WpsMcpServer {
           const tool = typeof entry.tool === 'string' ? entry.tool : '';
           if (!callable(tool)) {
             failedCount++;
-            results.push({ index, tool, success: false, error: '无效或不可调用的工具名' });
+            // 无效/不可调用（未知工具或门面工具）：沿用旧 error 文案，新增稳定 code 供程序化消费。
+            results.push({ index, tool, success: false, code: 'UNKNOWN_TOOL', error: '无效或不可调用的工具名' });
             if (stopOnError) { stoppedAt = index; break; }
             continue;
           }
@@ -526,7 +829,15 @@ export class WpsMcpServer {
           const joined = blocks
             .map((block) => (block && typeof block === 'object' && 'text' in block ? String((block as { text?: string }).text || '') : ''))
             .join('\n');
-          const record: Record<string, unknown> = { index, tool, success: outcome.success, result: joined.slice(0, maxResultChars) };
+          // code：成功恒为 'OK'；失败取内层结果的稳定错误码（registry 已兜底赋值；这里再兜一层映射）。
+          const itemCode = outcome.success ? 'OK' : resultErrorCode(outcome);
+          const record: Record<string, unknown> = {
+            index,
+            tool,
+            success: outcome.success,
+            code: itemCode,
+            result: joined.slice(0, maxResultChars),
+          };
           if (joined.length > maxResultChars) {
             record.truncated = true;
             record.originalChars = joined.length;

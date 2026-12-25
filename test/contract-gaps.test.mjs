@@ -133,7 +133,7 @@ check("W4-1: the export really wrote a non-trivial PNG", existsSync(png) && stat
 check("W4-1: the report names the chart it actually exported", chartName ? text(auto).includes(chartName) : false, text(auto).replace(/\s+/g, " ").slice(0, 110));
 
 // ③ 序号也收（与 delete_chart 同族）
-const byIndex = await call("wps_excel_export_chart_as_image", { chartName: "1", outputPath: png });
+const byIndex = await call("wps_excel_export_chart_as_image", { chartName: "1", outputPath: png, overwrite: true });
 check("W4-1: an index is accepted like delete_chart", ok(byIndex), text(byIndex).replace(/\s+/g, " ").slice(0, 100));
 
 await via("wps_excel_close_workbook", { save: false });

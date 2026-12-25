@@ -54,7 +54,7 @@ const names = textOf(await call('wps_excel_get_named_ranges', {}));
 check('get_named_ranges lists it', names.includes('测试范围'), names.replace(/\n/g, ' | ').slice(0, 100));
 // ---- 独立 oracle ①：名字真的写进了文件 ----
 const MH1 = resolve('test/.artifacts/missing-halves-defined.xlsx');
-await viaCall('wps_common_save_as', { outputPath: MH1, format: 'xlsx' });
+await viaCall('wps_common_save_as', { overwrite: true, outputPath: MH1, format: 'xlsx' });
 const nameBefore = zipScan(MH1, '测试范围', 'xl/');
 check('the named range really landed in the file', !!nameBefore && nameBefore.count >= 1, JSON.stringify(nameBefore));
 check('delete_named_range succeeds', ok(await call('wps_excel_delete_named_range', { name: '测试范围' })), '');
@@ -62,7 +62,7 @@ const after = textOf(await call('wps_excel_get_named_ranges', {}));
 check('the deleted name is gone', !after.includes('测试范围'), after.replace(/\n/g, ' | ').slice(0, 100));
 // ---- 独立 oracle ②：删除后文件里**真的没有**这个名字了 ----
 const MH2 = resolve('test/.artifacts/missing-halves-deleted.xlsx');
-await viaCall('wps_common_save_as', { outputPath: MH2, format: 'xlsx' });
+await viaCall('wps_common_save_as', { overwrite: true, outputPath: MH2, format: 'xlsx' });
 const nameAfter = zipScan(MH2, '测试范围', 'xl/');
 check('the deleted name is really gone from the file', !!nameAfter && nameAfter.count === 0, JSON.stringify(nameAfter));
 

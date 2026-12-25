@@ -439,8 +439,9 @@ export const updateChartHandler: ToolHandler = async (
     // 只添加需要更新的属性
     if (title !== undefined) updateParams.title = title;
     if (chartType !== undefined) {
+      // The bridge's updateChart reads a numeric chartType only; chartTypeName had no reader and was
+      // dropped silently by the host key guard (2026-12-22 AST contract sweep).
       updateParams.chartType = CHART_TYPE_MAP[chartType];
-      updateParams.chartTypeName = chartType;
     }
     if (showLegend !== undefined) updateParams.showLegend = showLegend;
     if (legendPosition !== undefined) updateParams.legendPosition = legendPosition;
@@ -525,6 +526,7 @@ export const exportChartAsImageDefinition: ToolDefinition = {
 
 注意：
 - outputPath 必须是绝对路径
+- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - chartName 可以给**名字**（"Chart 1"、"图表 1"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略**
 - 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可
 - macOS 上建议输出到 ~/Downloads 等用户可写目录，避免沙箱权限拒绝`,
@@ -549,6 +551,10 @@ export const exportChartAsImageDefinition: ToolDefinition = {
         type: 'string',
         description: '工作表名称，不填则使用当前活动工作表',
       },
+      overwrite: {
+        type: 'boolean',
+        description: '目标图片已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+      },
     },
     // FIXES 94（W4-1）：chartName 由必填**改为可选**，与同族的 delete_chart 对齐 ——
     // 整张表只有一张图时不必猜名字；名字/序号找不到时会回报可选列表。
@@ -559,11 +565,12 @@ export const exportChartAsImageDefinition: ToolDefinition = {
 export const exportChartAsImageHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { chartName, outputPath, format, sheet } = args as {
+  const { chartName, outputPath, format, sheet, overwrite } = args as {
     chartName?: string;
     outputPath: string;
     format?: string;
     sheet?: string;
+    overwrite?: boolean;
   };
 
   // 归一化 format：JPEG 在 WPS COM 滤镜表中按 JPG 处理（参考 PPT 同款工具）
@@ -572,13 +579,14 @@ export const exportChartAsImageHandler: ToolHandler = async (
 
   try {
     // 泛型是 data 的类型（WpsApiResponse<T> 自带 success / data / error）。
-    const response = await wpsClient.executeMethod<{ chartName?: string; outputPath?: string; format?: string }>(
+    const response = await wpsClient.executeMethod<{ chartName?: string; outputPath?: string; format?: string; overwritten?: boolean }>(
       'exportChartAsImage',
       {
         chartName,
         outputPath,
         format: filterName,
         sheet,
+        overwrite: overwrite === true,
       },
       WpsAppType.SPREADSHEET
     );
@@ -592,7 +600,8 @@ export const exportChartAsImageHandler: ToolHandler = async (
         `图表: ${appliedChart}\n` +
         `格式: ${filterName}\n` +
         `输出路径: ${outputPath}` +
-        (sheet ? `\n工作表: ${sheet}` : '');
+        (sheet ? `\n工作表: ${sheet}` : '') +
+        (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
         id: uuidv4(),
@@ -656,6 +665,7 @@ export const exportRangeAsImageDefinition: ToolDefinition = {
 
 注意：
 - outputPath 必须是绝对路径
+- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - 此方法依赖剪贴板，并发或 headless 模式下可能失败，handler 内部已包含临时图表清理与异常回滚
 - range 必须为合法 A1 范围格式（如 "A1:F20"），不支持命名范围`,
   category: ToolCategory.SPREADSHEET,
@@ -679,6 +689,10 @@ export const exportRangeAsImageDefinition: ToolDefinition = {
         type: 'string',
         description: '工作表名称，不填则使用当前活动工作表',
       },
+      overwrite: {
+        type: 'boolean',
+        description: '目标图片已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+      },
     },
     required: ['range', 'outputPath'],
   },
@@ -687,11 +701,12 @@ export const exportRangeAsImageDefinition: ToolDefinition = {
 export const exportRangeAsImageHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { range, outputPath, format, sheet } = args as {
+  const { range, outputPath, format, sheet, overwrite } = args as {
     range: string;
     outputPath: string;
     format?: string;
     sheet?: string;
+    overwrite?: boolean;
   };
 
   // 校验 range 格式（与 createChart 保持一致）
@@ -720,6 +735,7 @@ export const exportRangeAsImageHandler: ToolHandler = async (
       range?: string;
       outputPath?: string;
       format?: string;
+      overwritten?: boolean;
     }>(
       'exportRangeAsImage',
       {
@@ -727,6 +743,7 @@ export const exportRangeAsImageHandler: ToolHandler = async (
         outputPath,
         format: filterName,
         sheet,
+        overwrite: overwrite === true,
       },
       WpsAppType.SPREADSHEET
     );
@@ -737,7 +754,8 @@ export const exportRangeAsImageHandler: ToolHandler = async (
         `区域: ${range}\n` +
         `格式: ${filterName}\n` +
         `输出路径: ${outputPath}` +
-        (sheet ? `\n工作表: ${sheet}` : '');
+        (sheet ? `\n工作表: ${sheet}` : '') +
+        (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
         id: uuidv4(),

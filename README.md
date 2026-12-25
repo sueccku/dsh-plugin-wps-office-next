@@ -7,6 +7,8 @@
 [![npm](https://img.shields.io/badge/npm-dsh--plugin--wps--office--next-CB3837)](https://www.npmjs.com/package/dsh-plugin-wps-office-next)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/sueccku/dsh-plugin-wps-office-next)
 
+> **版本状态（2026-12-25）**：当前发布版本为 **0.10.0**，npm 包 `dsh-plugin-wps-office-next@0.10.0` 与 GitHub tag `v0.10.0` 对应同一份代码。本版汇总 0.9.0 之后的 P0/P1/P2 能力、默认只读与输出覆盖保护、目标绑定守卫、日志脱敏、结构化结果，以及 DSH 0.4.0-alpha.1 兼容更新；详见 [CHANGELOG.md](CHANGELOG.md)。本版的工具面与现值以 [docs/current-numbers.md](docs/current-numbers.md) 为准。
+
 让 DSH 替你动手操作 **WPS 表格 / 文字 / 演示**。你用中文把要求说清楚，它去改数据、排格式、画图、导出，最后把文件存好。
 
 装好以后，你可以直接这样提要求：
@@ -91,19 +93,24 @@
 请按下面的步骤执行，遇到不确定的地方先问我：
 
 1. 环境检查：本插件只支持 64 位 Windows 10/11 + WPS Office 12.1+（64 位）；
-   还需要 Node.js ≥ 22.19 和 pnpm。不满足的项目直接告诉我，不要硬装。
+   DSH 能正常启动即可（DSH Desktop 自带 Node / pnpm 运行时，一般无需另装）。
+   如果运行时报 DSH 运行时缺失或版本不符，把原始报错告诉我，不要硬装全局 Node / pnpm。
 2. 判断我当前正在使用的 DSH profile（把 <profile> 换成它的名字）。
 3. 执行安装：
    dsh plugin --profile <profile> add dsh-plugin-wps-office-next
-   （刚发版后安装、或做安装验收时必须写全版本号，如 @0.9.0；否则 minimumReleaseAge 可能静默装成上一版）
-   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试：
-   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.9.0
-4. 用下面这条命令确认接线成功（输出里应出现 wps-office-next-plugin 与 mcp-wps-office-next）：
-   dsh --profile <profile> --dump-config | Select-String wps
+   （需要固定版本时写全版本号，如 @0.10.0；刚发版后 minimumReleaseAge 可能让不带版本号的安装落到上一版）
+   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试（当前可用 tag 是 v0.10.0）：
+   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.10.0
+4. 确认已装进这个 profile：
+   dsh plugin --profile <profile> list
+   （应看到 dsh-plugin-wps-office-next。若不是 desktop profile，还可执行
+   dsh --profile <profile> --dump-config | Select-String wps，输出应出现 wps-office-next-plugin 与 mcp-wps-office-next；
+   desktop profile 由桌面版独占，--dump-config 会被拒绝，不要用它验证。）
 5. 然后告诉我「请完全关闭并重新打开 DSH，回来再让我验证」。
    插件是在 DSH 启动时加载的，必须重启才会生效。
 6. 我重启回来后，先提醒我启动 WPS 并打开一个表格/文档，然后调用 wps_status，
-   确认返回 connected: true（此时 advertisedTools 应为 100，registeredTools 应为 310）。
+   确认返回 connected: true。advertisedTools / registeredTools 以所装版本的 README 徽章为准
+   （开发版现值见 docs/current-numbers.md；历史版本读数见其 README/CHANGELOG）。
 
 安装、排错与卸载的完整说明见 README 的「给 AI 的安装指引」一节：
 https://github.com/sueccku/dsh-plugin-wps-office-next#给-ai-的安装指引
@@ -111,16 +118,22 @@ https://github.com/sueccku/dsh-plugin-wps-office-next#给-ai-的安装指引
 
 AI 装完后，按它说的**完全关闭 DSH 再重新打开**。重启后新建一个会话，问一句「WPS 连上了吗」就行。
 
-自己动手前顺手确认两件事：系统是 **64 位 Windows**，WPS 是 **12.1 及以上的 64 位版本**。其他环境（Node.js、pnpm 之类）AI 会自己查，缺什么它会告诉你怎么办。
+自己动手前顺手确认两件事：系统是 **64 位 Windows**，WPS 是 **12.1 及以上的 64 位版本**。Node.js / pnpm 由 DSH 桌面版自带运行时提供；只有运行时报运行时缺失时才需要处理，缺什么 AI 会告诉你怎么办。
 
 ## 用之前，有几件事值得知道
 
 - **重要文件先备份。** COM 的改动不一定进撤销栈，Ctrl+Z 不一定救得回来。批量改动之前先复制一份，花的是一分钟。
 - **结果里的 `warnings` 要扫一眼。** 它的意思是「主要操作已经做完，但某个次要步骤没成功」，通常需要你确认一下。
-- **关闭「从来没保存过」的文件时，插件会自动选不保存并关闭**，同时回报一条 warning，免得弹出保存对话框把流程卡死。文件里有重要东西的话，请自己手动保存。
+- **`close_*` 默认不保存（`save=false`）**：直接关闭，未保存的改动会随窗口关闭而丢弃；结果只会标「未保存」，**不要指望有 warning 提醒**（只有"文件干净、但要求保存一个从未落盘的文件"才会出 warning）。要保留改动：已落盘文件显式传 `save:true`；从未落盘的新文件传 `save:true` 会被**拒绝关闭并报错**、内容留在 WPS 里，请先 `save_as` 到明确路径再关。重要内容请先手动保存。
+- **默认不覆盖已有文件**：`wps_common_save_as`、`wps_convert_to_pdf`（含不传 `outputPath` 时派生的同名 `.pdf`）、`wps_convert_format`、图片/PDF 导出、`wps_ppt_export_notes`、`wps_word_mail_merge`（单文档模式）在目标已存在时**拒绝执行**并返回目标路径与下一步，原文件保持不变；只有确认要替换已有文件才显式传 `overwrite:true`。`wps_ppt_export_notes` 只允许写 `.md` / `.txt`。另存/转换时 `.html` / `.pdf` 等无法唯一判断应用的扩展名必须显式传 `appType`（`word`/`excel`/`ppt`）。
+- **只读打开时保存会被拒绝**：`open_workbook` / `open_document` / `open_presentation` 默认 `readOnly:true`。此时 `save` 或 `close(save:true)` 会明确报错（不会写回原文件，也不会把副本悄悄存到别处）；要保存改动，请关闭后用 `readOnly:false` 重新打开，或 `wps_common_save_as` 另存到新路径。
+- **写之前会核对目标**：`open_*` / `switch_*` / `create_*` / `save_as` / `convert_format` / `close_*`，以及会隐式切换活动对象的动作（比较文档、邮件合并、建标签/信封页、导入 CSV）成功后，会更新**会话级目标绑定**（Word / Excel / PPT 各记一份，按名称）；之后写、删、保存前宿主会核对当前活动对象是不是绑定的目标，不一致就**不执行**并返回 `TARGET_MISMATCH`（不会顺手改到别的文件）。要换目标用对应的 `switch_*`，或重新打开/关闭目标；`wps_status` 的 `targetBindings` 可看当前绑定。绑定按名称、不是不可变 documentId，手动切换 WPS 窗口或同名文件仍是边界（详见 [docs/HANDOFF.md](docs/HANDOFF.md) §8.3）。
+- **结果里有结构化字段**：除文本外，工具还返回 MCP `structuredContent`，形如 `{ ok, status, error?, warnings?, shortfalls?, partial?, data? }`；失败时 `error.code` 给出稳定错误码（如 `OVERWRITE_EXISTS`、`READONLY_TARGET`、`TARGET_MISMATCH`、`OUTPUT_PATH_DENIED`、`INVALID_PARAMS`、`TIMEOUT`，完整表见 [docs/error-contract.md](docs/error-contract.md)），并带 `retryable` / `stateUnknown` 提示。只读文本 / `isError` 的旧调用方仍然兼容。
+- **部署方可以收紧权限**：`WPS_OFFICE_CAPABILITY=readonly|standard|full`（默认 `standard`；`readonly` 只放行只读工具，`wps_call` / `wps_batch` / `wps_execute_method` 递归裁决）；`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1` 禁用 `wps_execute_method` 逃生舱；`WPS_OFFICE_OUTPUT_ROOTS` 限定可写出的根目录（分号/逗号分隔；输出路径须为绝对路径；未设置不限制；`overwrite:true` 不能绕过；原地 `save`/`close(save:true)`、`mail_merge` 的 `splitDir` 自动编号、`compress_images` 临时文件不在此列——详见 [docs/error-contract.md](docs/error-contract.md) §1a-2）。需要收紧时在启动 DSH 的环境里设置。
+- **日志不落完整参数/敏感值**：请求日志只记 action、参数键名与长度/类型摘要；密码、令牌等**按参数键名**识别的敏感键永不记录（不会对正文/消息里的内嵌 `password=…` 做正则脱敏，别把密钥写进正文）；正文与响应数据只在显式 `LOG_LEVEL=debug` 时记录；日志文件按大小自动轮转。
 - **同一时间只让一个程序操作 WPS。** 多个 DSH 会话，或者你一边手工点、AI 一边改，会互相干扰，因为它们共用同一个 WPS 实例。插件现在会主动拦下第二个 DSH 会话并回一句中文说明，但「你手工操作」和「AI 操作」之间的打架只能靠你避开。
 - **以文件为准。** 插件改动后会自己复验一遍，但涉及重要数据时，建议你还是打开确认一下。
-- **DSH 自带的 office 技能和本插件不是一回事。** DSH 0.2.0 起内置 `office-docx` / `office-xlsx` / `office-pptx`（离线读写文件，基于 LibreOffice），本插件是**操作你正在运行的 WPS 窗口**（改完你眼前那份、看得见）。两者不冲突，但同一件事可能走两条路——想让它用 WPS，就在要求里点名「用 WPS 打开 / 操作」。
+- **DSH 自带的 office 技能和本插件不是一回事。** DSH 内置 `office` 技能与 `document_render` / `document_convert` / `document_recalculate` 等离线文件处理工具（0.2.2 之前是 `office-docx` / `office-xlsx` / `office-pptx` 三个技能；具体以你所装 DSH 版本的技能目录为准），本插件是**操作你正在运行的 WPS 窗口**（改完你眼前那份、看得见）。两者不冲突，但同一件事可能走两条路——想让它用 WPS，就在要求里点名「用 WPS 打开 / 操作」。
 
 ## 现在还做不到的
 
@@ -129,7 +142,7 @@ AI 装完后，按它说的**完全关闭 DSH 再重新打开**。重启后新�
 - **不承诺能撤销。** COM 改动不一定进撤销栈。
 - **带打开密码的文件不会被打开。** WPS 遇到加密文档会弹一个密码框，而模态框一旦弹出来会把整个会话卡住（把后台进程杀掉也没用，框还在）。插件现在**在打开之前先看文件本身**：加密的文件会被直接认出来，不弹框、也不去碰 WPS，立刻报错并告诉你怎么办——先用 WPS 手工打开它、另存为一份不加密的副本，再对副本操作。三个应用（表格 / 文字 / 演示）以及「从另一个演示文稿插入幻灯片」都走这条预检。
 - **文件正被别的程序占用、或者文件在网络盘上而网络掉线时，打开可能要等很久。** 插件在打开前不做占用探测（WPS 自己就持有文件句柄，独占探测会误伤「重新打开已经打开的文件」），网络路径的可达性检查也没有便宜的做法；遇到这种情况请先在资源管理器里确认文件可用，再让 AI 重试。
-- **超时的意思是「状态未知」，不是「已经失败」。** 如果某个操作超时，插件会告诉你 WPS 可能被某个对话框挡住、或者已经没响应，**并且不会替你关掉 WPS**（关掉会丢了你没保存的东西）。请切到 WPS 窗口把弹框处理掉再重试。之后插件会先用一个较短的超时快速失败，成功一次就恢复正常。
+- **超时的意思是「状态未知」，不是「已经失败」。** 如果某个操作超时，插件会告诉你 WPS 可能被某个对话框挡住、或者已经没响应，**并且不会替你关掉 WPS**（关掉会丢了你没保存的东西）。请切到 WPS 窗口把弹框处理掉再重试。之后普通的非长动作会先用一个较短的超时快速失败（转换 / 导出 / 保存等长动作仍拿完整的长超时预算），成功一次就恢复正常。
 - **下面这些能力卡在 WPS 自身，实测做不了**，如实记录、不再反复尝试：
   - 水印：WPS 页眉的 Shapes 集合不接受任何图形；
   - 文档属性（内置和自定义）：`BuiltInDocumentProperties` / `CustomDocumentProperties` 是坏壳；
@@ -162,31 +175,40 @@ AI 装完后，按它说的**完全关闭 DSH 再重新打开**。重启后新�
 |---|---|---|
 | 操作系统 | 64 位 Windows 10 / 11 | `(Get-CimInstance Win32_OperatingSystem).OSArchitecture` 为 `64-bit` |
 | WPS Office | 12.1 或更高，64 位 | 能创建 COM 对象 `Ket.Application` / `Kwps.Application` / `Kwpp.Application` |
-| Node.js | ≥ 22.19，**必须在宿主进程的 PATH 上** | `node --version`（读的是宿主那份 PATH） |
-| pnpm | 任意较新版本 | `pnpm --version`；缺失则 `npm install -g pnpm` |
-| DSH | 能正常启动 | `dsh --version`；已在 **0.2.0-rc.2** 上完整验证（安装验收 14/14 + 一键 e2e 29/29） |
+| Node.js | 插件 MCP 自身要求 ≥ 22.19；DSH 0.4.0-alpha.1 自身要求 `^24.22.3 或 ≥ 26.13.1`。**DSH Desktop 用自带运行时即可，不要求宿主 PATH 上有 node** | `dsh --version` 能运行即可；`node scripts\doctor.mjs` 会打印 MCP 子进程实际要用的 Node |
+| pnpm | DSH Desktop 自带（`resources\runtime` 里的 pnpm），**无需另装**；只有旧式 npm 全局安装的 DSH 才要求 PATH 上有 pnpm | `dsh plugin --help` 能列出用法即可；报 `...dependencies\pnpm\bin\pnpm.mjs` 缺失是 DSH 运行时载荷/路径问题，装全局 pnpm 修不好 |
+| DSH | 能正常启动 | `dsh --version`。最近一次**完整真机验证**是 **0.2.2-rc.5**（2026-11-25，FIXES 127：安装验收与一键 e2e 全过）；2026-12-25 核对最新版 **0.4.0-alpha.1**（本机桌面版 / npm `alpha` 标签），包清单、版本闸、补丁、MCP 配置键、技能注册、MCP 客户端握手与入口探针通过，**尚未做真机安装/e2e 验收**（见 HANDOFF §9 与 FIXES 133） |
 
 Windows PowerShell 5.1 是系统自带的，不需要装。硬性条件不满足时如实告诉用户，不要硬装。
 
-> **DSH Desktop 用户注意**：DSH Desktop 自带 Node，但**不会把它放进宿主进程的 PATH**，而 MCP 子进程的环境又会被清洗掉所有 `DSH_*` 变量（包括 `DSH_DESKTOP_NODE_EXECUTABLE`）。所以宿主 PATH 上没有 `node` 时，插件不会调用它——MCP 条目会改用 DSH 自带运行时里的真实 Node（`%DSH_HOME%\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe`），找不到才退到宿主自己的 `process.execPath`。想指定别的 Node，设 `WPS_OFFICE_MCP_NODE` 即可。
+> **DSH Desktop 用户注意**：DSH Desktop 自带 Node，但**不会把它放进宿主进程的 PATH**，而 MCP 子进程的环境又会被清洗掉所有 `DSH_*` 变量（包括 `DSH_DESKTOP_NODE_EXECUTABLE`）。所以宿主 PATH 上没有 `node` 时，插件不会调用它——MCP 条目按以下顺序找真实 Node：`WPS_OFFICE_MCP_NODE` → `DSH_PRIMARY_RUNTIME` 指向的随安装发布的 `resources\runtime\primary-runtime\dependencies\node\bin\node.exe`（本机 Node 24.22.3）→ `%DSH_HOME%\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe`（缺省 `%USERPROFILE%\.dsh\...`）→ 运行 DSH 的 `process.execPath`（Electron-as-Node，doctor 会给 WARN）。想指定别的 Node，设 `WPS_OFFICE_MCP_NODE` 即可。
 
 ### 2. 判断要装进哪个 profile
 
 插件必须装进**用户当前正在使用的那个 profile**，否则重启后没有任何效果。按顺序尝试：
 
 ```powershell
-# 从正在运行的 dsh 进程命令行里读出 profile
-$cl = (Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
-        Where-Object { $_.CommandLine -match 'dsh.*bin[.]js' } |
-        Select-Object -First 1).CommandLine
-if ($cl -match '--profile\s+(\S+)') { $profile = $Matches[1] }
-elseif ($cl -match 'bin[.]js"?\s+(\S+)') { $profile = $Matches[1] }
-$profile
+# 按可靠性排序：环境变量 → 进程命令行。变量名用 $dshProfile，别用 PowerShell 自动变量 $PROFILE。
+$dshProfile = $null
+if ($env:DSH_PROFILE) { $dshProfile = $env:DSH_PROFILE.Trim() }
+elseif ($env:DSH_PROFILE_DIR) { $dshProfile = Split-Path $env:DSH_PROFILE_DIR -Leaf }
+if (-not $dshProfile) {
+  # DSH Desktop（0.3.0 / 0.4.0 实测）的宿主是 DeepSeek Harness.exe，命令行里带 ...\profiles\<name>；
+  # 旧式 CLI 则是 node.exe 跑 ...\bin.js。两种都匹配。
+  $proc = Get-CimInstance Win32_Process -Filter "Name='DeepSeek Harness.exe' OR Name='node.exe'" |
+    Where-Object { $_.CommandLine -match 'dsh-desktop-host[\\/]lib[\\/](index|cli)\.js' -or $_.CommandLine -match 'dsh.*bin[.]js' } |
+    Select-Object -First 1
+  if ($proc) {
+    if ($proc.CommandLine -match '--profile\s+(\S+)') { $dshProfile = $Matches[1] }
+    elseif ($proc.CommandLine -match '[\\/]profiles[\\/]([^\\/"\s]+)') { $dshProfile = $Matches[1] }
+  }
+}
+if ($dshProfile) { $dshProfile } else { 'UNKNOWN — 问用户平时怎么启动 DSH' }
 ```
 
 - 常见结果：`desktop`（桌面客户端）、`web`（浏览器界面）、`headless`（命令行跑一次性任务）。
-- 读不到时：若 `$env:DSH_WEB_URL` 有值，基本可以判定是 `web`。
-- 仍不确定：看 `$env:DSH_HOME\profiles` 下有哪些目录，或者直接问用户「你平时是怎么启动 DSH 的」。
+- **不要用 `DSH_WEB_URL` 判断 profile**：DSH Desktop 0.3.0 / 0.4.0 的桌面会话同样会设 `DSH_WEB_URL`（本机 `http://127.0.0.1:...` 与 `DSH_PROFILE=desktop` 同时存在）；据此判成 `web` 会把插件装错 profile。
+- 读不到时：看 `$env:DSH_HOME\profiles` 下有哪些目录，或者直接问用户「你平时是从桌面图标打开，还是浏览器 / `dsh web`？」；桌面图标启动就是 `desktop`。
 - `dsh plugin` 会把不存在的 profile 自动初始化，所以**装错 profile 不会报错，只会"装完没反应"**，宁可多问用户一句。
 
 ### 3. 执行安装
@@ -195,35 +217,44 @@ $profile
 dsh plugin --profile <profile> add dsh-plugin-wps-office-next
 ```
 
-- **刚发版后安装 / 做安装验收时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），不写版本号可能静默装成上一版。
+- **需要固定版本时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），刚发版后不写版本号可能落到上一版。当前 npm 最新是 **0.10.0**，对应 GitHub tag `v0.10.0`。
 - **首选 npm**（包名 `dsh-plugin-wps-office-next`，发布于 registry.npmjs.org）。`dsh plugin add` 接受纯包名、本地绝对路径、Git 地址和 tarball 四种写法，纯包名走的是 npm registry，不依赖 github.com 的可达性。
 - 包内已经带了预构建产物，**没有任何构建步骤**，正常不需要额外处理，也不会出现「构建脚本被拦截」的问题。
 - 报 `ERR_PNPM_FETCH_404`（包名/版本取不到，或该机器改了 registry）或网络不通时，改用 GitHub 标签重试（标签就是发布版本，内容与 npm 包一致）：
 
   ```powershell
-  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.9.0
+  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.10.0
   ```
 
-  > 标签必须是**真实存在、且能装上**的那个。历史上这里写的是 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
+  > 标签必须是**真实存在、且能装上**的那个。当前最新 tag 是 `v0.10.0`（对应已发布的 0.10.0）；下一版发版后再统一替换。历史上这里曾写 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
   > 每次发版都要把这两处 tag 改成新版本（见 `docs/release-checklist.md` §6 的"发版动作"，那里把它列成了必做项）。
 
 - 报 `ERR_PNPM_GIT_RESOLVE_FAILED`、`could not connect to server`、连接超时等，是这台机器访问 github.com 不稳定。此时优先回到上面那条 npm 命令；确实要走 GitHub 又连不上时，可用打包地址（已实测可行）：
 
   ```powershell
-  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.9.0
+  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.10.0
   ```
 
 - **注意 dsh 事后那句「构建脚本被拦截 / allowBuilds」提示**：本包没有任何 `prepare` 脚本，也没装 `esbuild` 之类的原生依赖，所以**永远不需要**改 `allowBuilds`。dsh 在 pnpm 失败时会补上这句通用提示，照着改只会白费功夫——**先看真正的错误**：如果是 `ERR_PNPM_GIT_RESOLVE_FAILED` / `Failed to connect to github.com`，用上面的 codeload 地址重试即可（这一条已实测：4.1 秒装好）。
 - 如果因为沙箱 / 权限限制写不了 `$env:DSH_HOME`（受限会话里常见），向用户申请一次授权后重试；或者把命令原样交给用户，让他在 PowerShell 里跑一次。
 - 如果用本地克隆的仓库安装：`dsh plugin --profile <profile> add <仓库绝对路径>`。
 
-### 4. 确认接线成功（不用重启就能查）
+### 4. 确认已装进正确的 profile（不用重启就能查）
 
 ```powershell
-dsh --profile <profile> --dump-config | Select-String wps
+dsh plugin --profile <profile> list
 ```
 
-输出里应出现 `wps-office-next-plugin` 和 `mcp-wps-office-next`（分别对应 DSH 插件入口和 MCP 客户端）。同时确认 profile 的 `package.json` 里 `dsh.profile.bundles` 已包含 `dsh-plugin-wps-office-next`——`dsh plugin add` 会自动加，不需要手改。
+应看到 `dsh-plugin-wps-office-next`。`dsh plugin add` 会同时把这个包写进 profile 的 `package.json`（`dsh.profile.bundles` 或 `dependencies`），不需要手改。
+
+- **非 `desktop` 的自定义 profile**（如 `wpse2e`、`headless`）还可以再核对接线：
+
+  ```powershell
+  dsh --profile <profile> --dump-config | Select-String wps
+  ```
+
+  输出里应出现 `wps-office-next-plugin` 和 `mcp-wps-office-next`（分别对应 DSH 插件入口和 MCP 客户端）。注意 `--dump-config` 只证明 patch 能组合，`!!js` 求值后的实际加载以重启后的 `wps_status` 为准。
+- **`desktop` profile 不能用 `--dump-config`**：DSH 0.3.0 起（0.4.0 仍如此）会直接报错 `profile "desktop" is managed exclusively by the Electron application`（exit 1）。以 `dsh plugin --profile desktop list` 能列出包 + 重启后会话里能调用 `wps_status` 为准。
 
 ### 5. 让用户重启，然后验证
 
@@ -234,14 +265,16 @@ dsh --profile <profile> --dump-config | Select-String wps
 用户回来之后：
 
 1. 先让他启动 WPS，并打开一个表格 / 文档 / 演示；
-2. 调用 `wps_status`，确认 `connected: true`；
+2. 调用 `wps_status`，确认 `connected: true`（`connected` = `wpsRunning`：WPS 已有注册实例；`hostReachable` 只表示宿主 ping 成功，`hasActiveDocument` 表示检测到的那个应用是否至少开着一份文档，`targetBindings` 显示当前会话绑定的目标。刚启动 WPS 还没打开文档时：`connected:true`、`hasActiveDocument:false`）；
 3. 正常结果形如：
 
    ```
    connected: true
-   advertisedTools: 100
-   registeredTools: 310
+   advertisedTools: <与当前版本一致>
+   registeredTools: <与当前版本一致>
    ```
+
+   `advertisedTools` / `registeredTools` 的现值看 [docs/current-numbers.md](docs/current-numbers.md)（开发版）或**所装版本**的 README 徽章 / CHANGELOG（已发布版）。只要 `connected: true` 且数量与所装版本一致，就说明接线成功。
 
 第一次调用可能慢约 1 秒（COM 宿主冷启动），之后 1–2 毫秒，属于正常。
 
@@ -249,12 +282,14 @@ dsh --profile <profile> --dump-config | Select-String wps
 
 | 现象 | 原因 | 怎么办 |
 |---|---|---|
-| `pnpm not found on PATH` | 没装 pnpm | `npm install -g pnpm` 后重试 |
+| `pnpm not found on PATH` | 仅旧式 npm 全局安装的 DSH 会读 PATH 上的 pnpm；DSH Desktop 用自带运行时里的 pnpm | 旧式 DSH：`npm install -g pnpm` 后重试；DSH Desktop：不用装，看下一行 |
+| `Cannot find module ...\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs` | DSH 桌面版运行时载荷缺失/路径不对（不是插件缺陷，任何 `dsh plugin` 都会失败） | 先修复/重装 DSH Desktop 让它恢复 `resources\runtime`；本机开发环境曾用 `npm run env:repair`（仅适用 0.2.2-rc.x，0.3.x / 0.4.x 上官方载荷已恢复，脚本会跳过、不改官方 `dsh.cmd`；详见 FIXES 128/129）。不要靠 `npm install -g pnpm` 修 |
+| `dsh --profile desktop --dump-config` 报 `profile "desktop" is managed exclusively by the Electron application` | 0.3.0 起（0.4.0 仍如此）桌面 profile 由 Electron 独占，CLI 禁止 dump/boot 它 | 不要对 `desktop` 用 `--dump-config`；用 `dsh plugin --profile desktop list` 确认安装，重启后调用 `wps_status` |
 | `ERR_PNPM_GIT_RESOLVE_FAILED` / 连不上 github.com | 网络抖动 | **先重试一次**（多数情况一次就好）；仍然失败再改用上面的 codeload 打包地址 |
 | dsh 提示 `allowBuilds` / 「构建脚本被拦截」 | 那是 dsh 在 pnpm 失败后补的通用提示，不是真因 | 看真错误；本包没有构建步骤，别去改 `allowBuilds` |
 | `dsh` 不是内部或外部命令 | DSH 未安装或不在 PATH | 确认 DSH 已安装，重开终端 |
 | 装完毫无反应 | 装错 profile，或没重启 | 用第 2 步重新确认 profile；确认已重启 |
-| `connected: false` | WPS 没启动 / 没打开文档 | 让用户启动 WPS 12.1+（64 位）并打开一个文件；不要反复空转重试 |
+| `connected: false`（即 `wpsRunning:false`） | WPS 没有已注册实例 / 未响应（`hostReachable` 可能仍是 `true`，那只说明宿主在） | 让用户启动 WPS 12.1+（64 位）并打开一个文件；不要反复空转重试。若 `connected:true` 但 `hasActiveDocument:false`，说明 WPS 已就绪、只是还没打开文档，请用户打开一个表格/文档/演示即可 |
 | 平台 / Node 版本不符 | 系统或 Node 太旧 | 需要 64 位 Windows 与 Node ≥ 22.19 |
 | 装完、也启用了，但一个 `mcp__wps-office-next__*` 工具都没有 | MCP 行 `fiberPhase: failed` —— 多半是拉不起 MCP server（旧版这里是裸 `node`，宿主 PATH 上没有 Node 就 `spawn ENOENT`） | 升级到含本修复的版本（见 [CHANGELOG](CHANGELOG.md) 0.8.2）后按第 2 步重装并重启；或自己把 profile 的 `cordis.patch.yml` 里该行 `command` 指向真实的 `node.exe`（见「环境要求」下方的说明） |
 | WPS 是 32 位 / 多组件模式 | 环境不支持 | 换 64 位完整安装的 WPS |
@@ -273,12 +308,12 @@ node scripts\doctor.mjs
 宿主 PATH 上没有 `node` 时（DSH Desktop 自带 Node，但不会放进宿主 PATH），用 DSH 自带运行时跑：
 
 ```powershell
-$node = if ($env:DSH_HOME) { "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe" } else { "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe" }
+$node = if ($env:DSH_PRIMARY_RUNTIME) { "$env:DSH_PRIMARY_RUNTIME\dependencies\node\bin\node.exe" } elseif ($env:DSH_HOME) { "$env:DSH_HOME\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe" } else { "$env:USERPROFILE\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe" }
 cd "$env:DSH_HOME\profiles\<profile>\node_modules\dsh-plugin-wps-office-next"
 & $node scripts\doctor.mjs
 ```
 
-逐项检查系统位数、Node 版本、**MCP 子进程将要用的那个 Node**（与宿主 PATH 无关，见「环境要求」下方的说明）、PowerShell STA、包内容是否完整、WPS 能否连上、**已安装 WPS 的版本与架构**（≥ 12.1 且 64 位）以及**插件接线**（`cordis.patch.yml` 里是否有 `wps-office-next-plugin` 与 `mcp-wps-office-next` 两个 id，且 MCP 行的 `command` 不是裸 `node`），最后打印 `DOCTOR OK` 或具体错误。
+逐项检查系统位数、Node 版本、**MCP 子进程将要用的那个 Node**（与宿主 PATH 无关，见「环境要求」下方的说明）、PowerShell STA、包内容是否完整、WPS 能否连上、**已安装 WPS 的版本与架构**（≥ 12.1 且 64 位）以及**插件接线**（`cordis.patch.yml` 里是否有 `wps-office-next-plugin` 与 `mcp-wps-office-next` 两个 id，且 MCP 行 `inject` 插件提供的 `wpsOfficeNextRuntime` 服务、`command` 不是裸 `node`），最后打印 `DOCTOR OK` 或具体错误。
 
 ## 卸载
 
@@ -301,28 +336,30 @@ dsh plugin --profile web remove dsh-plugin-wps-office-next
 ## 它是怎么做的
 
 <details>
-<summary><b>工具面：注册 310 个，每次请求只广告 100 个</b></summary>
+<summary><b>工具面：三档（默认 standard）</b></summary>
 
 一次请求塞几百个工具会浪费上下文。本插件把 `tools/list` 收敛为三档，由环境变量 `WPS_OFFICE_TOOLSET` 切换（默认 `standard`）：
 
-| 档位 | 工具数 | schema 字节 | 约 tokens | 内容 |
-|---|---|---|---|---|
-| minimal | 4 | 1,994 | 570 | 仅 4 个门面工具 |
-| **standard（默认）** | **100** | **60,351** | **≈17,243** | 门面 + 96 个精选工具 |
-| full | 310 | 193,153 | 55,186 | 全量，保留完整描述 |
+| 档位 | 内容 |
+|---|---|
+| minimal | 仅 4 个门面工具 |
+| **standard（默认）** | 门面 + 精选工具（按预算压缩描述） |
+| full | 全量注册工具，保留完整描述 |
 
-注册目录 **310** 个工具：Excel 132 / Word 75 / PPT 89 / 通用 14（含门面）。
+各档的**工具数 / schema 字节 / 近似 tokens** 以及注册目录的按应用分布，以 [docs/current-numbers.md](docs/current-numbers.md) 为准（由 `gen-numbers` 从真实 `tools/list` 计算、CI 对账）。完整目录看 [docs/tool-coverage.md](docs/tool-coverage.md) 与 `skills/*/reference.md`。
 
-**未广告的工具只能用 `wps_call` 调用**（先用 `wps_help` 取 schema）。模型能直接调用的名字只来自 `tools/list`，即上面那一档广告面；直接按全名调用一个未广告的工具会得到 `unknown tool`。
+**未广告的工具请用 `wps_call` 调用**（先用 `wps_help` 取 schema）。模型能直接看到的 schema 只来自 `tools/list`，即上面那一档广告面；服务端当前对直接 `tools/call` 隐藏工具名并不按广告面拦截（仍会做同一套参数校验），但你看不到它的 schema，容易传错参数，统一走 `wps_call` 更稳。布尔参数必须是真正的 JSON `true`/`false`（`"false"`、`0` 会被参数校验拒绝，FIXES 130）。
+
+每个工具在 `tools/list` 里都带 MCP `annotations`（按 effect 推导：只读工具 `readOnlyHint:true`、`destructiveHint:false`；删除类 `destructiveHint:true`；写入/生命周期/导出 `destructiveHint:false`；三个通用派发/逃生舱工具 `wps_call` / `wps_batch` / `wps_execute_method` 能触达删除动作，一律标 `destructiveHint:true`；不输出 `idempotentHint`/`openWorldHint`）；`wps_help {tool}` 返回的也是同一份。
 
 | 门面工具 | 作用 |
 |---|---|
-| wps_status | 连接状态 + 活动应用 + 当前档位 + 广告/注册/隐藏数量；编辑前先调用 |
-| wps_help | 无参看分组概览；传 `app` 列该应用目录；传 `query` 模糊搜索；传 `tool` 取完整 inputSchema |
+| wps_status | 宿主/WPS 连接状态（`hostReachable`、`wpsRunning`、`connected`、`hasActiveDocument`、`appInfo`、`targetBindings`）+ 当前档位 / `capability` / `executeMethodDisabled` + 广告/注册/隐藏数量。**开场/连接/版本体检一次即可（可选）**；编辑前先读目标身份（`get_active_document` / `get_sheet_info` / `get_slide_info`），之后以身份读回为准；连接可疑时也可再调 |
+| wps_help | 无参看分组概览（含当前 `capability` 与用法）；传 `app` 列该应用目录（默认每页 30）；传 `query` 模糊搜索（默认前 8 条，可 `{app, query}` 组合）；传 `tool` 取完整 inputSchema 与 annotations。摘要 ≤40 字，完整描述在 `{tool}`；已广告工具直接调，未广告用 `wps_call` |
 | wps_call | 执行任意已注册但未广告的工具 |
-| wps_batch | 顺序批量执行，单次上限 50 项；可选 `stopOnError`，并返回 `status: completed/partial/failed` 与逐项结果 |
+| wps_batch | 顺序批量执行，单次上限 50 项；可选 `stopOnError`（默认 true）；返回 `status: completed/partial/failed` 与逐项结果（每项带 `code`，失败项 `error` 仍为字符串） |
 
-配套两道契约防线：工具层发给桥的多余参数会被拒绝并列出可接受的键；`scripts/param-contract.mjs` 零副作用地把 259 对工具/action 的参数契约对账一遍，结果写入 [docs/param-contract.md](docs/param-contract.md)。
+配套契约防线：工具层发给桥的多余参数会被拒绝并列出可接受的键；`scripts/param-contract.mjs` 用 AST 抽取 handler 实际发送的键，与桥键表对账（不接触 WPS；`--check` 只读，不带 `--check` 时重写 [docs/param-contract.md](docs/param-contract.md)）。汇总口径、未解析/无键表明细见该报告与 [docs/current-numbers.md](docs/current-numbers.md)。
 
 </details>
 
@@ -338,7 +375,7 @@ dsh plugin --profile web remove dsh-plugin-wps-office-next
 | wps_common_get_app_info | 1858ms | 2ms |
 | 读 8000 格区域 | 8000 次 COM 往返 | 15–37ms（一次 Range.Value2 加二维编组） |
 
-宿主首次调用约 1.0s（进程启动 + 304 个 action 预热），之后 1–2ms 稳态；宿主被 kill 或超时后下次调用自动重启。
+宿主首次调用约 1.0s（进程启动 + 全部 action 预热），之后 1–2ms 稳态；宿主被 kill 或超时后下次调用自动重启。
 
 </details>
 
@@ -349,7 +386,7 @@ dsh plugin --profile web remove dsh-plugin-wps-office-next
 
 | 技能 | 触发场景 |
 |---|---|
-| wps-office-next | 路由与通用约定：先 `wps_status`、参数名以 schema 为准、变更后复验、如何如实转达 `warnings` |
+| wps-office-next | 路由与通用约定：先读目标身份（连接可疑时查 `wps_status`）、参数名以 schema 为准、变更后复验、如何如实转达 `warnings` |
 | wps-excel | 表格、区域、格式、公式、图表、透视表、数据清洗 |
 | wps-word | 文档、段落、标题、样式、批注、页眉页脚、目录、文档转换 |
 | wps-ppt | 演示与幻灯片，含「组合配方」一节（KPI 卡片 / 时间线 / 流程图等由工具组合而成） |
@@ -369,41 +406,49 @@ node scripts\doctor.mjs
 
 > 宿主 PATH 上没有 `node` 时，改用 DSH 自带运行时跑（见「完整环境自检」一节的写法）。
 
-> **测试时机以 [AGENTS.md](AGENTS.md) 为准（2026-10-10 / R13）**：普通修改后**不跑完整/回归测试**
-> （`scripts/run-tests.ps1` 整轮、`scripts/e2e.mjs`、逐文件 `test/*.test.mjs`）；只在准备 push 到 GitHub
-> **之前由用户决定**跑不跑。静态门禁照常跑，按改动类型选组（见下）；需要 WPS 的部分**按需**。
+> **规则只看 [AGENTS.md](AGENTS.md)**（测试时机、门禁分组、push/发版前询问、部署/测试安全开关、多 agent 纪律）。本页不复述规则，只给命令入口；两者若有出入，以 AGENTS.md 为准。
 
-改完代码跑对应的**门禁分组**（这六组都**不需要 WPS**；命令清单的唯一来源是
-[`scripts/run-gates.mjs`](scripts/run-gates.mjs)，本页只说明何时用哪组）：
+**门禁分组**（都不需要 WPS；命令、步骤与唯一维护处是 [`scripts/run-gates.mjs`](scripts/run-gates.mjs)，`node scripts/run-gates.mjs list` 看实际步骤）：
 
 ```powershell
-npm run gates:docs       # 只改文档：lint（含 Markdown 链接检查）+ 文档数字对账（约 1 秒）
-npm run gates:verify     # 只读核对（不写工作区）：lint / verify / 参数契约只读 / spec 复现 / 数字对账
-npm run gates:code       # TS / 工具 / spec：tsc + 生成器 + 对账 + lint + verify + 契约 + spec 复现 + test:static
-npm run gates:bridge     # 再改桥源码时：gates:code + 重建 host/wps-actions.ps1 + 对账
+npm run gates:docs       # 只改文档：lint（含 Markdown 链接检查）+ 文档数字对账
+npm run gates:verify     # 只读核对（不写工作区）：7 步只读检查（含数字对账）
+npm run gates:quick      # 快速回归：gates:verify 的只读检查 + test:static（测试只写被忽略的 test/.artifacts）
+npm run gates:code       # TS / 工具 / spec：tsc + 生成物对账 + lint + verify + 参数契约 + spec 复现 + test:static + 数字对账
+npm run gates:bridge     # 改桥源码时：gates:code + 重建 host/wps-actions.ps1 + 对账
 npm run gates:package    # 改 package.json / files 时：gates:code + 打包冒烟 verify:package
 npm run gates:release    # push / 发版前：全部（CI 跑的就是这一组）
 ```
 
-- 门禁里的生成器会**重写**已入库的生成物；跑完 `git diff` 里出现的生成物要一起提交。
-- 需要本机 WPS 的部分 —— **按需**（见 AGENTS.md §1/§2）：改到某个能力时可以先**只跑它直接相关的那一个**
-  回归文件（5–10 秒）；整轮 / e2e / install 验收只在准备 push 且用户说「跑」时才执行。逐文件跑之前先清掉
-  插件自己发布的两个环境变量（这个终端若是从「已装本插件」的 DSH 会话里起的，它们会指向 profile 里
-  那份副本，让 plugin.test.mjs 报一处假失败）：
+- 生成物对账是**运行前后哈希比较**（只对生成器实际改动的文件报错），所以**未提交的脏工作树也能跑 `gates:code`**；跑完 `git diff` 里出现的生成物要随改动一起提交（规则见 AGENTS.md §3）。
+- 手工契约管线顺序见 [docs/HANDOFF.md](docs/HANDOFF.md) §4。
+
+**测试分层**（按需；规则见 [AGENTS.md](AGENTS.md) §1，整轮 / e2e / install 验收只在 push 前由用户决定）。命令入口：
 
 ```powershell
+# 先清掉已装插件发布的两个环境变量（否则 plugin.test.mjs 可能假失败）
 $env:WPS_OFFICE_MCP_ENTRY=$null; $env:WPS_OFFICE_HOST_SCRIPT=$null
-node test\<文件名>.test.mjs             # 逐文件跑（把 <文件名> 换成 test/ 下的真实文件，如 excel-range）
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1  # 整轮 + 回收无头 WPS 孤儿
-node scripts\e2e.mjs --profile <name>    # 一键端到端验收（含进程卫生断言）
-node scripts\accept-install.mjs          # 全新 profile 安装验收（装一遍再拆掉）
+node test\<文件名>.test.mjs                                                                # 直接相关的那一个
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -Tier smoke     # 冒烟子集（不写整轮快照）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -Tier core      # 本轮风险覆盖子集
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -Filter <wildcard>   # 按文件名
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -Tier full      # 整轮（= 不带 -Tier；写 summary；全绿时自动只升不降抬升 baseline）
+node scripts\suggest-regression.mjs                                                       # 按当前 git diff 给回归范围建议（只建议，不授权执行）
+node scripts\e2e.mjs --profile <name>     # 一键端到端验收（需 DEEPSEEK_API_KEY，真实调用模型，先获用户同意）
+node scripts\accept-install.mjs           # 全新 profile 安装验收（装一遍再拆掉；先获用户同意）
 ```
 
-当前数字：测试 **1841 项 / 65 个文件**（最近一次整轮全绿，2026-10-21；P1 新增 `p1-surface` 54 项静态，P2 新增 `benchmark80` 8 项静态）**+ `verify` 28 项（23 项静态 + 5 项需 WPS）+ spec 复现 16 项**；广告面 100 工具 / 60,351 字节（内部预算上限 120 / 80,000）；注册工具 310、桥 action 304，与注册表三方一致；参数契约 259 对，四类静默失效均为 0。目录现有 **65** 个测试文件（P1/P2 新增 2 个静态测试）。
+`-Tier smoke|core|full` 的清单唯一来源是 `scripts/lib/regression-tiers.mjs`（`smoke`/`core` 或带 `-Filter` 的子集不写整轮快照与 baseline；`full` 等同整轮）。`-Static` 优先于 tier，直接按 `scripts/lib/static-tests.mjs` 清单跑 WPS-free 静态测试。逐文件跑之前先清掉上面两个环境变量。真实模型调用（`test/skilleval/rounds.mjs`、`probe.mjs`、`e2e.mjs`）会花真钱，先取得用户明确同意（AGENTS.md §1）。
 
-`.github/workflows/ci.yml`（GitHub Actions，windows-latest）只调用 **`npm run gates:ci`**（=`gates:release` 那一组），跑同一批不需要 WPS 的静态门禁（tsc/生成物对账、lint、verify --static、参数契约、spec 复现、`test:static` 的 17 个 WPS-free 文件、打包冒烟、文档数字对账）；清单与顺序只在 `scripts/run-gates.mjs` 维护。需要真实 WPS 的测试与一键 e2e 留在本机。
+**现值与读数**：
+- 工具数、广告面字节、桥 action、测试文件数、静态测试项数与参数契约口径：一律看 [docs/current-numbers.md](docs/current-numbers.md)（自动生成；`node scripts/gen-numbers.mjs --check` 对账）。
+- 最近一次整轮实际跑到的文件/断言数与逐文件耗时：看本机 `test/summary.json`（**可能过期**；`gen-numbers` 发现它与当前 `test/*.test.mjs` 数量不一致时会 warning，不会把它当目录当前值）。本机 `test/numbers-report.json` 记录 claim 核对结果与该 warning。
+- WPS-free 静态测试清单唯一来源是 `scripts/lib/static-tests.mjs`（含 `benchmark80` 的**结构自检**，不等于行为验证）；直接跑 `npm run test:static` 看实际项数。
+- 参数契约：完整报告 [docs/param-contract.md](docs/param-contract.md)（`node scripts/param-contract.mjs --check` 只读对账）。
 
-一键 e2e 是**一条命令**：`node scripts/e2e.mjs --profile <name>` 会自己造 fixture 工作簿（裸 COM，刻意不走本插件）→ 跑一个真实 headless 任务 → 逐帧解会话日志打印工具调用轨迹 → 用裸 COM 重开产物核对内容 → 断言「没有残留文档」「结果里没有缺陷标记」「模型没有自己写 COM 脚本」，以及「归属记录不会指向已经死掉的主人」。**29 项检查、约 2–4 分钟。** 轨迹、产物与 `report.json` 留在 `test/.artifacts/e2e/<run>/`。
+`.github/workflows/ci.yml`（GitHub Actions，windows-latest）只调用 **`npm run gates:ci`**（=`gates:release` 那一组），跑同一批不需要 WPS 的静态门禁；步骤与顺序只在 `scripts/run-gates.mjs` 维护。需要真实 WPS 的测试与一键 e2e 留在本机。
+
+一键 e2e 是**一条命令**：`node scripts/e2e.mjs --profile <name>` 会自己造 fixture 工作簿（裸 COM，刻意不走本插件）→ 跑一个真实 headless 任务 → 逐帧解会话日志打印工具调用轨迹 → 用裸 COM 重开产物核对内容 → 断言「没有残留文档」「结果里没有缺陷标记」「模型没有自己写 COM 脚本」，以及「归属记录不会指向已经死掉的主人」。检查项与耗时以 `scripts/e2e.mjs` 的实际输出为准（约 2–4 分钟）。轨迹、产物与 `report.json` 留在 `test/.artifacts/e2e/<run>/`。
 
 </details>
 
@@ -412,20 +457,21 @@ node scripts\accept-install.mjs          # 全新 profile 安装验收（装一�
 
 | 路径 | 用途 |
 |---|---|
-| AGENTS.md | **项目工作规则**（测试时机等）；与 README/docs 说法冲突时以它为准 |
+| AGENTS.md | **唯一规范**（测试时机、门禁分组、push/发版前询问、安全开关、历史维护、协作纪律）；与 README/docs 冲突时以它为准 |
 | cordis.patch.yml | DSH 接线：插件入口 + MCP 客户端（serverName 为 wps-office-next） |
 | plugin.js | DSH 入口：发布包内绝对路径、注册 4 个技能 |
 | mcp/src | MCP server（TypeScript）与工具实现、参数闸门（弃用转发表已在 v0.5.0 删除） |
-| mcp/src/spec | **操作规格（唯一真源）**：工具名 ↔ 桥 action ↔ 参数/类型/必填/效果 |
-| spec/ | 由 spec 生成的产物（入库、CI 漂移检查） |
+| mcp/src/tools | **工具 schema / 描述 / 注解的唯一真源**：每个 `ToolDefinition` + handler；handler 用 `executeMethod('action', {...})` 声明实际发给桥的键 |
+| mcp/src/spec | **契约拓扑（不是 schema 真源）**：`operations.ts` 瘦身拓扑（tool ↔ 桥 action ↔ app ↔ effect ↔ localParams/containers/aliases/sentKeys）、`aliases.ts`（含两个动态 action 的闭集额外键 `extraActionKeys`）、`annotations.ts`；`extract-spec.mjs` 只生成 bootstrap 草稿，不在门禁里 |
+| spec/ | 由 TS 定义 + 拓扑经 `scripts/gen-tool-surface.mjs` 生成的快照（入库、CI 对账）：`tool-definitions.json`、`advertised.json`、`advertised-descriptions.json`（standard 面真实可见描述）、`action-keys.json`、`signatures.json`、`param-extra-keys.json` 等 |
 | mcp/dist | 预构建产物（已入库，安装即用） |
-| mcp/scripts/wps-com.ps1 | **桥的唯一真源**：304 个 COM action |
-| host/ | 常驻 COM 宿主 + 生成物 `wps-actions.ps1`（不要手改） |
-| skills/ | 4 个技能文档 + 生成的 reference.md |
-| scripts/ | doctor、verify、参数契约、一键 e2e、生成器、分析工具、整轮测试入口、**门禁入口 un-gates.mjs** |
-| test/ | 回归测试文件（多数需要本机 WPS；**文件数以 [docs/current-numbers.md](docs/current-numbers.md) 为准**）；整轮 `scripts/run-tests.ps1` **按需跑**（见 AGENTS.md），收尾自动回收无头 WPS 孤儿并写出 `test/summary.json` |
+| mcp/scripts/wps-com.ps1 | **桥的唯一真源**：全部 COM action 与键表来源（纯 CRLF、无 BOM） |
+| host/ | 常驻 COM 宿主 + 生成物 `wps-actions.ps1`（由 `scripts/build-host-actions.ps1` 从桥 + `spec/param-extra-keys.json` 生成，不要手改） |
+| skills/ | 4 个技能文档 + 共享安全卡源 + 生成的 reference.md |
+| scripts/ | doctor、verify、参数契约、一键 e2e、生成器、分析工具、回归分层/建议（`suggest-regression.mjs`）、**门禁入口 run-gates.mjs** |
+| test/ | 回归测试文件（多数需要本机 WPS；**文件数以 [docs/current-numbers.md](docs/current-numbers.md) 为准**）；`run-tests.ps1` 按 `-Tier smoke|core|full` 分层、**按需跑**（见 AGENTS.md）；整轮收尾自动回收无头 WPS 孤儿、写出 `test/summary.json`，全绿时只升不降抬升 `test/baseline.json` |
 | baseline/ | 早期基线快照与缺陷清单 |
-| docs/ | 交接（HANDOFF）、修复记录（FIXES）、现值数字（current-numbers）、契约（param-contract / error-contract）、发布检查单、覆盖矩阵、历史归档（`docs/archive/`：场景卡等，按需参考） |
+| docs/ | 文档分层与状态表见 **[docs/README.md](docs/README.md)**：现行（HANDOFF / current-numbers / error-contract / param-contract / destructive-operations / tool-coverage / eval）、历史冻结（FIXES / AUDIT / scenario-review / archive 等） |
 
 </details>
 
@@ -455,30 +501,37 @@ node scripts\accept-install.mjs          # 全新 profile 安装验收（装一�
 <details>
 <summary><b>进程与状态文件</b></summary>
 
-插件在本机留下的东西只有两处，都在你的用户目录下，删掉不影响 WPS：
+插件在本机留下的东西只有下面几处，都在你的用户目录下，删掉不影响 WPS：
 
 - `~/.wps-office-mcp/com-host.json`：宿主的租约与心跳（谁在占用 WPS、忙不忙）。同一时间只允许一个会话操作 WPS，靠它判断上一个宿主是不是真的死了。
 - `~/.wps-office-mcp/owned-apps.json`：本会话**自己启动**的 WPS 实例清单。客户端被强杀时（Windows 会把整棵进程树一起结束），下一个宿主凭这份清单把孤儿实例收掉；有未保存内容的实例一律不动。
+- `~/.wps-office-mcp/logs/combined.log`、`error.log`：运行日志（winston）。日志只记 action、参数键名与长度/类型摘要；敏感键永不记录，正文/参数值/响应数据只在显式 `LOG_LEVEL=debug` 时落盘；单文件达 8 MB 轮转、保留 5 个历史文件。
 
 </details>
 
 <details>
 <summary><b>文档地图</b></summary>
 
+完整状态表（角色 / 是否现行 / 手工或生成 / 入口）与「历史快照怎么读」见 **[docs/README.md](docs/README.md)**。下表只列常用入口：
+
 | 文档 | 内容 |
 |---|---|
-| [AGENTS.md](AGENTS.md) | **项目工作规则**（测试时机等）；与 README/docs 说法冲突时以它为准 |
+| [AGENTS.md](AGENTS.md) | **唯一规范**（测试时机、门禁、push/发版前询问、历史维护、协作）；与 README/docs 冲突时以它为准 |
+| [docs/README.md](docs/README.md) | **文档地图与状态表**：四层文档、新会话阅读顺序、生成物/手工/历史冻结标注 |
 | [CHANGELOG.md](CHANGELOG.md) | 每个发布版本的用户可见变化 |
-| [docs/HANDOFF.md](docs/HANDOFF.md) | 交接文档：现状、决策登记表、下一步；**新对话从这里开始读** |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | 交接文档：现状、决策登记表、契约管线、环境与纪律；**新对话主入口** |
 | [docs/current-numbers.md](docs/current-numbers.md) | **所有现值的唯一来源**（自动生成，CI 对账） |
-| [docs/FIXES.md](docs/FIXES.md) | 修复记录，每条都带可复跑的验证方法与实测数字 |
+| [docs/FIXES.md](docs/FIXES.md) | 历史修复记录：每条带可复跑的验证方法与**当时**实测数字；最新编号以顶部索引为准 |
 | [docs/release-checklist.md](docs/release-checklist.md) | npm 发布检查单：发布前门禁、打包对账、收包验证、发布后验收 |
 | [docs/release-records.md](docs/release-records.md) | 历史发布记录：每版实测读数、registry 核对与事故处置 |
 | [docs/param-contract.md](docs/param-contract.md) | 工具 / action 参数契约对账（生成物） |
-| [docs/error-contract.md](docs/error-contract.md) | 错误与超时契约：失败 / 部分成功的回报形状与不变量 |
+| [docs/error-contract.md](docs/error-contract.md) | 错误与超时契约：结构化结果信封、错误码、目标守卫、能力边界、批量/超时不变量 |
 | [docs/destructive-operations.md](docs/destructive-operations.md) | 破坏性操作清单：影响范围、前置守卫与对应测试 |
 | [docs/tool-coverage.md](docs/tool-coverage.md) | 工具覆盖矩阵（生成物） |
-| [docs/archive/](docs/archive/) | 历史归档：真机场景卡 S1–S7 等，按需参考（不参与门禁） |
+| [docs/eval/README.md](docs/eval/README.md) | 轻量 smoke 评测：场景、dry-run/离线判定、汇总与授权边界（只做 dry-run/离线，未跑真实模型） |
+| [docs/skill-evaluation.md](docs/skill-evaluation.md) | Skill 评估方法与 D1 历史读数（旧 95 工具面、12 场景）；80 场景只是目录未执行 |
+| [docs/AUDIT-2026-12-19.md](docs/AUDIT-2026-12-19.md)、[docs/scenario-review-270-tools.md](docs/scenario-review-270-tools.md)、[docs/scenario-review-270-tools-v2.md](docs/scenario-review-270-tools-v2.md) | **历史快照/冻结**：当时的体检与纸面评估；**不作当前能力/数字依据** |
+| [docs/archive/](docs/archive/) | 历史归档：真机场景卡 S1–S7、旧 playbook（已被现有工具推翻，勿作能力依据） |
 | [baseline/known-defects.md](baseline/known-defects.md) | 早期基线缺陷清单与逐条状态 |
 | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | 来源与许可处理 |
 
@@ -493,7 +546,7 @@ node scripts\accept-install.mjs          # 全新 profile 安装验收（装一�
 | 目标环境 | WPS 12.1+ x64 |
 | 形态 | 单一 npm 包 = DSH bundle + 自带 MCP server + 自带 COM host + 全部 skills |
 | MCP serverName | wps-office-next |
-| 默认工具面 | standard 档 100 个工具；预算上限 120 工具 / 80,000 字节 |
+| 默认工具面 | standard 档；预算上限 120 工具 / 120,000 字节（当前用量见 [docs/current-numbers.md](docs/current-numbers.md)） |
 | 传输层 | 常驻 PowerShell STA 宿主 + stdin/stdout JSON 行 |
 | 加载项 | 全部删除，零依赖 |
 | 构建产物 | 预构建产物入库，安装后开箱可用 |
@@ -517,6 +570,3 @@ node scripts\accept-install.mjs          # 全新 profile 安装验收（装一�
 二者均为 MIT 许可，来源与处理方式见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。经过多轮重构与扩展，本项目的架构、工具面与代码已与上游有很大差异，是独立演进的结果。
 
 本项目为非官方项目，与金山办公、DeepSeek 及上述上游作者均无隶属关系。
-
-
-

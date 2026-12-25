@@ -37,9 +37,9 @@
 
 | 工具 | 在 standard 档 | 说明 |
 |---|---|---|
-| wps_status | 直达 | 查看 WPS 连接状态、当前活动应用与所选工具面；编辑前先调用它 |
-| wps_help | 直达 | 查询工具目录与参数 schema：无参看分组概览，传 app 查某应用目录（默认分页 200 条，隐藏工具优先），传 query 搜索，传 tool 取完整参数 schema。 |
-| wps_call | 直达 | 执行任意已注册但未直接广告的 WPS 工具；先用 wps_help 取到工具名与参数 |
+| wps_status | 直达 | 连接/版本/已打开应用的体检：开场一次即可（可选）；编辑前先读目标身份（get_active_document / get_sheet_info / get_slide_info） |
+| wps_help | 直达 | 查询工具目录与参数 schema：无参看分组概览；传 app 列某应用目录（默认每页 30 条，已广告工具排前，offset/limit 翻页）；传 query 按相关度搜索（默认 |
+| wps_call | 直达 | 执行任意已注册但未直接广告的 WPS 工具；先用 wps_help 取到工具名与参数。 |
 | wps_batch | 直达 | 按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。 |
 | wps_convert_to_pdf | 直达 | 将当前文档转换为PDF格式。 |
 | wps_convert_format | 直达 | 将当前文档转换为其他格式。 |
@@ -50,4 +50,4 @@
 | wps_common_get_app_info | wps_call | 获取当前 WPS 应用的基本信息。 |
 | wps_common_get_selected_text | wps_call | 获取当前文档中选中的文本内容。 |
 | wps_common_set_selected_text | wps_call | 替换当前文档中选中的文本内容。 |
-| wps_execute_method | wps_call | 最后手段：直接调用原始 WPS COM 方法。 |
+| wps_execute_method | wps_call | 最后手段：按桥 action 名转发（不是任意 WPS COM 方法；如 save / getDocumentText / replaceRange），不是常规路径。 |

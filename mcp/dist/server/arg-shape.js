@@ -52,9 +52,14 @@ function declaredTypes(schema) {
         return type.map((t) => String(t));
     return type === undefined ? [] : [String(type)];
 }
-/** Node 里没有 JSON Schema 的标量互换语义：这里只把 string/number/boolean 视为可互转。 */
-function isScalar(type) {
-    return type === 'string' || type === 'number' || type === 'boolean';
+/**
+ * 标量互换只保留 string↔number（既有调用依赖 `value: 42` 对 string 放行）。
+ * boolean 不参与互换：它是 `save`/`readOnly`/`openAfterExport`/`confirm` 这类安全开关的类型，
+ * 字符串 "false" 经 PowerShell `[bool]` 会被当成 true，所以必须要求真正的布尔。
+ */
+function scalarInterchange(expected, actual) {
+    return ((expected === 'string' && actual === 'number') ||
+        (expected === 'number' && actual === 'string'));
 }
 function childPath(base, key) {
     return base ? base + '.' + key : key;
@@ -73,7 +78,7 @@ function findShapeProblem(schema, value, path) {
     if (expectedTypes.length === 0)
         return null; // 没声明类型就不judge（未知键/必填仍由上层查）
     const actual = actualType(value);
-    const shapeOk = expectedTypes.some((t) => t === actual || (isScalar(t) && isScalar(actual)));
+    const shapeOk = expectedTypes.some((t) => t === actual || scalarInterchange(t, actual));
     if (!shapeOk) {
         return { kind: 'shape', path, expected: expectedTypes.join(' | '), actual };
     }

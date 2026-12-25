@@ -1,9 +1,10 @@
 # DSH integration for the Windows/COM-only WPS bundle (dsh-plugin-wps-office-next).
 #
-# The plugin entry must stay first: its module top level publishes WPS_OFFICE_MCP_ENTRY and
-# WPS_OFFICE_MCP_NODE, which the MCP client entry below reads when it activates. That is what
-# removes the old WPS_SKILLS_ROOT / WPS_OFFICE_MCP_ENTRY configuration step, and what makes the
-# MCP row work on machines without Node.js on the host PATH.
+# The MCP row injects wpsOfficeNextRuntime, the Cordis service provided by this package's plugin
+# entry. That explicit dependency makes it wait for the resolved paths instead of relying on the
+# order in which the Loader creates the two rows of this insert group (it creates them concurrently).
+# This removes the old WPS_SKILLS_ROOT configuration step and works on machines without Node.js on
+# the host PATH.
 
 - insert:
     - id: wps-office-next-plugin
@@ -11,6 +12,9 @@
 
     - id: mcp-wps-office-next
       name: '@deepseek-ai/dsh-mcp-client'
+      # Do not remove: the config expressions below read this service, so the row must wait for it.
+      inject:
+        - wpsOfficeNextRuntime
       config:
         serverName: wps-office-next
         transport: stdio
@@ -18,13 +22,15 @@
         # name, so DSH Desktop's bundled-runtime shim cannot work, and Desktop deliberately does not
         # put a node on the host PATH — spawn('node') then fails with ENOENT and, because
         # failOnStartupError is true, this whole row dies with zero WPS tools registered.
-        # plugin.js resolves a real Node (the DSH-managed runtime node.exe, else process.execPath).
-        command: !!js "process.env.WPS_OFFICE_MCP_NODE ?? (() => { throw new Error('dsh-plugin-wps-office-next: Node executable was not resolved; the plugin entry must load before the mcp entry') })()"
+        # plugin.js resolves a real Node (DSH_PRIMARY_RUNTIME, the DSH-managed runtime, else process.execPath).
+        command: !!js "wpsOfficeNextRuntime.nodeExecutable"
         args:
-          - !!js "process.env.WPS_OFFICE_MCP_ENTRY ?? (() => { throw new Error('dsh-plugin-wps-office-next: MCP entry was not resolved; the plugin entry must load before the mcp entry') })()"
-        cwd: !!js "process.env.WPS_OFFICE_MCP_CWD ?? process.cwd()"
+          - !!js "wpsOfficeNextRuntime.mcpEntry"
+        cwd: !!js "wpsOfficeNextRuntime.cwd"
         env:
           WPS_OFFICE_TOOLSET: !!js "process.env.WPS_OFFICE_TOOLSET ?? 'standard'"
+          # Explicit from the service: an ambient stale value must not point the child at another copy.
+          WPS_OFFICE_HOST_SCRIPT: !!js "wpsOfficeNextRuntime.hostScript"
           # Explicit so the MCP child keeps Node mode even if the ambient value is ever scrubbed.
           # Harmless when the command is a plain Node: non-Electron Node ignores it.
           ELECTRON_RUN_AS_NODE: '1'

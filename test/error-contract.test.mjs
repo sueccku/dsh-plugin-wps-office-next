@@ -15,7 +15,7 @@ check("timeout tiers are the documented env-overridable ones", comHost.includes(
 check("a timeout never force-closes WPS", comHost.includes("不会自动关闭 WPS"), "");
 const doc = readFileSync("docs/error-contract.md", "utf8");
 check("the contract doc records the batch limit", doc.includes("单次批量最多 50 项"), "");
-check("the contract doc records the batch continue-on-failure rule", doc.includes("继续执行后面的项"), "");
+check("the contract doc records the batch default stop-on-error rule", doc.includes("默认遇到第一个失败就停止") && doc.includes("stopOnError: false"), "");
 
 // ---- behavioral: batch and facade --------------------------------------------------------
 const child = spawn(process.execPath, ["mcp/dist/index.js"], { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
@@ -58,6 +58,10 @@ check("every item carries its index", JSON.stringify((m.results || []).map((r) =
 check("a failed item carries a structured, untruncated error", typeof m.results[1].error === "string" && m.results[1].error.length > 0, JSON.stringify(m.results[1]).slice(0, 120));
 
 // stopOnError：有依赖的步骤不许在失败之后继续往下写。
+const defaultHalted = await call("wps_batch", { calls: [{ tool: "wps_nope_one" }, { tool: "wps_nope_two" }] });
+const dh = payload(defaultHalted);
+check("a batch without stopOnError defaults to stopping at the first failure", dh.stopOnError === true && dh.count === 1 && dh.stoppedAt === 0 && dh.failed === 1 && dh.status === "failed", JSON.stringify({ count: dh.count, stoppedAt: dh.stoppedAt, stopOnError: dh.stopOnError, status: dh.status }));
+
 const halted = await call("wps_batch", { stopOnError: true, calls: [
   { tool: "wps_common_ping" },
   { tool: "wps_definitely_not_a_tool" },

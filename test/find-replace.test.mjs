@@ -55,7 +55,7 @@ check("excel second replace applied", excelAfter.includes("ZZZ"), excelAfter.rep
 
 // ---- 独立 oracle：以磁盘上的 xlsx 为准 ----
 const FR = resolvePath("test/.artifacts/find-replace.xlsx");
-await call("wps_common_save_as", { outputPath: FR, format: "xlsx" });
+await call("wps_common_save_as", { overwrite: true, outputPath: FR, format: "xlsx" });
 const frFile = xlsx(FR, "A1:Z50");
 check("the replaced text really landed in the file", !!frFile && JSON.stringify(frFile.values).includes("ZZZ"), JSON.stringify(frFile && frFile.values).slice(0, 140));
 

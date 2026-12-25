@@ -99,7 +99,7 @@ check('audit without a cell is rejected', !ok(noCellRes), textOf(noCellRes).slic
 // 不以插件的回读为准，改以**磁盘上的 xlsx**为准：方向 / 纸张 / 页边距 / 居中 / 打印标题 /
 // 页眉页脚 / 标签色 / 工作表可见性。单位提醒：openpyxl 的页边距是**英寸**（36 磅 = 0.5），paperSize 是**数字**（A3 = 8）。
 const OUT = resolve('test/.artifacts/page-setup.xlsx');
-const saved = await viaCall('wps_common_save_as', { outputPath: OUT, format: 'xlsx' });
+const saved = await viaCall('wps_common_save_as', { overwrite: true, outputPath: OUT, format: 'xlsx' });
 check('workbook saved for independent verification', ok(saved), textOf(saved).replace(/\n/g, ' ').slice(0, 80));
 const props = xlsxProps(OUT);
 check('oracle can read the saved workbook', !!props && !!props[SHEET] && !!props.Extra, JSON.stringify(Object.keys(props || {})));

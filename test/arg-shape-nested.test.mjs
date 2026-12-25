@@ -4,7 +4,8 @@
 //   ① 手写用例：形状 / 未知键 / 缺必填在嵌套层被逐条报出，路径带 `range.start`、`calls[0].tool` 这种写法；
 //   ② 真实 schema 的**自洽扫描**：用每个工具的 inputSchema 合成一份"合法实参"，断言校验器不误报；
 //      再对声明了嵌套 required / properties 的层各做一次负面改动，断言校验器确实报出对应路径；
-//   ③ 标量互换与 null 的既有口径不变（42 之于 string、range:null 都放行）—— 这条最容易在递归时被破坏。
+//   ③ 标量互换（仅 string↔number）与 null 的既有口径不变（42 之于 string、range:null 都放行）—— 这条最容易在递归时被破坏；
+//      boolean 严格：type:'boolean' 只收真正的 true/false，"false"/"true"/0/1 都报 shape（2026-12-19 审计 P1-1）。
 // Run: node test/arg-shape-nested.test.mjs
 import { findArgumentProblem, findShapeProblem, closestParamName } from '../mcp/dist/server/arg-shape.js';
 import { allTools } from '../mcp/dist/tools/index.js';
@@ -65,6 +66,63 @@ check('深层对象形状（position.left）', (() => {
 // 既有口径：标量互换 / null 放行
 check('标量互换：string 声明收到 42 不报', findShapeProblem({ type: 'string' }, 42, 'value') === null);
 check('null 一律当作没传', findShapeProblem(rangeSchema, null, 'range') === null);
+
+// 2026-12-19 审计 P1-1：boolean 只收真正的 JSON 布尔。
+// PowerShell 5.1 把 [bool]'false' 当真，安全开关传字符串会被悄悄打开，所以 "false"/"true"/0/1 一律报形状错。
+const booleanSchema = { type: 'boolean' };
+for (const bad of ['false', 'true', 0, 1, '0', '1']) {
+  const p = findShapeProblem(booleanSchema, bad, 'flag');
+  check(
+    '布尔严格：' + JSON.stringify(bad) + ' 报 shape（expected boolean）',
+    p?.kind === 'shape' && p.path === 'flag' && p.expected === 'boolean' && p.actual === typeof bad,
+    JSON.stringify(p)
+  );
+}
+check('布尔严格：true 通过', findShapeProblem(booleanSchema, true, 'flag') === null);
+check('布尔严格：false 通过', findShapeProblem(booleanSchema, false, 'flag') === null);
+check('布尔严格：null 仍当作没传', findShapeProblem(booleanSchema, null, 'flag') === null);
+check(
+  '布尔严格：对象/数组仍报 shape',
+  findShapeProblem(booleanSchema, {}, 'flag')?.kind === 'shape' && findShapeProblem(booleanSchema, [], 'flag')?.kind === 'shape'
+);
+check('标量互换：number 声明收到 "42" 仍放行', findShapeProblem({ type: 'number' }, '42', 'value') === null);
+check('标量互换：string 声明收到 boolean 不再放行', findShapeProblem({ type: 'string' }, true, 'value')?.kind === 'shape');
+check('标量互换：number 声明收到 boolean 不再放行', findShapeProblem({ type: 'number' }, false, 'value')?.kind === 'shape');
+check(
+  '布尔严格：boolean 声明收到 "false" 报 shape 且 expected=boolean/actual=string',
+  (() => {
+    const p = findShapeProblem({ type: 'boolean' }, 'false', 'value');
+    return p?.kind === 'shape' && p.expected === 'boolean' && p.actual === 'string';
+  })()
+);
+const nestedBool = { type: 'object', properties: { flag: { type: 'boolean' } } };
+check(
+  '布尔严格：嵌套层 flag:"false" 报 shape（路径 position.flag）',
+  (() => {
+    const p = findShapeProblem(nestedBool, { flag: 'false' }, 'position');
+    return p?.kind === 'shape' && p.path === 'position.flag' && p.expected === 'boolean' && p.actual === 'string';
+  })()
+);
+check(
+  '布尔严格：findArgumentProblem 顶层 openAfterExport:"false" 报 shape',
+  (() => {
+    const p = findArgumentProblem(
+      { type: 'object', properties: { outputPath: { type: 'string' }, openAfterExport: { type: 'boolean' } } },
+      { outputPath: 'x.pdf', openAfterExport: 'false' }
+    );
+    return p?.kind === 'shape' && p.path === 'openAfterExport' && p.expected === 'boolean' && p.actual === 'string';
+  })()
+);
+check(
+  '布尔严格：真实工具 wps_convert_to_pdf 收到 openAfterExport:"false" 被拒、false 放行',
+  (() => {
+    const def = allTools.find((t) => t.definition.name === 'wps_convert_to_pdf')?.definition;
+    if (!def) return false;
+    const bad = findArgumentProblem(def.inputSchema, { outputPath: 'x.pdf', openAfterExport: 'false' });
+    const good = findArgumentProblem(def.inputSchema, { outputPath: 'x.pdf', openAfterExport: false });
+    return bad?.kind === 'shape' && bad.path === 'openAfterExport' && bad.expected === 'boolean' && bad.actual === 'string' && good === null;
+  })()
+);
 check('缺顶层必填（findArgumentProblem）', (() => {
   const p = findArgumentProblem({ type: 'object', properties: { a: { type: 'string' } }, required: ['a'] }, {});
   return p?.kind === 'missing-required' && p.path === 'a';

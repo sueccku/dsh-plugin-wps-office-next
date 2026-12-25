@@ -149,6 +149,13 @@
 | 124 | P2 收口（2026-10-21）：文件级批量配方 + 80 场景基准 + 广告面换血（95→100） |
 | 125 | D1 工具位上限 100 → 120（2026-10-21，用户决定） |
 | 126 | 全量回归修出的 3 个问题（2026-10-21）：Word 分页符被 Excel action 顶掉、`save` 误存 Excel、测试对新默认值过期 |
+| 127 | 与 DSH 0.2.2-rc.5 的兼容性核验（2026-11-25）：`accept-install` 14/14 + 真机 `e2e` 29/29 |
+| 128 | 本机 DSH 桌面版运行时载荷缺失：`dsh plugin add/remove` 全挂（环境问题，2026-11-25 修复） |
+| 129 | 全面体检（2026-12-19）：AI 规则/文档时效、`host-lease` 状态隔离、`repair` 护栏；DSH 0.3.0-rc.4 静态核验 |
+| 130 | 代码安全修复（2026-12-20）：输出覆盖保护、只读保存拒绝、严格布尔、逃生舱边界、超时/协议/检索/工具面 |
+| 131 | 设计评审落地（2026-12-22）：契约单一事实源、目标绑定/写前守卫、日志脱敏、运行时安全/结构化、门禁与文档收敛 |
+| 132 | D1 字节预算 80,000 → 120,000（2026-12-25，用户决定） |
+| 133 | DSH 0.4.0-alpha.1 兼容性更新 + MCP 行加载竞态与 Node 候选顺序修复（2026-12-25） |
 <!-- FIXES-INDEX:END -->
 
 ## 已修复
@@ -4863,3 +4870,239 @@ horizontalAlignment / verticalAlignment / wrapText —— **漏了 `numberFormat
    - `ppt-coverage` 的 `get_slide_notes` 在空/异常 NotesPage 上抛 null；桥动作加 slide 存在性检查，空页返回空备注而不是报错。
 
 **验证**：`scripts\run-tests.ps1` **PASS=1841 FAIL=0 FILES=65**，`ALL TEST FILES GREEN`，`test/summary.json` 更新为 1841/65；`gates:release` 随后重跑。
+
+## 127. 与 DSH 0.2.2-rc.5 的兼容性核验（2026-11-25）：`accept-install` 14/14 + 真机 `e2e` 29/29
+
+**背景**：0.9.0 的逐面兼容核验（FIXES 83）是在 **`0.2.0-rc.2`** 上做的；桌面版之后升到 **`0.2.2-rc.5`**（与 npm `dist-tags.latest` 同版本）。本轮把「插件依赖 DSH 的那几个面」在 0.2.2-rc.5 上重新核了一遍，并补上两条真机验收。
+
+**版本事实**：桌面版 `resources\app.asar` 内 `@deepseek-ai/dsh` / `dsh-plugin-manager` / `dsh-mcp-client` / `dsh-skill` / `dsh-app-boot` **全部是 `0.2.2-rc.5`**；npm 上 `latest`/`next` 也是 `0.2.2-rc.5`（另有 `alpha` = `0.2.3-alpha.2`，未测）。
+
+**逐面核验（读 0.2.2-rc.5 的实装代码，不只看「没报错」）**
+
+| 面 | 0.2.2-rc.5 的实现 | 本插件用法 | 结论 |
+| --- | --- | --- | --- |
+| 包清单 `dsh.bundle.patch` | `bundleManifest()` 只认 `manifest.dsh?.bundle?.patch`；`bundlePatchPaths()` 接受字符串或数组，按包目录拼绝对路径；`platforms` **可选**（省略 = 全平台） | `package.json` 的 `dsh.bundle.patch: ./cordis.patch.yml`，不声明 `platforms` | 兼容 |
+| patch 操作 | `$defs.patch` 仍是「`insert` 追加条目；其余 patch 覆盖同 `id` 字段；`name` 非空即断言插件名」；`loadOverlayPatches` + `composeEntries` 顺序不变 | `- insert: [{id, name}]` 两条（plugin 在前，mcp 在后） | 兼容 |
+| 插件↔运行时版本闸 | 0.2.2 新增 `evaluatePluginCompatibility()`：**有 `engines.dsh` 就只看它**，否则逐个校验 `@deepseek-ai/dsh*` 的 `peerDependencies`；不满足就**拒绝启动**并要求 `dsh plugin allow-version` 授权 | 本包只写 `engines.node`，无 `engines.dsh`、无 dsh peer | 兼容（`unmetRequirements()` 返回空 = 不设闸；有意保持版本无关） |
+| MCP 客户端配置键 | stdio 分支 schema：`transport/serverName/command/args/env/cwd/toolCallTimeoutMs/startupTimeoutMs/closeTimeoutMs/expandTemplates/failOnStartupError/maxInstructionBytes/reconnect`；`serverName` 限 `[A-Za-z0-9_-]{1,32}`；未知键仍被 Schemastery 拒绝 | `cordis.patch.yml` 用 `serverName: wps-office-next` + `transport/command/args/cwd/env/toolCallTimeoutMs: 330000/failOnStartupError` | 兼容（用到的键全在；新增键都有默认值，`expandTemplates` 默认 false 与我们 `!!js` 求值不冲突） |
+| 工具公开名 | `publicToolName()` = `mcp__<serverName>__<rawName>`，超过 **64 字符**会截断并追加 12 位哈希 | 最长工具名 `wps_excel_add_pivot_calculated_field`（36）；`22 + 36 = 58 ≤ 64`，**310 个工具全部原样**，无一被哈希 | 兼容（会话日志实证 `mcp__wps-office-next__wps_call` 等） |
+| 技能注册 | `ctx.skills.register()` 仍只强校验 `name`（kebab）+ 非空 `description`；省略 `invocation`/`provider` 取默认；`resourceBase.kind` 支持 `directory`/`url`/`opaque` | 注册 4 个技能，带 `whenToUse`、`resourceBase: {kind:'directory'}`、`content` | 兼容 |
+| CLI | `--profile` / `--dump-config` / `--dump-config-schema` / `--dump-default-config` / `plugin --profile X add|remove`（pnpm 转发）全在；新增 `allow-version` / `revoke-version` / `version-exemptions` | scripts 只用到前者 | 兼容 |
+| 会话格式 | 仍是 **v4**（bundle 里只有 `v0→v1 … v3→v4` 迁移，无 v5）；桌面版实测写 `session.v4.jsonl.zstd` | e2e 按 v4 解帧断言 | 兼容 |
+
+**真机验收（2026-11-25，本机 WPS 12.1.0.29670 x64）**
+
+1. `node scripts\accept-install.mjs` → **14/14**：`dsh plugin add` 成功、`--dump-config` 认出 `wps-office-next-plugin` + `mcp-wps-office-next`、装出的副本自带 `plugin.js`/`cordis.patch.yml`/`mcp/dist/index.js`/`host/*.ps1`/`skills/`、从副本跑 `doctor` 打印 `DOCTOR OK`、`plugin remove` 干净、一次性 profile 自动删除。
+2. `node scripts\e2e.mjs --setup --profile wps-compat` → **E2E OK 29/29（108 秒）**：headless 任务 79 次工具调用 / 3 次技能加载，其中 **66 次 `wps_*`**；两种场景产物（汇总表 + 簇状柱形图 / ListObject `Orders` + 条件格式 + 横向 A4 + 页码页脚 + 打印标题）由独立 COM 复验全对；跑完无残留、无缺陷标记、模型没有自己写 COM。会话日志 `session-b3f8f8c8-…`（v4）。
+
+**环境发现（不是插件缺陷，但下次会撞上）**
+
+- 桌面版 CLI 入口（`dsh-desktop-host/lib/cli.js`）按 **`resources\runtime`** 定位 pnpm；本机这个目录是**空的**（准备好的运行时装在 `~\.dsh\dsh-runtimes\dsh-primary-runtime`，其 `runtime.json` 记的 `desktopVersion` 仍是 `0.2.1-rc.3`），于是 `dsh plugin add` 直接报
+  `Cannot find module ...\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs`。**和插件无关**（任何包都会失败）：建一个 junction
+  `resources\runtime\primary-runtime → ~\.dsh\dsh-runtimes\dsh-primary-runtime` 之后 add/remove 正常（本轮就是这么跑通的）。
+- `e2e` 的 headless profile 需要模型凭证：首次跑直接 `MISSING_CREDENTIAL: llm-deepseek`（exit 1 / 3 秒），把 `DEEPSEEK_API_KEY` 放进启动环境后即 29/29。这是「怎么跑 e2e」的前置，不是兼容问题。
+
+**结论**：本插件与 **DSH 0.2.2-rc.5** 兼容 —— 包清单、patch 操作、版本闸、MCP 客户端配置面、工具公开名规则、技能注册、会话格式七面全部对上，两条真机验收全绿。HANDOFF §9 的版本记录与本条同步更新。
+
+## 128. 本机 DSH 桌面版运行时载荷缺失：`dsh plugin add/remove` 全挂（环境问题，2026-11-25 修复）
+
+**症状**：FIXES 127 核验时发现，任何 `dsh plugin` 调用都在 pnpm 启动前死掉：
+
+```
+Error: Cannot find module '<app>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs'
+```
+
+这跟本插件无关 —— 建任何 profile、装任何包都一样；`dsh --version`、`--dump-config` 反而正常，所以很容易误判成插件缺陷。
+
+**根因（读 0.2.2-rc.5 的实装代码定位）**：
+
+- 桌面版 CLI 入口 `dsh-desktop-host/lib/cli.js` 的 `runDesktopCli()` 把 pnpm 钉死在 `<app>\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs`；主进程 `lib/main.js` 同样按 `<app>\resources\runtime\primary-runtime` 取 node/pnpm（`DesktopCommandManager` 另有 `<app>\resources\runtime\cli\command-manager.js`）。
+- 本机 `resources\runtime` 是**空目录**：准备好的运行时（node 24.21.0 / pnpm 11.28.5 / python 3.12.14，271 MB / 6890 文件）留在 `%USERPROFILE%\.dsh\dsh-runtimes\dsh-primary-runtime`，其 `runtime.json` 的 `desktopVersion` 还是 **0.2.1-rc.3** —— 即它是旧版桌面版准备的，2026-11-18 升级到 0.2.2-rc.5 后没有迁移到新位置。
+- 用户 PATH 里已经写着 `<app>\resources\runtime\cli\bin`（桌面版自己登记的垫片目录），但那个目录同样不存在 —— 所以 `dsh` 命令也没有。
+- 全量扫 asar 确认：没有任何包引用 `~/.dsh/dsh-runtimes`（0 命中），也没有 `command-manager.js` 可提取；这不是「设个环境变量就好」的问题。
+
+**修复**：新增 `scripts/repair-dsh-runtime.mjs`（`npm run env:repair`），幂等、可回滚：
+
+1. 期望路径缺失时，把已准备好的运行时**以 junction** 接到 `<app>\resources\runtime\primary-runtime`（不复制 271 MB；`--copy` 复制真实目录）；
+2. 写回桌面版本应生成的 `<app>\resources\runtime\cli\bin\dsh.cmd` 垫片（`ELECTRON_RUN_AS_NODE=1` + `--expose-internals <asar>\…\dsh-desktop-host\lib\cli.js`）—— 该目录已在用户 PATH 上，不必改 PATH；
+3. 验证 `dsh --version`；`--verify-plugin-add` 再跑一次 `add → dump-config → remove`；`--revert` 删除垫片与 junction（不动运行时数据）；`--dry-run` 只报告。
+
+**验证（2026-11-25 本机实测）**：
+
+- `node scripts\repair-dsh-runtime.mjs --verify-plugin-add` → `REPAIR OK`：`dsh --version = 0.2.2-rc.5`，`plugin add → dump-config（两个接线 id 都在）→ remove` 往返通过（pnpm v11.28.5），临时 profile 自动删除。
+- **新开** cmd / pwsh：`Get-Command dsh` = `<app>\resources\runtime\cli\bin\dsh.cmd`，`dsh --version` = 0.2.2-rc.5；`dsh plugin --profile env-probe add D:\dsh\a` → `list` → `remove` 三步全通。
+- 副作用：`resources\runtime` 由空目录变成「junction + 一个 cli\bin 垫片」；运行时数据本身未动、未复制。
+
+**已知仍缺 / 复现条件**：
+
+- `<app>\resources\runtime\cli\command-manager.js` 没有官方副本，**桌面版设置里的「安装 dsh 命令」按钮仍会报错**（`Command-manager process failed`）；命令本身已由上面的垫片提供，日常用法不受影响。要彻底恢复该按钮，需要重装/修复安装包补回官方载荷。
+- 桌面版再次升级时若替换 `resources\runtime`，`dsh plugin` 会重新报同一个 `Cannot find module ...pnpm.mjs` —— **重跑一次 `npm run env:repair` 即可**（脚本幂等，检测到断链会重建）。
+
+**结论**：这是安装状态缺陷（旧版运行时没迁到新版期望路径），不是插件或 DSH 代码缺陷；修复脚本入库后，本机 `dsh` 命令与 `dsh plugin` 全部恢复。
+
+> **2026-12-19 更正（原文保留）**：DSH 已升级到 **0.3.0-rc.4**，`resources\runtime` 由官方恢复为完整真实目录（`runtime.json`：desktopVersion=0.3.0-rc.4，node 24.22.3 / pnpm 11.28.5 / python 3.12.14）；`runtime\cli\command-manager.js`（24,409 B）与官方 `dsh.cmd`（243 B）均已存在。因此「command-manager.js 缺失 / 安装 dsh 命令按钮仍报错」「再次升级后重跑 `env:repair` 即可」不再成立。`scripts/repair-dsh-runtime.mjs` 现在只适用于 0.2.2-rc.x 的缺失现场，**永不覆盖官方或非本脚本写的 `dsh.cmd`**；在 0.3.0 上实跑为 no-op（官方 shim SHA-256 前后一致、不产生 `.bak`）。详见 FIXES 129。
+
+## 129. 全面体检（2026-12-19）：AI 规则/文档时效、`host-lease` 状态隔离、`repair` 护栏；DSH 0.3.0-rc.4 静态核验
+
+**触发**：用户提出「项目已经很老，当年设计的很多 AI 规则也不够合理，全面检查」。本轮以 AI 规则为第一审查对象，覆盖 AGENTS/README 安装指引/HANDOFF/Skills/MCP 描述，并扩到 DSH 兼容、核心代码安全、发布与测试体系。完整结论与证据见 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)；原始过程报告在本地 `.tmp-audit/`（ignored，不入库）。
+
+**P0 级发现（重要，不一定在本条已修）**：
+
+- **发布断层**：npm `latest` 与 GitHub 最新 tag 仍是 `0.9.0`（2026-10-18；Lead 实测 `tools/list=95`、tarball README/Skills 为 **95/270**、不含 P1 工具、`open_workbook` 无默认只读）；`main` HEAD 是 **100/310** 且多 7 个提交 + 本批未提交改动；HEAD README 的安装提示词此前却要求装 0.9.0 后验收 100/310。**本轮只把 README 改成如实说明两套状态；发版/回退口径留用户决定。**
+- **代码安全（未修，需排期）**：`wps_ppt_export_notes` 任意路径写 + 任意扩展名 + 自动建目录 + 静默覆盖（桩实测）；SaveAs/转换/导出全族在关闭 `DisplayAlerts` 后无覆盖守卫；`"false"` 字符串被 PowerShell `[bool]` 当 true，可打开 `confirm/save/openAfterExport` 等安全开关；`wps_execute_method` 可达 `__env/__shutdown` 且 `appType` 不转发；超时后 `suspect` 15s 短超时会饿死合法长动作重试。详见 AUDIT §3。
+
+**AI 规则修正（已做）**：
+
+- **`test:static` 与只读门禁真正不碰用户 WPS/租约**：① `host/wps-com-host.ps1` 读取 `WPS_OFFICE_STATE_DIR` / `WPS_OFFICE_MUTEX_NAME`（默认值不变）；桥 `Get-WpsOwnedAppsPath` 跟随 `WPS_OFFICE_STATE_DIR`；`host/wps-actions.ps1` 重生成。② `scripts/run-static-tests.mjs` 为所有静态子进程建临时 `WPS_OFFICE_STATE_DIR` + 私有互斥量并设 `WPS_OFFICE_STATIC=1`，结束清理。③ `host-lease.test.mjs` 用独立 `mkdtemp` 状态/互斥量并新增「真实用户租约字节未变」断言（24/24）。④ `deprecated.test.mjs` 在 `WPS_OFFICE_STATIC=1` 时跳过 live canonical oracle 与 `wps_status`（静态断言 10→6）——此前它在本机装了 WPS 时会**真实新建工作簿、改缩放 85、关闭**；直接运行该文件或整轮仍保留 live 检查。⑤ `arg-shape-guard.test.mjs` 的"合法嵌套"用例在静态模式下改调纯 `findArgumentProblem`（不再把 `A1:B1` 写进真实活动工作簿；15 项不变）。⑥ `scripts/param-contract.mjs` 的 `spawnHost()` 探针宿主也改用临时状态目录 + 私有互斥量——此前每跑一次 `gates:verify`/`gates:code` 都会以 `clientPid:0` 启动真实宿主并改写用户租约。**验证**：修复后 `npm run test:static` **19/19 绿、464 项**、`npm run gates:verify` 7 步绿；运行前后真实 `~/.wps-office-mcp/com-host.json` SHA-256 与 `et/wpp` 进程 ID 集合完全一致；无临时状态目录残留。修复前实测多次污染：`hostPid=18924/phase=stopped`（host-lease），`hostPid=16588/clientPid=19980/lastAction=getAppInfo`（deprecated/arg-shape 等 live 路径），`hostPid=29560/clientPid=0`（param-contract；每次 gates:verify 刷新；当时无活跃宿主）。
+- **`AGENTS.md`**：`test:static` 17→以 `scripts/lib/static-tests.mjs` 为准（当前 19）；`gates:verify` 覆盖列按实际 7 步改写（不含 `test:static`）；补 `run-tests.ps1 -Filter` 串行子集、破坏性清理（`-AllWps`/`reap-wps -All`/杀 WPS/删租约）须另行取得用户同意、付费 LLM 调用（`rounds/probe/e2e`）先说明量级并获同意、`DEEPSEEK_API_KEY` 只从环境读取且不回显、远端/不可逆操作确认门与凭据规则；新增 §7 多 agent/共享工作区（授权写范围、禁止还原他人未提交改动、只有 lead commit/push、逐路径 add 并查 `??`、共享生成物串行化）。**R13/R17 未改**（仍保留用户「push 前问、说跑才跑」的决定）。
+- **`README.md`**：顶部加版本状态（npm 0.9.0=95/270 vs HEAD 100/310 未发版）；安装提示词改为不硬写 100/310、不要求另装 Node/pnpm；profile 检测改为 `$env:DSH_PROFILE` → `DSH_PROFILE_DIR` → `DeepSeek Harness.exe`/`node.exe` 命令行 → 不再用 `$profile` 自动变量、删除 `DSH_WEB_URL ⇒ web` 误判（本机实测 `desktop`）；第 4 步改 `dsh plugin --profile <profile> list`，说明 desktop profile 不能 `--dump-config`；DSH 行改为「最近完整验证 0.2.2-rc.5；0.3.0-rc.4 仅静态+握手、未真机验收」；`close_*` 默认丢弃未保存内容的真实语义；office 技能名、测试时机冲突、单文件耗时、静态 19/464、benchmark80 只属静态、参数契约 280、`run-gates.mjs` 拼写、e2e 凭据。
+- **`docs/error-contract.md`**：`wps_batch` 默认 `stopOnError=true`（遇错即停；显式 `false` 才继续）整节重写；`save_as` 默认建目录、`createDirs:false` 才报缺目录；Word 歧义警告已覆盖；工具数改引用现值。`test/error-contract.test.mjs` 文档断言同步并新增「不传 stopOnError 时在首项失败处停止」行为断言（该文件属 WPS 测试，本轮未执行）。
+- **`docs/HANDOFF.md`**：核实时间→2026-12-19；§1/§5 数字（参数契约 280 对、24 未解析、1 未验证；静态 19/464；FIXES 到 129）；§7 破坏性动作改为「执行时回传影响统计，不是阻断式守卫」、广告面 100/60,330/80,000；§8 待办列真实阻断项；§8.1 开口项改列 A5；§8.2 发布状态、§9 DSH 版本与 `env:repair` 降级（官方 runtime/shim 已恢复；0.3.0 上不要跑；脚本现在也会跳过官方 shim）；e2e 凭据；租约/清理段落按新规则。
+- **`docs/release-checklist.md`**：§3.1 统一 `npm run verify:package`；去掉写死的 95/270 验收；§5 Desktop 改 `plugin list` + `wps_status`（不用 `--dump-config`）；§6 版本号写全 4 文件 6 字段并补 `mcp/package-lock.json` 进 `git add`；§8 顺序改为 bump/门禁/收包 → commit/tag/push → `npm publish` → 安装验收/Release（不可逆 publish 不先于可追溯 commit/tag）。
+- **`scripts/repair-dsh-runtime.mjs`**：只管理带自己标记的 shim；官方/用户自己的 `dsh.cmd` 保留（修复前 `--dry-run` 实测仍 `[fix] 将重写垫片`，会备份并覆盖官方 243B shim；修复后 `[skip] …官方或用户自己的，保留原样`，真实运行 no-op、shim SHA-256 不变、无 `.bak`）；有效异源 junction 保留；`--revert` 只删自写 shim 与指向默认载荷的 junction；`--verify-plugin-add` 用唯一命名临时 profile、存在即拒、`finally` 清理；用 `DSH_HOME`。
+- **Skills / 配方**：`wps-excel/SKILL.md` 删除「嵌套对象不做递归校验」的过期说法、修正 `find_replace` 大小写说法；`batch-files.md` 去掉 `convert_to_pdf createDirs`、`results[].ok`→`.success`、`save {path}`→`save {appType}`；`cross-app-report.md`/`summarize-report.md`/`layout-and-shapes.md`/`format-existing-report.md` 示例补 `appType`；`ranges-and-formulas.md` 的 `get_formula` 补必填 `sheet`；`wps-word/SKILL.md` 改 set_font shortfall/Word 歧义 warning/mail_merge 只认 `⟨字段⟩/{{字段}}/«字段»`/`replace_range` 不必先开修订/页面设置先纸张后方向；`scope-and-boundaries.md` 修 FIXES 编号、统一 save/close/help 说法；`execution-contract.md` 重写 §2 为「模型只看到 content 文本 + isError，不存在 data/partial 字段；wps_call 不是桥原始 JSON」并统一备份口径；`compatibility.md` 改 `wps_execute_method` 说法；`scenario-playbook.md` 顶部加「多处无工具结论已过期、以实时目录为准」审计注；三份应用 SKILL 补 `close` 默认丢弃未保存内容警示；主 `wps-office-next/SKILL.md` 补「布尔传真值（`\"false\"` 会被当 true）」「多应用 `save` 必须 `appType`」「`save_as` 无 `appType` 且会覆盖同名目标」「`wps_batch` 默认遇错即停/逐项看 `results[].success`」「`openAfterExport` 当前不回报」。
+- **MCP 模型可见面（已修部分）**：`toolset.ts` 的 `HELP_SCENARIOS` 两条过期提示（"无 compareDocuments 工具"/"Word 侧尚无 protect 工具"）改为指向 `wps_word_compare_documents` / `wps_word_protect` 等真实工具；`wps_call` 的 `tool` 示例 `wps_ppt_set_animation`（已删除旧名）→ `wps_ppt_add_animation`；`wps_status` 描述去掉"编辑前先调用它"、写明 `connected` 只表示宿主 ping 成功、编辑前先读目标身份；`wps_ppt_set_slide_layout` 描述只留宿主真实接受的 6 个 camelCase 键（删掉 4 个不被接受的值，原描述是常见失败源）；同步 `mcp/src/spec/operations.ts` 并重建 `mcp/dist`/`spec/*.json`/`skills/*/reference.md`；广告面 schema 60,351→**60,330 B**（≈17,237 tok）、minimal 1,973、full 193,511，README/HANDOFF/current-numbers 已对账。**未修**：`compactDescription` 截断（29/100 广告工具丢关键约束）、`wps_help` 中文排序（保存/文档比较首条错误）、`wps_excel_set_cell_format` 把 `format` 设为 required 致扁平参数必失败、`add_slide` enum 不含 `titleContent`/`titleOnly` 与 `setSlideLayout` 的 twoColumn/comparison 映射错位、`wps_status.connected` 字段语义、隐藏工具可直接 `tools/call` 与"只能 wps_call"文案不自洽、`confirm` 只覆盖 1/25——详见 AUDIT §1.5。
+- **快照/评估文档**：`docs/tool-catalog.md` 顶部改为已冻结的 v0.9.0 快照（当前 310/100 见 current-numbers）；`baseline/known-defects.md` 标注 2026-09-13 历史快照（265 action 为当时口径）；`docs/destructive-operations.md` 更正「前置守卫」影响回传口径与「加密 .pptx 例外」；`docs/skill-evaluation.md` 改正「没跑模型对比/12 个可跑/两轮」；`test/skilleval/README.md` 把「80 场景基准」改为「评估目录（未跑模型，不是可执行基准）」、`plan-ad-surface.mjs` 上限 100→120。
+
+**DSH 0.3.0-rc.4 静态核验（未真机验收；详见 AUDIT §4）**：
+
+- 实测 `dsh --version` = asar 内 `@deepseek-ai/dsh` = npm latest/next = **0.3.0-rc.4**；`resources\runtime\primary-runtime` 是官方真实目录（node 24.22.3 / pnpm 11.28.5），官方 `dsh.cmd` 243B、`command-manager.js` 24,409B 都在。
+- 逐面通过：包清单、`insert` 顺序、版本闸、MCP stdio 配置键、`publicToolName`（最长 public 58 ≤ 64，无哈希）、`skills.register` 字段、会话仍 v4、CLI 主路径。0.3.0 的 MCP 客户端改为 `@modelcontextprotocol/client` 2.2.0（auto 协议协商）；用 asar 内 v2 客户端直连本仓库 `mcp/dist/index.js` 探针：三种 Node 解释器均 `CONNECT OK`（439–521ms）、协议 `2025-11-25`、`tools/list=100`、纯本地 `wps_help` 成功、无残留。
+- 实测限制：`dsh --profile desktop --dump-config` 被拒（`profile "desktop" is managed exclusively by the Electron application`）；`dsh plugin --profile desktop list` 只读可用；`--dump-config` 不求值 `!!js`，不能当加载成功证据。
+- **未验证**：DSH Loader 真正激活插件、技能注册进 0.3.0、mcp-client 工具桥、任何 WPS COM 调用、`accept-install`、`e2e`、Desktop 正式安装。当前 `desktop` profile 未装本插件。另记：`!!js` 顺序依赖在 0.3.0 Loader `Promise.all` 下是竞态；`mcp-node.mjs` 优先 `~/.dsh/dsh-runtimes`（rc.2 元数据）而非 `DSH_PRIMARY_RUNTIME`；5 个工具的数组 `type` 在 PTC 下退化为 `unknown`。
+
+**本轮执行的验证**：`npm run gates:verify` → **GATES OK（7 步）**：lint 0 违规、FIXES 索引最新、技能参考 `--check` 通过（tools=310 advertised=100）、`verify --static` 23 项、参数契约 280 对/24 未解析/1 未验证、spec 复现 16 项、数字对账 19 条；`npm run test:static` → **19/19 绿、464 项**（修复前 467 项且污染真实租约/WPS）；修复后真实租约 SHA-256 与 `et/wpp` 进程集合前后不变。`node scripts/repair-dsh-runtime.mjs --dry-run` / 一次真实运行 → no-op（官方 shim 243B SHA-256 不变、无 `.bak`）；`--revert --dry-run` 跳过非自写 shim/真实目录。`npm run gates:code` 手工跑到 `tsc` 后其 `dist-diff` 在**未提交**工作树上按设计失败，随后手工执行了全部生成器 + 对账（结果即上面的 gates:verify）。**未跑**：WPS 真机整轮、`e2e`、`accept-install`、`gates:release`、`verify:package`、`npm publish`、`git push`/commit。
+
+**结论**：本轮把「AI 规则/文档与事实不符」中可安全修正的部分落地，并补上多 agent、付费调用、凭据与破坏性清理规则；`test:static` 现在真正不碰用户租约/真实 WPS（464 项全绿）；`env:repair` 不再覆盖官方 shim；模型可见的过期场景提示/工具示例/版式取值/状态说明已修正。**但 HEAD 仍不应直接发布**：发布断层、代码 P0/P1（任意文件写/静默覆盖/布尔绕过/逃生舱/suspect 长动作）与 DSH 0.3.0 真机验收未解，留用户拍板与下一轮修复。
+
+---
+
+## 130. 代码安全修复（2026-12-20）：输出覆盖保护、只读保存拒绝、严格布尔、逃生舱边界、超时/协议/检索/工具面
+
+**触发**：用户 2026-12-20 指示「先不发布不提交，继续修代码」。针对 FIXES 129 / [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md) §3 的 P0/P1 与高价值 P2 落地；**全部改动仍在未提交工作区，未 commit/push/publish**。本轮新增 3 个静态测试文件并扩展 3 个既有测试；新增 1 个 WPS 单文件测试；未跑整轮/e2e/accept-install。
+
+**P0/P1 修复**
+
+- **`wps_ppt_export_notes` 任意路径写（P0-1）**：`mcp/src/tools/ppt/export-notes.ts` 只允许 `.md`/`.txt`（不区分大小写；`.cmd/.exe/.ps1`/无扩展名/`.md.exe`/尾点等均拒，校验先于读取备注、不启动宿主）；新增 `overwrite`（默认 false），目标已存在默认拒绝且原字节不动；`overwrite:true` 才替换；非覆盖写入用 `flag:'wx'` 原子创建，校验后竞态创建也拒绝（EEXIST → 同一错误）；空备注/读取失败不建目录、不写文件。未加输出根目录 allowlist（任意目录的 `.md/.txt` 仍可新建，但不会覆盖已有文件）。
+- **SaveAs/转换/导出静默覆盖（P0-2）**：桥 `mcp/scripts/wps-com.ps1` 新增 `ConvertTo-WpsBool`、`Get-WpsOverwriteGuard`；所有写文件动作读 `overwrite`（默认 false），目标已存在且未显式 `overwrite:true` → `success:false`，错误含目标路径与下一步，原文件不动。覆盖：`saveAs`、`convertToPDF`（含未传 `outputPath` 时派生的 `<源>.pdf`）、`convertFormat`、`exportChartAsImage`、`exportRangeAsImage`、`exportSlideAsImage`、`embedFonts`、`exportPdf`、`createWorkbook(name)`（逃生舱）、`mailMerge` 单文档模式。`saveAs` 同时修扩展名猜应用：`html/htm` 不再猜 Word/Excel，`.pdf` 等未知/歧义扩展名返回 `无法仅凭扩展名判断要保存哪个应用…appType`；`saveAs` 接受 `appType`（word/excel/ppt，兼容 wps/et/wpp 别名），未传时仅对唯一扩展名推断；`Get-AppTypeByExtension` 改为命中唯一应用才返回。TS 工具 `wps_common_save_as`、`wps_convert_to_pdf`、`wps_convert_format`、`wps_excel_export_chart_as_image`、`wps_excel_export_range_as_image`、`wps_ppt_export_slide_as_image`、`wps_ppt_export_pdf`、`wps_ppt_embed_fonts`、`wps_word_mail_merge` 新增/转发 `overwrite`，成功文案提示「已覆盖」；`wps_ppt_compress_images` 原地修改、无独立输出文件，不加 `overwrite`。
+- **新发现并修复：只读打开后 `save`/`close(save:true)` 静默把副本写到 Documents**。`open_workbook` 默认 `readOnly:true`；修复前对它编辑后调 `wps_common_save`，Excel 在 `DisplayAlerts=false` 下把副本写到 `C:\Users\<用户>\Documents\<文件名>` 并回报成功（本轮 `output-safety` 首跑实际产生了 `Documents\book.xlsx`，确认时间戳后已删除）。桥新增 `Test-WpsTargetReadOnly` / `Get-WpsReadOnlyRefusal`：`save`、`closeWorkbook/closeDocument/closePresentation(save:true)` 遇只读目标明确拒绝并提示用 `readOnly:false` 重开或用 `save_as`；`close(save:false)` 仍可关且不落盘。
+- **`"false"` 字符串绕过布尔安全开关（P1-1）**：`mcp/src/server/arg-shape.ts` 改为 `boolean` 只收真正的 JSON 布尔（`"false"/"true"/0/1` 在注册层报「参数 X 的形状不对：需要 boolean」）；保留 `string↔number` 标量互换与 null 语义；`string/number` 声明收到 boolean 也报错。桥里 89 处 `[bool]$p.*` 全部替换为 `ConvertTo-WpsBool`（`"false"/"0"/"no"/"off"/空串` → false，数字 0 → false），覆盖 `openAfterExport`、`confirm`、`save`、`readOnly`、`createDirs` 等。`closeWorkbook/closeDocument/closePresentation` 桥侧默认 `$saveWanted` 由 true 改为 false，与工具层一致。
+- **`wps_execute_method` 失控（P1-2）**：`mcp/src/server/mcp-server.ts` 新增 `planExecuteMethodCall`：`method` 必须非空、合法桥 action 形状 `/^[A-Za-z][A-Za-z0-9_]*$/`，`__*` 在工具层直接拒绝（`__env/__validateParams/__shutdown` 到不了桥）；`params` 必须对象并复制合并；`appType` 仅对桥真实读取它的 `save/saveAs/convertToPDF/convertFormat` 映射（`wps→word、et→excel、wpp→ppt`，不覆盖显式 `params.appType`），`close*`/其他 action 忽略（避免 unknown parameter）；原始 `wpp` 仍传第三参保留 `set_active_target` 的 `presentationName` 注入；失败时正文仍是桥原始 JSON，另带结构化 `error`（空时中文兜底）/`partial`/`shortfalls`，使 `wps_batch` 失败项有 `error`；描述改写为「按桥 action 名转发」并写明边界；`mcp/src/spec/operations.ts` 内置条目同步。
+- **suspect 短超时饿死合法长动作（P1-4）**：`mcp/src/client/com-host.ts` 的 `timeoutFor` 对 `LONG_ACTIONS` 始终返回 `LONG_TIMEOUT_MS`（suspect 不缩短），非长动作仍用 15s suspect 快速失败；成功一次清 suspect 不变；超时文案说明「快速调用/非长动作」短超时、长动作仍用正常长超时。
+- **`save` 存到哪个应用不透明（P1-5）**：桥 `save` 返回 `data.app/name/path`；`wps_common_save` 正文回报实际应用（中文+键）、文件名、路径，未传 `appType` 时提醒多应用同开需显式指定；`save_as` 支持 `appType` 并在正文回报实际 app/路径/覆盖提示；`wps_convert_to_pdf` 把桥的 `openAfterExport`（`opened`/`failed: 原因`）与 `overwritten` 如实打印。README/SKILL 改掉「save 不告诉实际应用」「save_as 无 appType」等旧说法。
+- **`mail_merge` 假成功（P1-6）**：桥在行失败、零产出、单文档保存失败/覆盖被拒时 `Add-WpsShortfall`（`success:false`、`partial:true`、`shortfalls`、`error`）；单文档保存失败不再只记 warning 且带 `failed`/`saveFailure` 数据；`splitDir` 仍自动编号不覆盖。`wps_word_mail_merge` handler 重写：只有桥 `success===true` 且无失败行、无 `saveFailure`、非零产出、无 shortfalls 才称成功；否则正文以「邮件合并未完成（原因）」开头，列出 `written`、`files`、失败行（前 10 条）、`saveFailure`、shortfall 清单；前置失败仍清爽报错。`wps_word_mail_merge` 新增 `overwrite`。
+- **rows 校验**：`insertRows/deleteRows` 拒绝 `count<1`、`row/startRow<1`、`startRow+count-1>1048576`（不再 `0→1` 或反转范围）；TS handler `count` 仅 `undefined` 取默认 1（不再 `|| 1`）；schema 描述写明 ≥1。列操作未动（仍把 `count<1` 归 1）。
+- **surface/工具面**：`wps_excel_set_cell_format` 的 `format` 由 required 改为可选（`{range,bold:true}` 扁平参数可用；handler 合并逻辑保留）；PPT `wps_ppt_add_slide` enum 统一为 `title/titleContent/twoColumn/comparison/titleOnly/blank`、默认 `titleContent`；`wps_ppt_set_slide_layout` 同步 6 个 camelCase 并加 enum；桥 `setSlideLayout` 的 `twoColumn=3 / comparison=34` 与 `addSlide` 对齐；`wps_ppt_add_shape/add_textbox` 单位由「像素」更正为「磅（pt）」，引导用 `get_slide_info` 读双单位。
+- **`wps_status` 语义**：拆为 `hostReachable`（ping 成功）、`wpsRunning`（`getAppInfo` 成功）、`connected`（= `wpsRunning`，兼容字段，不再等于 ping 成功）、`hasActiveDocument`（检测到的那个应用是否至少开一份文档；`wpsRunning=false` 时 false；计数读不到则省略）、`appInfo`（Excel→Word→PPT 固定优先级找到的第一个已注册应用，不是前台活动窗口）；无 WPS 时只发 `ping,getAppInfo`，不调 `getOpen*`、不启动 WPS，`isError=false`。描述/spec/README/error-contract 同步。
+- **`compactDescription`（29/100 广告工具丢关键约束）**：`toolset.ts` 改为句/条目级抽取，默认 `max` 110→300；≤300 字符原样返回；>300 时首句必留、含硬约束关键词（默认/必须/上限/不可/注意/禁止/只读/覆盖/显式…）的句子/条目优先、开头段短句补回、尽量句号收尾；合并描述硬折行再切句。standard 广告面 60,330→**72,062 B（≈20,589 tokens）**，仍 <80,000；`wps_batch` 等关键约束全部保留（`test/mcp-runtime-rules.test.mjs` 逐条断言）。
+- **`wps_help` 检索**：评分加入工具名精确/前缀/子串权重、描述首句命中权重、token 权重；`scoreToolHelpMatchExpanded` 改为原文得分 + 0.6×最佳同义词扩展（不再 max 并列）；补常见中文动作/对象→英文词根同义词（保存→save、导出→export、格式→format、保护→protect/protection、修订→revision、新建→create/new、关闭→close 等）；同分排序改为 advertised 优先→工具名含查询词根→短名→字母序（不再 hidden-first）；`app` 过滤改用分组口径，`builtin`/`convert` 可查；`wps_help` 描述/schema/usage 同步。实测 `保存` 前 3 为 `wps_common_save`/`wps_common_save_as`/`wps_word_close_document`；`文档比较` 首条 `wps_word_compare_documents`；`限制编辑` 前 3 含 `wps_word_protect`。
+- **JSON 附注安全**：`tool-registry.ts` 的 warning/shortfall 判重改为先纯文本、再 `JSON.parse` 递归所有字符串/数组值；已承载（含引号/换行转义）时正文逐字节不改；JSON 对象缺说明时合并为 `warnings`/`shortfalls`/`partial`/`error`/`notes` 字段（shortfall 时把自带 `success:true` 翻 false）；JSON 数组/标量包 `{data,…,notes}`；纯文本仍按旧文案追加。`wps_batch` 信封保持合法 JSON，附注在顶层字段、不占单项 2000 字符截断。
+
+**文档/Skills**：主 `SKILL.md` 更新布尔严格、`save_as` 的 `overwrite/appType`、输出默认不覆盖、只读保存拒绝、`openAfterExport` 如实回报、未广告工具直接 `tools/call` 的事实口径；三份应用 SKILL 加安全默认摘要；`execution-contract.md` 更新保存/只读/覆盖/布尔/batch JSON；`error-contract.md` 更新标量口径、JSON 附注字段、wps_status 字段、suspect 长动作例外、覆盖/只读/逃生舱错误与断言位置；README/HANDOFF/AGENTS 同步数值与测试策略；AUDIT 追加 §8。**历史 FIXES 129 原文保留**，其「未修」状态由本条追加更新。
+
+**本轮验证**
+
+- `tsc -p mcp/tsconfig.json` 通过；`node scripts/run-static-tests.mjs` → **22/22 绿、749 项**（原 19/464；新增 `tool-schema-fixes` 102、`export-notes-safety` 53、`mcp-runtime-rules` 107；`arg-shape-nested` 19→36、`arg-shape-guard` 15→17、`watchdog` 15→19、`skill-quality` 132）；运行前后真实租约与 WPS 进程不变。
+- 真机（按 AGENTS 用 `run-tests.ps1 -Filter` 串行单文件）：共 **33 个直接相关 WPS 测试文件、1,145 项 PASS / 0 失败 / ORPHANS_LEFT=0**，覆盖所有本轮改过的 WPS 测试与新增 `output-safety` **28/28**；其中 `excel-coverage` 75、`ppt-coverage` 110、`word-common-coverage` 59、`word-longtail` 48、`destructive-guard` 53、`contract-gaps` 34、`close-safety` 36、`advertised-surface` 26、`error-contract` 21、`warning-channel` 14、`target-ambiguity` 20、`word-lifecycle` 18、`file-ops` 14 等全绿。`output-safety` 验证：save_as 默认拒绝/字节不变/overwrite 才写入、派生 PDF 保护、只读 save/close(save:true) 拒绝且原文件不变、close 默认不保存、rows 0/负数拒绝、export_notes 扩展名/覆盖、mail_merge 目标为已存在目录时失败+shortfall+保存失败文案。`arg-shape-guard.test.mjs` 在静态模式下的合法调用探针改为直接调纯校验器（不再把标量/SHEET 写进真实工作簿），新增布尔拒绝两条在注册层即拒。
+- 生成物重建：`spec/*.json`、`skills/*/reference.md`、`docs/tool-coverage.md`、`docs/param-contract.md`、`docs/current-numbers.md`、FIXES 索引；当前：广告面 **100 / 72,062 B（≈20,589 tokens）**、minimal 4 / 2,867 B、full 310 / 199,663 B；桥 action 304（带键表 302、桥参数键 1,157）；参数契约 **283 对**（A–D 均 0；不可静态解析 21、1 个 action 无键表）；FIXES 到 130。
+- 既有 WPS 测试的覆盖迁移：所有重复 `wps_common_save_as` 的回归调用改为显式 `overwrite:true`（25 个文件 44 处）；`word-longtail` 的首轮清理加入 `merge-single-out.docx` 且单文档合并传 `overwrite:true`；`word-common-coverage` 两次 `convert_format` 加 `overwrite:true`；`contract-gaps` 二次导出同 PNG 加 `overwrite:true`。这些改过的 WPS 文件本轮已全部单独复跑通过；其余未改的 WPS 文件未逐个复跑，提交前建议按 AGENTS 询问后跑整轮确认。
+- 现场清理：测试期间（19:09）直接单跑时启动的 7 个 WPS 进程（et/wpp/wps/wpscloudsvr，启动时间 19:09:16–21）由 `reap-wps.ps1 -Since '2026-12-20 19:00:00'` 窄范围回收；用户原本 11:43 启动的 `wps.exe`（PID 16488）未动。宿主已退出，留下的 `com-host.json` 为 `phase:idle` 的陈旧租约（下一次真实调用会按既有 stale 接管逻辑处理）。
+- **未执行**：整轮 WPS 回归（仅按 `-Filter` 串行单跑 33 个直接相关文件）、`gates:code`/`gates:release` 完整组（未提交工作树上 dist/spec diff 按设计不绿）、`gates:package`/`verify:package`、`accept-install`、`e2e`、发布；**未 commit/push/publish**。
+
+**遗留/风险**：① 发布断层与 DSH 0.3.0 真机验收仍未解；② `insert_columns/delete_columns` 的 count 仍归 1；`wps_help` `app` 默认每页 200 未改；隐藏工具仍可直接 `tools/call`（本轮只把文档改为如实说明，未强制拦截）；R13 测试政策、`prepublishOnly`/发布门禁硬化、80 场景评估等未动；③ `output-safety` 首跑暴露只读保存问题前，测试实际产生过一份 `C:\Users\qwer\Documents\book.xlsx`（已确认来源并删除）；其余只写 `test/.artifacts/` 与临时状态目录；④ `wps_status` 在 `getAppInfo` 后实例恰好退出的极小窗口可能触发一次新建查询（已设计为读不到就省略）；⑤ 新 JSON 附注字段是模型可见契约（`notes` 数组 + `warnings/shortfalls/partial/error`），需在后续版本保持。
+
+---
+
+## 131. 设计评审落地（2026-12-22）：契约单一事实源、目标绑定/写前守卫、日志脱敏、运行时安全/结构化、门禁与文档收敛
+
+**触发**：用户 2026-12-22 要求「检查整体设计中需要优化的地方」并给出建议；随后批准「完成 1–7，全部按你的建议来」。第 8 项（工具面调整 / `wps_batch forEach` 批量编排）按建议**未做**；310 工具 / 100 广告面未增删。全部改动仍在未提交工作区，未 commit/push/publish。
+
+### 1. 日志脱敏 + 轮转（`mcp/src/utils/logger.ts`）
+
+- `logRequest` 在 info 级只写 `[REQUEST] <action>` + 顶层键名 + 每键类型/长度摘要，**不写参数值**；`password/secret/token/credential/apiKey/中文密码口令密钥令牌凭证` 等敏感键只输出 `[REDACTED]`，不读取值、不记类型/长度。`passThrough`/`author` 等不误伤。
+- 通用 winston format 对 `logger.debug` 的 args、error 等全部 meta 清洗：字符串默认截 120（error 500 / stack 2000 / message 1000）、敏感键 mask、数组 ≤20 / 对象键 ≤40 / 深度 ≤4、循环引用/Error/Date/Buffer/bigint/function 有界化；不修改调用方对象。正文/响应 data 只在 `LOG_LEVEL=debug` 或显式 opt-in 时记录，且同样清洗。
+- `error.log`/`combined.log` 均 `maxsize=8MB`、`maxFiles=5`。实测旧日志 `combined.log` 388.5 MB / `error.log` 7.4 MB；旧文件不会自动删除，下一次写入触发轮转后按 8MB×5 上限滚动（如需立即释放空间由用户自行清理旧日志）。`traceCall` 原有 action+键名 trace 保留。
+- 验证：新增 `test/logging-safety.test.mjs`（80 项；临时 HOME 下用真实 dist 验证 info 无正文/密码、debug 只落脱敏截断值、getter 不被读取、轮转配置、循环/大对象/入参不变）。
+
+### 2. 契约单一事实源 + 两个动态键 action 闭集 + AST 抽取
+
+- **真源归位**：TS `ToolDefinition` 是 schema/描述的**唯一真源**；`mcp/src/spec/operations.ts` 从 8,548 行 / 277 KB 旧格式瘦身为 **338 行 / 33.6 KB** 拓扑（`tool/action/app/effect/engine/localParams/containers/aliases/sentKeys`），不再保存 summary/params/required/advertised 副本。`gen-tool-surface.mjs` 改为启动 full 模式 MCP 取 live `tools/list`（含 5 builtin）作为定义源；`advertised.json` 从 `toolset.js` 的 `STANDARD_TOOLS+FACADE_TOOLS` 推导；`signatures.json` 从 live schema+effect 生成；新增 `spec/advertised-descriptions.json`（100 条 standard 面实际模型可见的 compact 描述快照）与 `spec/param-extra-keys.json`。
+- **漂移修复**：旧 ops 与活定义有约 63 个工具不一致（62 描述/19 参数键/10 required），`wps_ppt_export_notes` 旧条目还写 `action:null, engine:local`、缺 `overwrite`；本轮全部归零，`spec-reproduction` 新增 live↔拓扑一一对应、AST action↔拓扑、schema 参数覆盖（930 sent / 27 local / 6 containers）、annotations、compact 快照==live standard、action-keys⊆host 等断言（**33 项**）。新增 `test/contract-drift.test.mjs`（**29 项**；含 ops↔live、unparsed 账、两个闭集 action 的 `__validateParams` 与真实 host guard 未知键拒绝；temp state/私有 mutex，不触 WPS）。
+- **两个动态键 action 收口**：`aliases.ts` 新增 `extraActionKeys`：`setCellFormat` 12 个扁平键（`format` 容器属性同集）、`setThemeColors` 12 个槽位；`dynamicParamActions={}`；`build-host-actions.ps1` 读 `spec/param-extra-keys.json` 把二者并入 accepted 键表（host 304 个 action 全有键表、dynamic=0）；`param-contract` 修正“无键表 action”为全量工具/动作并集口径（0），D 只计 bridge 非空；最终 A=B=C=D=0、unparsed=1（纯本地 `wps_word_proofread_basic`）、passThrough=16、action-keys=302 actions / 941 keys、host 参数键 1,185、untooled=2。`setCellFormat` 15 键（range/sheet/format+12）、`setThemeColors` 13 键（12 槽位+presentationName）。
+- **AST 替代正则**：`scripts/lib/tool-action-map.mjs` 用 TypeScript 编译器 API 解析 handler：对象字面量、变量初始化/后续赋值、`Object.entries({...})` 循环、条件并集、rest 解构、`args`/`params` 透传（16 个 passThrough）、client helper（`invokeAction`/`executeMethod`）。不再受 300 字符泛型窗口/注释正则陷阱影响；`unparsed` 从 21 降到 1。
+- **新发现并修复**：AST 发现 `wps_excel_update_chart` handler 发送 `chartTypeName` 但桥 `updateChart` 只读 `$p.chartType`（无消费者）；删除该赋值（`chartType` 仍经 `CHART_TYPE_MAP` 传给桥）。
+- **effect 审计**：修正 19 个误分类（read←proofread_basic/generate_formula/ping/wire_check/help/get_open_*3；write←add_list_row/resize/set_list_object_totals/update_list_object/excel_find_replace/word_find_replace；delete←reset_page_breaks/unlist_list_object；export←export_notes/embed_fonts/export_pdf）；最终 write 195 / read 60 / lifecycle 23 / delete 26 / export 6。`wps_excel_evaluate_formula` 保持 read（不落盘；桥 scratch-cell 回退为既有实现）。
+- `extract-spec.mjs` 降为 bootstrap 草稿（瘦身格式、保留已有策展字段、不入任何门禁）；`docs/param-contract.md`、`docs/tool-coverage.md`、`spec/*.json`、`mcp/dist/**` 重生成。`test/spec-reproduction` 的 `readButNotSent` 现为信息项 244（helper/alias/嵌套/旧名，未裁剪）。
+
+### 3. 会话级目标绑定 + 写前 `TARGET_MISMATCH` 守卫 + open 回显
+
+- `mcp/src/client/wps-client.ts` 维护 `targetBindings {word?,excel?,ppt?}`（按 Name；导出 `getTargetBindings`/`setTargetBinding` 及纯函数 `appFromAppType`/`appFromLifecycleMethod`/`isTargetGuardBypass`/`targetInjectionFor`/`nextBindingsAfter`）。`open*/switch*/create*` 成功用 `data.name`（或 data.path/params.path basename）跟绑；`saveAs`/`convertFormat` 用响应 `data.appType/data.app`（或调用方 appType）+ `data.path/outputPath/name` 更新；`close*` 仅 `data.closed===绑定` 时清除；失败不动。隐式换活动对象也跟绑：`compareDocuments`、`createLabelSheet`、`createEnvelope`、`importCsv`、单文档 `mailMerge`（即使 shortfall/`success:false` 也跟）、`splitDir` 清除 Word 绑定；`createPresentation` 无名字时补一次只读 `getActivePresentation`。
+- 客户端对“该 app 有绑定且 action 不是 9 个 open/switch/create”的调用注入内部 `__targetApp/__targetName`；host 在转 JSON/派发前取出并移除，用只读 `Get-WpsAppRegistered` 取实例、比较 `ActiveWorkbook/ActiveDocument/ActivePresentation.Name`；不一致/无活动对象 → 直接 `TARGET_MISMATCH：…`（含活动名、锁定名、动作、对应 `switch_*` 下一步；`errorType='TARGET_MISMATCH'`；不执行、不改文件、不置 busy）。`close*` 不豁免。原有 Excel `getRangeData/setRangeData` 等直调 `invokeAction` 的 client helper 已统一改走 `executeMethod` 带 appType，否则会绕过守卫。
+- PPT：`pptTargetName` 与 `targetBindings.ppt` 同步（open/switch/create/saveAs/convertFormat/closePresentation 成功都跟随；clear/关绑定目标清空）；`presentationName` 只注入桥键表接受它的 83 个 PPT 动作（跳过 open/switch/create/close/getOpenPresentations/endSlideShow/save/saveAs/getAppInfo）。`set_active_target(P1)` 后若 P1 非活动，后续 PPT 动作先被守卫拦并提示先 `switch_presentation`；open/create 另一份后锁随绑定移动。
+- `open_workbook/open_document/open_presentation` 成功文案末尾回显 `生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）` / `生效模式：可写（readOnly:false）`；默认值不变。
+- 验证：`test/target-binding-unit.test.mjs` **121 项**（纯函数 + 真实 host 主循环/桩 actions 的协议测试，含 9 bypass、close 不豁免、三应用文案、别名 et/wps/wpp）；`test/target-binding.test.mjs`（WPS 真机单文件）**72 项**：Excel 活动 B/绑定 A 时写被拒且 A/B 未改、switch 回 A 后只落 A、raw close 拒绝且 B 未关、关非绑定保留绑定、关绑定清除；Word 与 PPT 同样覆盖（PPT 含 `set_active_target(P1)→create P2` 跟绑与外部切回 P1 被拦）。结束后仅回收本次测试启动的 WPS 进程，保留用户既有进程。
+- **集成回归发现并修复 2 处真实边界**（core tier 首跑抓到）：① Word `wps_convert_format` 的 `SaveAs(PDF)` 不改变活动文档名（仍是 `wordcov.docx`），绑定不能跟到 PDF → `nextBindingsAfter` 仅对 Excel/PPT 的 `convertFormat` 更新绑定，Word 保持原绑定（单测补 121 项）；② WPS Word `Documents.Open` 可能让旧文档仍在前台，`openDocument` 后显式 `$docItem.Activate()`（失败则 warning，后续写入由守卫 fail-closed）。修后 `word-common-coverage` **59/59**、`word-longtail` **48/48**，core 33 文件复跑全绿。
+- **已知缺口（如实写入 error-contract/SKILL/安全卡）**：`save`/`save_as` 不传 `appType` 时调用前推不出 app，本身不带守卫；raw `wps_execute_method` 调非生命周期且无 appType 的动作也不守卫；多应用同开请显式传 `appType`。守卫按 Name 比较，不解决同名不同路径；WPS 手工改活动对象/焦点漂移由守卫拦截而非自动切回。
+
+### 4. 写策略门禁 / 输出根 / annotations / capability
+
+- **写策略**：`mcp/scripts/wps-com.ps1` 的 `Get-WpsOverwriteGuard` 增加可选 `WPS_OFFICE_OUTPUT_ROOTS`（`;`/`,` 分隔、去引号、根内展开 `%VAR%`、`GetFullPath` 归一；仅接受绝对路径；路径段判定 `C:\out` 不匹配 `C:\out-evil`；`..`/段尾点空格段拒绝；overwrite:true 不能绕过；空配置 fail-closed；未设置行为不变）。**不约束**原地 `.Save()`（受只读拒绝约束）、`mailMerge splitDir`（自动编号）、`compressImages` `%TEMP%` 临时 jpg、内部 `owned-apps.json`；仅词法归一，不解析 symlink/junction/8.3 短名。
+- `export-notes.ts`：保留 `.md/.txt` 白名单、默认拒绝覆盖；新增同一输出根校验（先于 exists/overwrite）；`overwrite:true` 走同目录 `wx` 临时文件 + `renameSync` 原子替换，失败清理 temp、原目标不动；非覆盖仍 `wx`。
+- 新增 `test/write-policy-gate.test.mjs`（**101 项**）：词法扫描桥 31 个写站点（24 输出写 + 6 原地 `.Save()` + 1 内部状态），要求同 action 之前/同标签/路径变量一致的覆盖守卫或只读拒绝，白名单 3 项（mailMerge 自动编号、compressImages 临时 jpg、owned-apps 状态）各须证据仍在；扫描 `mcp/src/**` 全部 FS 变更允许名单（仅 export-notes 与 wps-client opt-in trace）；文案 parity；变异负测 10/10 红。`export-notes-safety` 扩到 **92 项**（原子覆盖/失败清理/roots 边界/文案）。`silent-catch` ledger 更新：host 新增 3 个 best-effort catch 已登记，桥 2 处改为非空 fallback（39/39、10/10）。
+- **annotations**：`mcp/src/spec/annotations.ts` 的 `annotationsFor(effect, toolName)` 最小化输出：read→`{readOnlyHint:true,destructiveHint:false}`；delete→`{destructiveHint:true}`；write/lifecycle/export→`{destructiveHint:false}`；`wps_call`/`wps_batch`/`wps_execute_method`→`{destructiveHint:true}`（通用派发器可到 delete）。tools/list、`wps_help {tool}`、`spec/tool-definitions.json` 同源；standard 面含 annotations 后 **77,225 B**（<80,000，余 2,775；≈22,064 tokens）；full 214,602 B；minimal 3,264 B。
+- **capability**：`WPS_OFFICE_CAPABILITY=readonly|standard|full`（默认 standard；空/无效按 standard，`wps_status.capabilityNote` 提示）。readonly 只放行 effect=read 工具（+ 始终 `wps_status`/`wps_help`）；`wps_call`/`wps_batch` 外层放行、内层经 `registry.callTool` 递归裁决；`wps_execute_method` 按 action→effect（仅 bridge op；同 action 多工具取最严格）只放行 read，未知/缺失/`__*` 拒绝。`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1` 任何模式均拒绝。拒绝为普通 `ToolCallResult`（`success:false/isError:true/errorCode` 同码，文案含模式/工具/动作/下一步）。默认行为不变。
+- 新增 `mcp/src/server/capability.ts`；`test/runtime-contract.test.mjs` **184 项**覆盖纯函数/信封/码表/能力门/桩宿主四模式/annotations/help 完整性等。
+
+### 5. 脏树可用门禁 + 共享 harness + 风险分层 + 轻量评测
+
+- **门禁**：`scripts/run-gates.mjs` 不再用 `git diff` 对账；生成步骤前后对目标做递归 sha256 快照，相邻 diff 步骤只对生成器实际改写/新增/删除的文件失败；`self-test` 9/9（同字节通过、改写/新增/删除/二进制、人为改坏检测、失败文案）。顺序：tsc → dist-diff → tool-surface → spec-diff → build-host → host-diff → skill-tools-check →(release: skill-tools→skills-diff)→ tool-coverage → coverage-diff → lint → fixes-index-check → verify-static → param-contract-check → param-contract → param-contract-diff → spec-reproduction → test-static → verify-package → numbers-check。分组：docs 2 / verify 7 / **quick 8**（verify + test-static）/ code 15 / bridge 17 / package 16 / release 19；`npm run gates:quick` 已加 `package.json`。`gates:verify` 仍不写仓库；`docs` 组移出 `fixes-index-check`（只 lint+numbers）。
+- **共享 harness**：`test/lib/harness.mjs` 新增通用 `request(method, params, ms)` 并暴露 `ready`，`call()` 经 `request`；`tool-schema-fixes.test.mjs` 迁移为 `startServer + request('tools/list') + createReport` 样板。新增 `test/harness-usage-gate.test.mjs`（12 项）：45 个 legacy inline MCP + 1 个 frame-paste（`host-lease`）白名单只减不增，新测试必须用 harness；迁移后条目须移除，否则 FAIL。
+- **风险分层**：新增 `scripts/lib/regression-tiers.mjs` 唯一来源：`smoke` 8 文件（open-safety、close-safety、destructive-guard、error-wording、honest-reporting、target-identity、target-binding、excel-contract-fixes）、`core` 33 文件（smoke + 25 个本轮/桥/三应用回归）、`full` 动态全部 77；`run-tests.ps1 -Tier smoke|core|full`（先 tier 后 Filter；`-Static` 忽略 tier；`full`/整轮才写 summary/baseline；`-Tier full -Filter` 仍子集不写）。`suggest-regression.mjs` 读 `git diff --name-only HEAD` + untracked 或 `--paths`，按映射给建议（桥/host→core；单工具→域；docs→none+gates:docs；静态测试→gates:quick；直接测试→node test/...；只建议，不改授权）。
+- **`-Static`/baseline/summary**：`run-tests.ps1 -Static` 直接按 `STATIC_TESTS` 完整路径（含 `test/skilleval/benchmark80.mjs`；不再漏），且与 `run-static-tests.mjs` 一致使用临时 state dir + 私有互斥量 + `WPS_OFFICE_STATIC=1`；`-Static -Filter` 按叶名过滤。整轮 `fail=0` 时 baseline 自动“只升不降”（`max`；`autoRaise:false` 保留手工值）；本机真实 baseline 仍 51/1283，待下次真实整轮自动抬到 77 文件/实测断言数（不猜数）。`test/summary.json` 未动（仍 2026-10-21 的 65 文件/1841 项）；`gen-numbers` 发现与当前 77 个测试文件不一致时 warning（stderr + 本机 numbers-report），不 fail；`EXPECTED_CLAIMS` 改为声明式：README badge 2 条（advertised 100/registered 310），任意 expected 正则未命中即 `CLAIM MISSING` 非零（`--selftest` 3/3）；README/HANDOFF 其余运行期数字已删除，统一指向 current-numbers/命令。
+- **静态测试**：登记 7 个新静态测试（contract-drift、logging-safety、write-policy-gate、runtime-contract、target-binding-unit、harness-usage-gate、eval-smoke-static），清单 22→**29 项**；`run-static-tests` **29/29 绿、1,430 项**（含 `spec-reproduction` 33 项单独，合计 1,463）；`skill-quality` 182 项。`run-gates quick` 8 步约 39s、`gates:code` 15 步约 42s（本机）。
+- **轻量 smoke 评测**：新增 `test/skilleval/smoke-scenarios.mjs`（8 个 ready 场景：word-new-save、two-word-target、keep-original、excel-row-formulas、ppt-blank-title、write-timeout、dirty-save-close、partial-failure；43 断言 = 原 22 + 追加 21；未选 6 个 ready 逐条写理由，选中+未选=14 个 ready）、`smoke.mjs`（`--dry-run`/`--print-commands`/`--verify`/`--record`/`--workdir`；无产物→NOT RUN/exit 2，不假通过；passed/failed/incomplete/not-run；fixtureHash/checks/tokens 小 JSON）、`docs/eval/README.md` + `summary.schema.json`；`verify.mjs` 加向后兼容 `--extra-check <spec>`（可重复，默认行为不变）。**本轮未跑真实模型/未读 `DEEPSEEK_API_KEY`**；只做 dry-run、离线 verify（旧 D1 产物 8/8、43/43 复核，非新跑）与 `test/eval-smoke-static.test.mjs`（65 项）。80 场景仍是评估目录（全部 ready:false/无 runner），`benchmark80` 仅结构自检。
+
+### 6. structuredContent + 稳定错误码
+
+- `CallTool` 在 `content`/`isError` 之外新增 `structuredContent`：`{ok,status:'ok'|'partial'|'failed', error?:{code,message,retryable,stateUnknown?}, warnings?, shortfalls?, partial?, data?}`；`content`/`isError` 语义不变；`data` 仅当 `content[0].text` 是合法 JSON 对象（JSON 类结果线上约 2× 载荷，按设计）。`tool-registry` 统一补 `errorCode`；shortfall→`SHORTFALL`；fault timeout→`TIMEOUT`；`warnings` 挂到结果。
+- 20 个错误码（顺序即匹配优先）：`CAPABILITY_DENIED`、`EXECUTE_METHOD_DISABLED`、`SHORTFALL`、`OUTPUT_PATH_DENIED`、`OVERWRITE_EXISTS`、`READONLY_TARGET`、`TARGET_MISMATCH`、`LEASE_BUSY`、`HOST_EXITED`、`TIMEOUT`、`STATE_UNKNOWN`、`APP_NOT_RUNNING`、`NO_ACTIVE_WORKBOOK`、`NO_ACTIVE_DOCUMENT`、`NO_ACTIVE_PRESENTATION`、`PARAM_UNKNOWN`、`INVALID_PARAMS`、`UNKNOWN_TOOL`、`UNSUPPORTED`、`INTERNAL`；`retryable:true` 仅 TIMEOUT/STATE_UNKNOWN/LEASE_BUSY/HOST_EXITED；`stateUnknown` 仅 TIMEOUT/STATE_UNKNOWN。直调未知工具仍 JSON-RPC `-32601` 原文，`error.data={code:'UNKNOWN_TOOL',tool,structuredContent}`；经 `wps_call`/`wps_batch`/`wps_help` 走 isError+code。
+- `wps_batch` 每项 `results[].code`：成功 `'OK'`、失败内层 errorCode/映射、无效/门面项 `'UNKNOWN_TOOL'`；`error` 仍字符串；整体 `success:true`（批处理跑完）→ envelope `ok:true/status:'ok'`（data.status 可 partial/failed）。`wps_execute_method` 失败保留 error/partial/shortfalls 并映射 code；`wps_status`/`wps_help` JSON 作 data。
+- 新增 `mcp/src/server/result-envelope.ts`；文档见 `docs/error-contract.md` §1a。
+
+### 7. help / status / 文档 / Skills 收敛
+
+- **`wps_help`**：`{app}` 无 query/显式 limit 默认 **30** 条/页；query 默认前 **8** 条；摘要 **≤40 字**（长描述必带 `…`；排序/匹配仍用完整描述）；显式 `limit` 1–500 生效；`{app,query}` 先 app 过滤再搜；保留旧字段并加 `total`/`returned`，截断给 `hint`；概览加 `capability`；`{tool}` 返回完整 description+inputSchema+annotations；描述写明 app+query 可组合、已广告直接调、未广告 `wps_call`。`HELP_SCENARIOS` 跨应用 tools 更新为直达工具，新增完整性静态断言（工具已注册、recipe 存在）；三条排序目标（保存/文档比较/限制编辑）仍达标。
+- **`wps_status`**：描述改为「体检：开场一次即可（可选）…之后以身份读回为准」；新增 `targetBindings`（`{}`/`{ppt:'deck.pptx'}`）、`capability`、`executeMethodDisabled`（仅无效能力值时有 `capabilityNote`）；既有字段保留。
+- **Skills**：新增 `skills/_shared/safety-card.md`（3,641 B / 14 行）为共享安全卡唯一手写源，`gen-skill-tools.mjs` 注入四个 SKILL 的 `GENERATED:safety` 块（单独加载自包含），删除重复手写安全段；旧 `recipes/scenario-playbook.md`（13.8 KB，≥12 条无工具结论已过时）归档到 `docs/archive/scenario-playbook.md`（15,151 B，加历史头），旧路径留 881 B stub 指向归档+`wps_help`；office-next 不再宣传「80 个真实任务配方」。`skills/**` 22→23 md、170,797→**181,396 B**（安全卡 ×4 约 +14.5 KB，playbook 省 12.9 KB）；4 个 SKILL 43,201→57,729 B。修正 `replace_range`/`enableTrackChanges` 文案冲突（普通替换不要求先开修订；仅留痕时开）；`wps_status` 三处口径统一；`mail_merge` 按当前桥事实写（缺占位符/替换失败是 warning，行失败/零产出/保存失败才是 shortfall/partial）；页面设置顺序、set_font 空范围 shortfall、画布单位、fill-template 模板保护路线、batch appType 字面量等同步。`skill-quality` 132→**182 项**：新增共享安全卡源/四份逐字/≤24 行/位于 §1 前/仅门面工具名断言；72 个 fenced 示例 schema 驱动校验（未知顶层键、required、enum、直接调用必须已广告、`wps_call` 外层+嵌套 args）；修掉 10 处 wps_call-only 直调，例外清单为空；负测 7 类违规 + 改坏 safety 块均能抓。
+- **文档**：新增 `docs/README.md`（四层：规范=AGENTS；现状=HANDOFF+current-numbers；契约=error-contract/param-contract/destructive-operations；历史/冻结=FIXES/CHANGELOG/release-records/AUDIT/scenario-review/旧评测/archive；24 行状态表+阅读顺序）。AUDIT-2026-12-19、scenario-review×2 顶部加历史快照头（正文未改）；`skill-evaluation.md` 正名 80 场景目录/未执行+旧 D1 95 工具面+本轮 smoke 说明；`README.md`/`HANDOFF.md` 去运行期数字（仅 README badge 100/310 保留为 claim），改链接 current-numbers/命令；HANDOFF §4 重写（TS 定义唯一真源→瘦身拓扑→AST→闭集→生成物→7 步手工顺序→extract-spec 仅 bootstrap）；README/HANDOFF 规则段只链 AGENTS；`error-contract.md` 增 §1a（信封/20 码/能力边界/目标绑定/OUTPUT_ROOTS/日志脱敏边界）、§1e help/status、§2 batch code；`release-checklist.md` 去硬编码、补 quick/Tier；`CHANGELOG.md` Unreleased 顶部加 2026-12-22 更正注（80 场景正名、playbook 归档、FIXES 131）；`test/skilleval/scenarios.mjs` 的「应用 SKILL 保留协议短摘要」note 更正为共享安全卡已注入四个 SKILL。
+
+### 未做 / 已知边界（如实保留）
+
+- 第 8 项未做：工具数/广告面维持 310/100（standard 仅余 2,775 B 预算）；不合并/重命名工具、不做 `wps_batch forEach`/垂直任务工具。
+- 高风险动作 opt-in `dryRun` 未做（仅保留现有 overwrite/readOnly/confirm；通用两阶段确认/幂等 token/撤销承诺不做）。
+- 目标守卫缺口见 §3；`WPS_OFFICE_OUTPUT_ROOTS` 不约束原地保存/自动编号/临时文件/内部状态；日志脱敏按 key 名，不做任意字符串内嵌 `password=...` 正则脱敏；旧超大日志不自动删除。
+- 评测：本轮未跑真实模型；`rounds.mjs --reverify`/`_summary` 仍只按原场景 checks，smoke 追加断言以 `smoke.mjs --verify` 为准。
+- 未执行：WPS 整轮、`e2e`、`accept-install`、真实模型轮次、发布；未 commit/push/publish。`gates:release` 已含 `verify:package`（打包冒烟 11 项）。
+
+### 本轮验证（最终集成）
+
+- `tsc -p mcp/tsconfig.json` exit 0；`gen-tool-surface`/`build-host-actions.ps1`/`gen-tool-coverage`/`param-contract`/`gen-skill-tools`/`gen-fixes-index`/`gen-numbers` 全部 exit 0；`gen-skill-tools --check`、`param-contract --check`、`gen-numbers --check`、`gen-fixes-index --check` 通过。
+- `test/spec-reproduction.test.mjs` **33/33**；`test/contract-drift.test.mjs` **29/29**；`test/runtime-contract.test.mjs` **184/184**；`test/target-binding-unit.test.mjs` **121/121**；`test/target-binding.test.mjs`（WPS 真机）**72/72**；`test/logging-safety` **80**；`test/write-policy-gate` **101**；`test/export-notes-safety` **92**；`test/skill-quality` **182**；`test/eval-smoke-static` **65**；`run-static-tests` **29/29、1,430 项**；`run-gates quick` 8 步绿（约 39s）；`gates:code` 15 步绿（约 42s）；`run-gates self-test` 9/9；`gates:release` **19 步绿（约 66s；含 verify:package 11 项、静态 29/29、lint 0 violations、claims 2）**。
+- WPS 真机（`run-tests.ps1 -Tier`，串行子集，不写 summary/baseline）：`smoke` **8 文件 / 304 PASS / 0 FAIL / ORPHANS_LEFT=0**；`core` **33 文件 / 949 PASS / 0 FAIL / ORPHANS_LEFT=0**（修完 `word-common-coverage`、`word-longtail` 两处边界后复跑）；`error-wording` 改为 32 项（`__*` 在工具层被拒的单测 + 普通未知 action 仍走桥三段式）；结束后用 `reap-wps.ps1 -Since '2026-12-22 23:44:00'` 仅回收本轮 core 首跑遗留的 7 个测试进程，保留用户 22:22 启动的 `wps.exe`。未跑整轮/e2e/accept-install。
+- 文档/数字：`docs/current-numbers.md` 重生成（advertised 100/310、standard **77,225 B ≈22,064 tokens**、full 214,602、minimal 3,264、桥 action 304/键表 304/参数键 1,185/action-keys 302、测试文件 77、README badge 2 claims）；`docs/param-contract.md`（310 tools/304 checked/16 passThrough/A–D 0/unvalidated 0/unparsed 1）、`docs/tool-coverage.md`（310/0 untested/6 no-action）重生成；`gates:docs` 绿（lint 0 violations、claims 2）。
+
+### 132. D1 字节预算 80,000 → 120,000（2026-12-25，用户决定）
+
+- 用户决定：`standard` 广告面的 schema 字节上限由 **80,000 → 120,000 字节**；工具位上限保持 **120** 不变，`minimal` / `full` 档不设预算上限、行为不变。
+- 已同步：`scripts/verify.mjs` 的 `BUDGET`（`{ maxTools: 120, maxSchemaBytes: 120000 }`）、`test/advertised-surface.test.mjs`、`test/mcp-runtime-rules.test.mjs`、`test/runtime-contract.test.mjs`、`test/skilleval/plan-ad-surface.mjs`、`test/skilleval/README.md`、`mcp/src/server/toolset.ts` 与 `mcp/src/spec/annotations.ts` 的注释、`README.md`、`docs/HANDOFF.md` 的当前预算条目、`CHANGELOG.md` 顶部预算更正注；FIXES 121/125 等历史读数保留不改。
+- 现值不变（放宽上限、不新增工具）：真实 `tools/list` 为 standard 100 工具 / **77,225 字节**（≈22,064 tokens），余 **20 个工具位 / 42,775 字节**；minimal 4 / 3,264 字节、full 310 / 214,602 字节。
+- 验证：`npm run gates:code` 全绿（含 tsc 重建 `mcp/dist`、预算门禁、数字对账）；未跑真机整轮 / 真实模型轮次（按 AGENTS §1 不需要，且未获授权）。
+
+### 133. DSH 0.4.0-alpha.1 兼容性更新 + MCP 行加载竞态与 Node 候选顺序修复（2026-12-25）
+
+- **背景**：DSH 桌面版已升级到 `0.4.0-alpha.1`（npm `alpha` 标签；`latest` 仍 `0.3.0-rc.4`、`next` 为 `0.3.0-rc.5`）。2026-12-25 只读核对：0.4.0 的 `evaluatePluginCompatibility()` 对真实 `package.json` 返回 ADMITTED（无 `engines.dsh` / dsh peer）；`app-boot` 能解析真实 `cordis.patch.yml` 为 2 条 insert 行；`dsh-mcp-client` 的 `StdioSchema` 接受全部配置键（`toolLoading` 默认仍 `eager`）；`dsh-skill` 仍接受插件 4 个技能的注册字段；用 0.4.0 自带 `@modelcontextprotocol/client 2.2.0` 直连 `mcp/dist/index.js` 握手成功（522 ms、`tools/list=100`、本地 `wps_help` 成功）。升级指南 `v0.3.0-rc.4`（13 条）+ `v0.4.0-alpha.1`（11 条）无一条命中插件使用的接口面。未做真机安装/e2e。
+- **修复 1（同组条目并发创建的竞态）**：`plugin.js` 导出 `runtimeServiceName = 'wpsOfficeNextRuntime'`，`apply()` 先 `ctx.provide(runtimeServiceName, runtime)` 再注册技能；`runtime` 携带 `nodeExecutable` / `mcpEntry` / `hostScript` / `cwd`。`cordis.patch.yml` 的 `mcp-wps-office-next` 行加 `inject: [wpsOfficeNextRuntime]`，`command` / `args` / `cwd` / `env.WPS_OFFICE_HOST_SCRIPT` 改为读取该服务，不再读 `process.env.WPS_OFFICE_MCP_NODE/ENTRY/CWD`，也不再依赖两行谁先被 Loader 创建。`plugin.js` 顶层仍发布 `WPS_OFFICE_*` 环境变量（子进程/外部工具兼容），已不影响补丁求值；`WPS_OFFICE_HOST_SCRIPT` 由 MCP 行显式传入，不再受宿主环境旧值影响。
+- **修复 2（Node 候选顺序）**：`scripts/lib/mcp-node.mjs` 候选改为 `WPS_OFFICE_MCP_NODE` → `DSH_PRIMARY_RUNTIME/dependencies/node/bin/node.exe` → `%DSH_HOME%\dsh-runtimes\dsh-primary-runtime\...`（缺省 `~/.dsh/...`）→ `process.execPath`，仍逐个 `existsSync`。`DSH_PRIMARY_RUNTIME` 由桌面宿主设为其随安装发布的 `resources/runtime/primary-runtime`（`dsh-desktop-host/lib/index.js`），本机实测选中官方运行时 Node 24.22.3，`runtime.json` 的 `desktopVersion=0.4.0-alpha.1`。
+- **测试**：`test/plugin.test.mjs` 的 ctx 桩加 `provide`，断言服务与路径；`test/mcp-node.test.mjs` 断言补丁 inject / 服务表达式、不再读 env、候选顺序；`test/install-selfcheck.test.mjs` 把“plugin 行在前”改为“MCP 行 inject 运行时服务”，并断言 doctor 打出新的 `mcp wiring` 行；`scripts/doctor.mjs` 增加该接线自检（缺 inject 或 command 不读服务即 ERROR）。
+- **验证**：三个相关静态测试通过（`plugin.test.mjs` 45/45、`mcp-node.test.mjs` 22/22、`install-selfcheck.test.mjs` 7/7）；用 0.4.0-alpha.1 真实 Cordis+Loader 探针：skills 服务未提供时消费行不 apply；提供后 `plugin.js` 注册 4 个技能并给出 `wpsOfficeNextRuntime`，MCP 形状的消费行才读到服务配置，`!!js` 全部解析为存在的绝对路径（`command`、`args[0]`、`cwd`、`WPS_OFFICE_HOST_SCRIPT`）；`npm run gates:quick` 全绿（8 步、静态测试 29/29 文件，约 38.5 s）。未跑真机整轮 / 真实模型轮次 / `accept-install` / `e2e`。
+- **文档**：README（环境要求 DSH/Node 行、Desktop Node 解析顺序、doctor 示例）与 HANDOFF §8/§9 更新到 `0.4.0-alpha.1` 的静态+探针状态；历史审计快照与 FIXES 129 旧读数保留。

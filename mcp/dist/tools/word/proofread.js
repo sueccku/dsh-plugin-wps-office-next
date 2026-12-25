@@ -21,7 +21,7 @@ const wps_1 = require("../../types/wps");
 exports.enableTrackChangesDefinition = {
     name: 'wps_word_enable_track_changes',
     description: `开启或关闭Word文档的修订模式（Track Changes）。
-在执行校对修改前必须先开启修订模式，确保所有修改可追溯。
+只在需要留痕/修订时开启；普通编辑、替换和校对不要求先开启。开启后后续修改会被跟踪记录。
 
 使用场景：
 - "开始校对，开启修订模式"
@@ -134,7 +134,7 @@ exports.replaceRangeDefinition = {
 - 精确替换某一段落中的文本
 - 在已知字符起止位置时替换内容
 
-注意：请先调用 wps_word_enable_track_changes 开启修订模式。`,
+注意：普通替换不要求先开修订；只有需要留痕/修订时才先开启 wps_word_enable_track_changes。`,
     category: tools_1.ToolCategory.DOCUMENT,
     inputSchema: {
         type: 'object',

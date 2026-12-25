@@ -62,8 +62,8 @@ wps_excel_set_chart_labels {title:"各部门金额", categoryAxisTitle:"部门",
 wps_excel_set_sheet_page_setup {sheet:"汇总", orientation:"landscape", fitToPagesWide:1}
 wps_excel_set_sheet_print_titles {sheet:"汇总", printTitleRows:"$1:$1"}
 wps_excel_set_sheet_header_footer {sheet:"汇总", centerFooter:"第 &P 页 / 共 &N 页"}
-wps_excel_set_print_area {sheet:"汇总", range:"A1:H60"}
-wps_common_save
+wps_call {tool:"wps_excel_set_print_area", args:{sheet:"汇总", range:"A1:H60"}}
+wps_common_save {appType:"excel"}
 wps_convert_to_pdf {appType:"excel", outputPath:"...\\汇总.pdf"}
 ```
 

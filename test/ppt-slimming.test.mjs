@@ -72,7 +72,7 @@ check('animation without shape or preset is rejected', !ok(animNothing) && textO
 
 // ---- 独立 oracle：以磁盘上的 pptx 为准 ----
 const PPS = resolve('test/.artifacts/ppt-slimming.pptx');
-const savedPps = await call('wps_common_save_as', { outputPath: PPS, format: 'pptx' });
+const savedPps = await call('wps_common_save_as', { overwrite: true, outputPath: PPS, format: 'pptx' });
 check('presentation saved for independent verification', ok(savedPps), textOf(savedPps).replace(/\s+/g, ' ').slice(0, 70));
 const shdwScan = zipScan(PPS, '<a:outerShdw', 'ppt/slides/');
 check('file says the shadow effect really landed', !!shdwScan && shdwScan.count >= 1, JSON.stringify(shdwScan));

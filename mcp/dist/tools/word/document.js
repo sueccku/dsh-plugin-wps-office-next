@@ -200,13 +200,17 @@ const openDocumentHandler = async (args) => {
         };
         const response = await wps_client_1.wpsClient.executeMethod('openDocument', params, wps_1.WpsAppType.WRITER);
         if (response.success && response.data) {
+            // 回显实际生效的打开模式：默认只读，写/保存会被桥拒绝；要改原件必须 readOnly:false 重开或 save_as。
+            const modeNote = readOnly === false
+                ? '生效模式：可写（readOnly:false）'
+                : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
             return {
                 id: (0, uuid_1.v4)(),
                 success: true,
                 content: [
                     {
                         type: 'text',
-                        text: `文档打开成功！\n文件: ${response.data.documentName || path}`,
+                        text: `文档打开成功！\n文件: ${response.data.documentName || path}\n${modeNote}`,
                     },
                 ],
             };

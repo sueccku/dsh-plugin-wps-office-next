@@ -4,7 +4,13 @@
 
 > **历史记录**：本文件按 `AGENTS.md` §6 维护 —— 已发布的结论与读数不改，只允许加更正注、修悬空链接、补状态。
 
-## Unreleased（P0 收口 + P1 全量 + P2 治理：批量配方、80 场景基准、广告面换血 95→100）
+> **2026-12-22 更正（原文保留）**：下方原 Unreleased 段（现 0.10.0）里的「80 场景基准」实际是**评估目录**（`test/skilleval/scenarios-80.mjs` 全部 `ready:false`、无 runner；`benchmark80.mjs` 只做结构自检），不是可执行基准；`recipes/scenario-playbook.md` 已归档到 [docs/archive/scenario-playbook.md](docs/archive/scenario-playbook.md)，现行能力查询用 `wps_help`、共享安全规则见 `skills/_shared/safety-card.md`。2026-12-22 的结构/安全优化（契约单一事实源、目标绑定与写前守卫、日志脱敏、capability/structuredContent、门禁/文档收敛等）见 [docs/FIXES.md](docs/FIXES.md) 第 131 条；本段旧读数按历史保留，不随现值刷新。
+
+> **2026-12-25 预算更新（原文保留）**：D1 广告面字节上限由 80,000 放宽到 **120,000 字节**（工具位上限仍 120），见 [docs/FIXES.md](docs/FIXES.md) 第 132 条；下方 0.10.0 条目中的 80,000 / 60,000 等读数是当时历史，不随现值刷新。
+
+> **2026-12-25 DSH 兼容性与加载顺序更新**：DSH 最新版 `0.4.0-alpha.1` 静态核对 + MCP 握手 / 真实 Cordis+Loader 隔离探针通过（未做真机安装/e2e）；`plugin.js` 提供 `wpsOfficeNextRuntime` Cordis 服务，MCP 行改为 `inject` 该服务，不再依赖同组条目的创建顺序；`mcp-node.mjs` 的 Node 候选优先 `DSH_PRIMARY_RUNTIME`，其次 `~/.dsh/dsh-runtimes`。详见 [docs/FIXES.md](docs/FIXES.md) 第 133 条。
+
+## 0.10.0（2026-12-25：100 工具 / 310 注册 · 默认只读与目标守卫 · 日志脱敏与结构化结果 · P1/P2 能力补齐）
 
 > 依据 80 场景评估（`docs/scenario-review-270-tools-v2.md`）。广告面 **95 → 100**，注册面 **270 → 310**（40 个隐藏工具）；D1 上限按用户 2026-10-21 决定：**120 工具 / 80,000 字节**。
 
@@ -20,6 +26,15 @@
 - **契约补齐**：`read_range` 分页、`get_document_text` 真正支持 `start/end`、`wps_batch` 结果可配置长度并标 `truncated`；补条件格式/数据验证/单元格样式/Word 表格 data/PPT applyToAll/Word 页眉页脚等桥已实现的键；修 3 处描述-实现不符。
 - **80 场景配方与边界**：新增 `skills/wps-office-next/references/scope-and-boundaries.md` 与 `recipes/scenario-playbook.md`。
 - 细节与验证见 `docs/FIXES.md` 第 118–126 条；真机证伪的边界见第 123 条末尾。
+
+### 安全、契约与 DSH 兼容（FIXES 127–133）
+
+- **更安全的默认值**：`open_*` 默认只读；`save_as` / 各类导出默认不覆盖已有文件（显式 `overwrite:true` 才覆盖）；`close_*` 默认不保存未落盘内容；只读打开的目标拒绝 `save` / `close(save:true)`；新增 `WPS_OFFICE_OUTPUT_ROOTS` 输出根白名单。
+- **写前目标守卫**：会话按 Word / Excel / PPT 分别绑定目标，`open_*` / `switch_*` / `create_*` 成功后跟随绑定；活动对象不一致时返回 `TARGET_MISMATCH`，不执行也不碰文档；`wps_status.targetBindings` 可直接读回。
+- **运行时边界与诊断**：`WPS_OFFICE_CAPABILITY=readonly|standard|full`、`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1`；日志脱敏并按 8MB × 5 轮转；MCP 返回新增 `structuredContent` 稳定信封、20 个错误码与工具注解；`wps_help` / `wps_status` 重做检索、分页和身份读回。
+- **契约单一事实源**：TS `ToolDefinition` 成为 schema / 描述 / 注解真源，handler 参数由 AST 抽取；`wps_batch` 返回结构化状态与逐项 `code`；布尔开关只接受真布尔；`save` 回报实际应用，JSON 附注保持合法 JSON。
+- **DSH 0.4.0-alpha.1 兼容**：`plugin.js` 提供 `wpsOfficeNextRuntime` 服务，MCP 行 `inject` 该服务，消除同组条目加载顺序竞态；Node 候选优先 `DSH_PRIMARY_RUNTIME`，其次 `DSH_HOME` 下的 runtime 目录。静态核对与 MCP 握手 / 隔离加载探针通过；未做真机安装或 e2e。
+- **预算与门禁**：standard 档预算上限为 120 工具 / 120,000 字节（本版实测 100 工具 / 77,225 字节）；静态门禁 19 步，新增 `gates:quick`、脏工作树哈希对账、按风险分层的 WPS 回归与按需运行规则。
 
 ## 0.9.0（四个 Skill 重写为任务决策指南 · 批处理结构化状态 · 关闭丢内容等 P0 收口 · 嵌套参数校验）
 

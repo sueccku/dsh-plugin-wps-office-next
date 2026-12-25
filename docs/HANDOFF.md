@@ -1,7 +1,7 @@
 # 交接文档（HANDOFF）
 
 > 用途：把当前工作、进展、现状与下一步整理成**自包含**的一页，让一个**全新对话**无需回看历史即可接手。
-> 核实时间：2026-10-18（**文档清理轮**：现值按 [current-numbers.md](current-numbers.md) 重核；已完成的过程文档已删，见 §0.1 后面的清理记录）。
+> 核实时间：**2026-12-22**（设计评审 1–7 项实施轮：日志脱敏/轮转、输出策略与原子覆盖、契约单一事实源、会话级目标绑定、能力边界/结构化结果、门禁与评测分层、文档分层；上一轮 2026-12-19 全面体检与 2026-12-20 代码修复的记录保留在正文/FIXES，历史批次读数不改）。DSH 环境事实仍按 2026-12-19 实测（§9）。
 > 现值数字统一看 [current-numbers.md](current-numbers.md)（自动生成 + CI 对账）。
 > 本文是工作文档，不随包发布（`docs/` 不在 `package.json` 的 `files` 白名单内）。
 
@@ -11,20 +11,24 @@
 
 新开对话后，第一句话建议原样发送：
 
-> 读 @docs/HANDOFF.md 和 @docs/current-numbers.md，然后按里面的「新对话怎么开始」做。
+> 读 @AGENTS.md、@docs/README.md、@docs/HANDOFF.md 和 @docs/current-numbers.md，然后按里面的「新对话怎么开始」做。
 
-### 0.1 先读这三份（约 5 分钟；其余按需）
+### 0.1 先读这几份（约 5 分钟；其余按需）
 
 | # | 文件 | 读它为了知道什么 |
 | --- | --- | --- |
-| 1 | [HANDOFF.md](HANDOFF.md)（本文） | 现状、决策登记表、契约管线、纪律 |
-| 2 | [current-numbers.md](current-numbers.md) | **所有现值的唯一来源**（自动生成 + CI 对账）。别用正则自己数 |
-| 3 | [FIXES.md](FIXES.md) 顶部的**索引** | 编号 + 标题速查；接到具体任务时再点开相关条目（最近几轮从 **103–115** 号看起）。不必通读全文 |
+| 1 | [AGENTS.md](../AGENTS.md) | **唯一规范**：测试时机、门禁分组、push/发版前询问、安全开关、历史记录边界、多 agent 纪律 |
+| 2 | [docs/README.md](README.md) | 文档地图/状态表（约 2 分钟）：四层文档、哪些是现行、哪些是历史快照/冻结、先读什么 |
+| 3 | [HANDOFF.md](HANDOFF.md)（本文） | 现状、决策登记表、契约管线、环境与纪律 |
+| 4 | [current-numbers.md](current-numbers.md) | **所有现值的唯一来源**（自动生成 + CI 对账）。别用正则自己数 |
+| 5 | [FIXES.md](FIXES.md) 顶部的**索引** | 编号 + 标题速查；**最新编号以索引末尾为准**（本文件正文里出现的编号都是当时记账，不保证是最新）。接到具体任务时再点开相关条目，不必通读全文 |
 
 **按需再读**：
 - 发版前：[release-checklist.md](release-checklist.md)（现行流程）+ [release-records.md](release-records.md)（历史读数与事故处置）；
 - 写代码/排错前：本文 §10「纪律与已踩过的坑」；
-- 契约管线的 7 步手工顺序：本文 §4。
+- 错误/结果/超时/目标绑定/能力边界：[error-contract.md](error-contract.md)；参数对账：[param-contract.md](param-contract.md)；破坏性动作：[destructive-operations.md](destructive-operations.md)；
+- 契约管线的手工顺序：本文 §4；
+- 评测：[docs/eval/README.md](eval/README.md) + [test/skilleval/README.md](../test/skilleval/README.md)。
 
 > **2026-10-07 文档清理**：删掉了四份已完成使命的文档（`stabilization-plan.md`、`CONTRACT-excel.md`、
 > `pending-bugs.md`、`baseline/upstream-0.1.0/SUMMARY.md`）与一轮工单台账（`bug-hunt-orders.md`），
@@ -45,8 +49,9 @@
 ```powershell
 Set-Location "D:\dsh\a"
 git log --oneline -6 ; git status --porcelain ; git describe --tags
-git ls-remote --tags origin | Select-String "v0\.8"        # README 里的回退 tag 必须在这里
-npm run gates:verify                                       # 不需要 WPS、不写工作区（lint/verify/契约/spec/数字）
+git ls-remote --tags origin | Select-String "v0\."         # README 里的回退 tag（当前 v0.9.0）必须在这里
+npm run gates:verify                                       # 不需要 WPS、不写工作区（lint/verify/契约/spec/数字；7 步只读）
+npm run gates:quick                                        # 快速回归：gates:verify 的只读检查 + test:static（只写被忽略的 test/.artifacts）
 node scripts/doctor.mjs                                    # 环境自检，末尾应打印 DOCTOR OK
 ```
 
@@ -54,53 +59,75 @@ node scripts/doctor.mjs                                    # 环境自检，末�
 > （`test/host-lease.test.mjs` 会打印中文「另一个 DSH 会话正在控制 WPS」）。这是环境冲突、不是代码缺陷。
 > `npm run gates:verify` **保证不写仓库、也不需要 WPS**（其中 `verify.mjs` 不带 `--static` 时才会连 WPS、
 > 会调一次 `wps_status`；这一组用的是 `--static`）。
+> `npm run gates:quick` 在其上额外跑 `test:static`（WPS-free 静态测试），是普通修改后的推荐快检；它只写被忽略的 `test/.artifacts`。
 > `gen-numbers.mjs --check` 是**真只读**：它只把"会生成成什么"与磁盘上的比，不落盘（FIXES 91 修过这一点——以前
 > `--check` 照写不误，只是退出码不同）。要刷新生成物就跑不带 `--check` 的那条。
 
 ### 0.3 需要时再跑整轮回归
 
-> **按需执行（2026-10-10 / R13）**：普通修改后**不跑**整轮；只有准备 push 到 GitHub 时**先问用户**，
-> 用户说「跑」才跑。下面的命令保留原样，供"用户说要跑"时使用。详见 [../AGENTS.md](../AGENTS.md)。
+> **按需执行**：普通修改后**不跑**整轮；只有准备 push 到 GitHub 时**先问用户**，用户说「跑」才跑。规则只在 [../AGENTS.md](../AGENTS.md) §1/§2/§4。下面的命令供"用户说要跑"时使用。
 
-跑完整测试（**63 个文件**，多数驱动真实 WPS，约 15 分钟）：
+跑完整测试（多数驱动真实 WPS，成本高；当前 `test/*.test.mjs` 文件数见 [current-numbers.md](current-numbers.md)，最近一次整轮**实际跑到的**文件/断言数看本机 `test/summary.json`——它可能落后于目录，`gen-numbers` 会 warning）：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1   # 跑完会刷新 test/summary.json
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-tests.ps1 -Tier full   # = 不带 -Tier；写 test/summary.json；全绿时自动只升不降抬升 test/baseline.json
 node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbers.md（两步都要）
 ```
 
-这台专用测试机建议加 **`-AllWps`**：跑前跑后把 `et/wps/wpp/wpscloudsvr` 全部清掉（含 WPS 自己的云服务），
-机器才真的回到 0 个进程；**不加**这个开关时，本次运行之前就活着的 WPS 进程一律不动（FIXES 106）。
-只跑了单个测试文件、想收拾现场：`powershell -NoProfile -File scripts\reap-wps.ps1 -All`。
+子集按需：`-Tier smoke`（约几分钟的冒烟集）或 `-Tier core`（本轮风险覆盖集）——分层清单唯一来源 `scripts/lib/regression-tiers.mjs`；`smoke`/`core` 或带 `-Filter <wildcard>` 的子集**不写**整轮 `summary.json` / `baseline.json`。`node scripts\suggest-regression.mjs` 可按当前 diff 给出建议范围/命令（只是建议，不改变"用户说跑才跑"的授权）。
+`-Static` 优先于 tier：按 `scripts/lib/static-tests.mjs` 的完整清单跑 WPS-free 静态测试（与 `npm run test:static` 同一清单，含 `benchmark80` 结构自检），不再用 `test/*.test.mjs` 通配匹配。
+
+只有**专用测试机**（没有任何值得保留的 WPS 窗口）才考虑加 **`-AllWps`**：跑前跑后把 `et/wps/wpp/wpscloudsvr` 全部强杀（含 WPS 自己的云服务），机器才真的回到 0 个进程；**不加**这个开关时，本次运行之前就活着的 WPS 进程一律不动（FIXES 106）。
+`-AllWps`、`reap-wps.ps1 -All`、按名字强杀 WPS、删 live 租约都会波及用户正在编辑的文档/其他会话，**必须单独取得用户明确同意**（用户说「跑测试」不等于授权这些清理，见 [../AGENTS.md](../AGENTS.md) §1）。
+只跑了单个测试文件、想收拾现场，默认用窄范围：`powershell -NoProfile -File scripts\reap-wps.ps1 -Since <近期时间>`（只清这个时间之后启动的 WPS；先确认没有别人刚启动的窗口）。
 
 ---
 
 ## 1. 一句话现状
 
-**npm 上最新是 `v0.9.0`（2026-10-18）**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
+**当前工作树（2026-12-22 设计评审 1–7 项实施轮，未提交）**：在 2026-12-19 全面体检与 2026-12-20 代码修复（FIXES 130）之上，按用户批准的设计评审 1–7 项完成实现；具体修复条目、读数与验证状态以 [FIXES.md](FIXES.md) 顶部最新条目、各契约文档与 lead 最终汇报为准（**不在这里写死本轮的数字**）。这一轮的变更面：
+
+- **日志与写策略**：请求日志脱敏（info 只记 action + 键名/长度类型摘要；敏感键永不记录；正文/参数值/响应仅 `LOG_LEVEL=debug` opt-in）+ 文件轮转（`combined.log`/`error.log`，单文件 8 MB、保留 5 个）；输出覆盖守卫 + 可选 `WPS_OFFICE_OUTPUT_ROOTS` 根目录白名单（桥与 `export_notes` 同一口径）；`wps_ppt_export_notes` 的 `overwrite:true` 走同目录临时文件 + rename 原子替换；新增写策略静态门禁。
+- **契约单一事实源**：TS `ToolDefinition` 是 schema/描述/注解的唯一真源；`operations.ts` 瘦身为拓扑；AST 抽取 handler 发送的键；两个动态 action（`setCellFormat` / `setThemeColors`）补闭集键表；`spec/advertised-descriptions.json` 记录 standard 面真实可见描述；`extract-spec.mjs` 只生成 bootstrap 草稿、不参与门禁。
+- **目标绑定**：`open_*` / `switch_*` / `create_*` / `saveAs` / `convertFormat` / `close_*`，以及会隐式切换活动对象的动作（`compareDocuments` / `mailMerge` / `createLabelSheet` / `createEnvelope` / `importCsv`）成功后自动更新会话级目标（Word/Excel/PPT 各一份、按名称）；写/删/保存前宿主核对活动对象，不一致返回 `TARGET_MISMATCH` 且**不执行**（不碰文档、不进 busy）；`open_*` 回显生效模式（只读/可写）；`wps_status.targetBindings` 显示绑定。细节见 [error-contract.md](error-contract.md) §1a-3。
+- **能力与结果**：`WPS_OFFICE_CAPABILITY=readonly|standard|full`（默认 standard）、`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1`；MCP `annotations`（按 effect；`wps_call`/`wps_batch`/`wps_execute_method` 标 `destructiveHint:true`）；`structuredContent` 稳定信封 + error code 表；`wps_batch` 每项 `code`；`wps_help` 默认分页 30 / query 默认前 8 / 摘要 ≤40 字；`wps_status` 新字段与文案（见 [error-contract.md](error-contract.md)）。
+- **门禁、测试与评测**：`gates:code` 对账改为运行前后哈希比较（**脏工作树可用**）；新增 `gates:quick`；`run-tests.ps1 -Tier smoke|core|full`、`suggest-regression.mjs`、harness 使用守卫、整轮全绿时自动只升不降抬升 `test/baseline.json`、`test/summary.json` 过期 warning；smoke 评测 8 场景 + 离线判定（**本轮只做 dry-run/离线，未跑真实模型轮次**，见 [eval/README.md](eval/README.md)）。
+- **文档与 Skills**：新增 [docs/README.md](README.md)（四层文档 + 状态表 + 新会话阅读顺序）；AUDIT-2026-12-19 与两份 scenario-review 冻结为历史快照；`skill-evaluation.md` 正名 80 场景目录/未执行；Skills 共享安全卡生成化、旧 playbook 归档、文案收敛。
+
+> **验证状态**：本轮没有跑整轮 WPS 回归 / e2e / accept-install（规则见 [../AGENTS.md](../AGENTS.md) §1）；静态门禁、静态测试与需要真机的项是否已跑、跑出什么读数，以 FIXES 最新条目与 lead 最终汇报为准。**不要把文档里的设计描述当作“已真机验证”**。
+
+**已发布版本（2026-10-18）是 `v0.9.0`**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
 未落盘保存关闭不再丢内容（P0）、租约 / 孤儿身份收口、嵌套参数校验（FIXES 115；发版前还修掉新校验
 引出的 `format.numberFormat` 回归，FIXES 116），逐版验收读数见 §2 与 [release-records.md](release-records.md)。
-**本地 `main` 已与 `origin/main` 同步**：`v0.9.0` 已 push + tag + GitHub Release（2026-10-18）；
-0.8.2 之后的一轮 Skill 重构 + 一批真机测试驱动的接口修复 + 文档/门禁整理，均已随本版发布。
+
+> **历史批次（2026-11-25 核对，原文保留）**：`main` 的 HEAD 已比 `v0.9.0` 多 **7 个提交 / 262 个文件**
+> （P0 安全默认值与契约补齐 + P1 全量能力族 + P2 批量配方与 80 场景基准 + 广告面 95→100、注册面 270→310、
+> D1 预算放到 120 / 80,000）。内容记在 CHANGELOG 的「## Unreleased」与 FIXES **117–126**（117 是 `param-contract` 挂起修复）。
+> **`package.json` 仍是 `0.9.0`、registry 上 `latest` 也是 0.9.0**（2026-12-19 核对）—— 即「代码已完工，发版动作未做」；
+> 发版前先 bump 版本，再按 [release-checklist.md](release-checklist.md) 走，push 前照 [../AGENTS.md](../AGENTS.md) §2 问测试范围。
+
+> **2026-12-22 更正**：上面 2026-11-25 段里的「**80 场景基准**」是当时的叫法，**不准确**：`test/skilleval/scenarios-80.mjs` 的 80 条全部 `ready:false`、没有 runner，`benchmark80.mjs` 只做结构自检，**从未执行、不是基准**；真实模型评测停在 D1（2026-10-17/18，12 场景、旧 95 工具面）。2026-12-22 新增的 smoke 评估只做 dry-run/离线判定，见 [test/skilleval/README.md](../test/skilleval/README.md) 与 [eval/README.md](eval/README.md)。原文保留。
 
 | 0.9.0 的变化（详情见 §8.4） | 证据 |
 | --- | --- |
-| 四个 Skill 重写为「任务决策指南 + 按需参考」；生成器不再往 SKILL.md 注入工具清单 | `test/skill-quality.test.mjs`（123 项） |
+| 四个 Skill 重写为「任务决策指南 + 按需参考」；生成器不再往 SKILL.md 注入工具清单 | `test/skill-quality.test.mjs`（断言数以实际输出为准） |
 | `wps_batch`：`stopOnError` + `status/succeeded/failed/stoppedAt` + 逐项 `index` | `test/error-contract.test.mjs` |
 | 目标身份读回（名称 / 路径 / 画布）；客户端**按字节收帧**（chunk 切开中文不再出 U+FFFD） | `test/target-identity.test.mjs`、`test/com-host.test.mjs` |
 | 未落盘且要保存的关闭：**不关闭、保留内容、明确报错**（不再静默丢弃） | `test/close-safety.test.mjs` |
 | 租约不因心跳停止而终结仍存活的宿主；孤儿回收前核对实例身份 | `test/host-lease.test.mjs`、`test/orphan-identity.test.mjs` |
-| 嵌套参数递归校验（形状 / 未知键 / 必填），错误路径用实参写法（**FIXES 115**） | `test/arg-shape-nested.test.mjs`（19 项） |
+| 嵌套参数递归校验（形状 / 未知键 / 必填），错误路径用实参写法（**FIXES 115**） | `test/arg-shape-nested.test.mjs`（含 boolean 严格类型） |
 | D1 真机评测：12 场景 × 3 轮 × 两臂 + 2 个故障场景；两臂各 35/36，**无统计显著性** | [skill-evaluation.md](skill-evaluation.md) §4 |
 
-| 指标 | 现值 | 权威来源 |
+| 指标 | 看哪里 | 权威来源 |
 | --- | --- | --- |
-| 注册工具 / 广告面 | **310 / 100**（广告面 **60,351 字节**，预算上限 120 / 80,000） | [current-numbers.md](current-numbers.md) |
-| 桥 action / 参数契约 | **304 / 259 对**（A/B/C/D 四类静默失效均为 0） | 同上 |
-| 测试 | **1841 项 / 65 个文件（2026-10-21 整轮全绿）**（P1 新增 `p1-surface` 54 项静态，P2 新增 `benchmark80` 8 项静态） | `test/summary.json` |
-| FIXES | 1～126 | [FIXES.md](FIXES.md) |
+| 注册工具 / 广告面 / 广告面字节 | 见 [current-numbers.md](current-numbers.md)（预算上限 **120 工具 / 120,000 字节**是 D1 决策常量，不是实测值） | `node scripts/gen-numbers.mjs`（真实 `tools/list` 载荷） |
+| 桥 action / 参数契约 | 见 [current-numbers.md](current-numbers.md) + [param-contract.md](param-contract.md)（A–D 各类静默失效、未解析 handler、无键表 action 的明细以报告为准） | `scripts/param-contract.mjs`、`spec/action-keys.json` |
+| 测试 | 目录现有 `test/*.test.mjs` 文件数 → [current-numbers.md](current-numbers.md)；**最近一次整轮**实际跑到的文件/断言数 → 本机 `test/summary.json`（可能过期；`gen-numbers` 会 warning）；静态测试项数 → `npm run test:static` 实际输出；分层清单 → `scripts/lib/regression-tiers.mjs` | `test/summary.json`、`npm run test:static`、`docs/current-numbers.md` |
+| FIXES | 最新编号以 [FIXES.md](FIXES.md) 顶部索引末尾为准（本文正文里出现的编号是当时记账） | [FIXES.md](FIXES.md) |
 
-> 当前广告面 **100 个**（60,351 字节 / 上限 120 / 80,000）；工具位上限 **120**，当前留 20 个位。
+> 预算上限 120 工具 / 120,000 字节是 D1 决策常量（字节上限 2026-12-25 由 80,000 放宽，FIXES 132）；当前用量、余量与广告面字节一律见 [current-numbers.md](current-numbers.md)，不在这里手写。
+
+> **`test/summary.json` 可能过期**：它是最近一次**整轮**实际跑到的快照（本机、gitignored）。目录新增/删除测试后、或还没重跑整轮时，它与 `test/*.test.mjs` 的现状本来就会不同；`gen-numbers` 发现不一致会打印 warning 并记入本机 `test/numbers-report.json`，**不使数字对账失败**，也不把旧值写进入库的 `current-numbers.md`。口径详见 §5。
 
 > `confirm-dialog` 那条曾长期红：看门狗把**全机**的 Qt 窗口（本机是微信）当成 WPS 弹框，属测试口径问题、不是代码缺陷。
 > **已修（FIXES 92 / P1）**：先做基线，只报新增窗口。
@@ -117,7 +144,7 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 | 项 | 值 |
 | --- | --- |
 | 仓库根 | `D:\dsh\a` |
-| 分支 / HEAD | `main`（以 `git describe --tags` / `git log --oneline -1` 为准）——**与 `origin/main` 同步（2026-10-18 push `v0.9.0`）** |
+| 分支 / HEAD | `main`（以 `git describe --tags` / `git log --oneline -1` / `git status` 为准）——最后提交仍为 `ef1a03c`（2026-12-19 用 `git ls-remote` 复核时与远端 `main` 同步）；**2026-12-22 工作区含有本轮未提交改动**；tag 仍停在 `v0.9.0`，**HEAD 是未发版的 0.10.0 开发线** |
 | 远程 | `https://github.com/sueccku/dsh-plugin-wps-office-next.git` |
 | 提交身份 | `sueccku <18247499+sueccku@users.noreply.github.com>` |
 | 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、**`v0.9.0`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
@@ -125,7 +152,7 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 | 包 | `dsh-plugin-wps-office-next@0.9.0` —— **`dist-tags.latest = 0.9.0`**；`fileCount = 315`、`shasum = a8b5b9f55e06fc2956fed1a2325cc0cad3662db2`、tarball **766,109 字节**（unpacked 3,670,529 B / 3.50 MB）。在架版本 `0.6.1`–`0.9.0`（`0.6.0` 已撤销）。依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
 | 构建脚本 | `snapshot` / `verify` / `gen:skills` / `gen:coverage` / `lint`——**没有 `prepare`**（安装时不需要构建） |
 
-**工作区**：2026-10-18 发布 `v0.9.0` 后全部改动已提交；`docs/` 只保留现行文档（历史过程文档已删，见 §0.1 清理记录）。
+**工作区**：2026-12-19 体检开始时并非干净状态（`docs/FIXES.md`、`docs/HANDOFF.md`、`package.json` 有修改，`scripts/repair-dsh-runtime.mjs` 未跟踪——2026-11-25 批次）；此后 2026-12-20 代码修复与 2026-12-22 设计评审 1–7 项的实现都在同一工作区、**尚未提交**，是否提交/发版由用户决定。`docs/` 现在按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
 
 **本机状态**：本机 DSH 里装的插件版本可能与仓库不同 —— 跑测试/探针时要把 `WPS_OFFICE_HOST_SCRIPT` / `WPS_OFFICE_MCP_ENTRY` 钉到仓库内路径（FIXES 87，详见 §9）。profile 与版本一律以 `dsh plugin --profile <name> list`、`npm view` 实测为准。
 
@@ -152,7 +179,7 @@ L1（71 个弱断言 → 0）、L2/L9（英文样式名 / `set_active_target`）
 
 ### 3.2 长期决策（不要再翻案）
 
-- **D1 广告预算**：对外工具 ≤ **120 个**、schema ≤ **80,000 字节**（2026-09-30 第三次上抬 100/60,000，FIXES 68；**2026-10-21 用户决定把字节上限放宽到 80,000、工具上限 100 → 120**；当前用量 **100 / 60,351** —— 见 [current-numbers.md](current-numbers.md)）。
+- **D1 广告预算**：对外工具 ≤ **120 个**、schema ≤ **120,000 字节**（2026-09-30 第三次上抬 100/60,000，FIXES 68；2026-10-21 用户决定字节上限 80,000、工具上限 100 → 120；**2026-12-25 用户决定字节上限 80,000 → 120,000，工具上限仍 120**，FIXES 132；当前用量/余量见 [current-numbers.md](current-numbers.md)，不在决策行里手写）。
 - **D2 Word 长尾**：全都要（不做减法）。
 - **D3 PPT 收敛**：**删** 媒体 / SmartArt / 讲义 / 3D 族 / 美化族；**保留** 版式 / 主题 / 尺寸 / 母版 / 节。
 - **D4 废弃名处理**：~~18 个旧工具名保留一个周期作为 dispatch 别名~~ —— **已被 v0.5.0 线决策推翻**（18 个废弃名与其别名表已清掉，`ALIAS_DEBT = 0`，FIXES 77）；12 个 builtin 的删除照旧。
@@ -175,7 +202,7 @@ L1（71 个弱断言 → 0）、L2/L9（英文样式名 / `set_active_target`）
   FIXES 97/98/99/100/101/102 六个全是真机整轮才暴露的。
   **⚠️ 2026-10-10 已被 R13 取代**：不再默认跑，改为「普通修改后不跑 + push/发版前先问用户」
   （见 [../AGENTS.md](../AGENTS.md) §1/§2/§4）。
-- **广告预算**：见更新后的 D1（120 / 80,000，2026-10-21 用户决定）。
+- **广告预算**：见更新后的 D1（当前 120 工具 / 120,000 字节，2026-12-25 用户决定，FIXES 132；此前的 80,000 见 FIXES 121）。
 
 ### 2026-10-02 发行决策（用户拍板，**推翻上一条的「暂不真正发布」**）
 
@@ -255,7 +282,7 @@ L1（71 个弱断言 → 0）、L2/L9（英文样式名 / `set_active_target`）
 | **2026-10-10** | **R13** | 普通修改后要不要跑完整/回归测试 | **改为按需**：普通修改后**不跑**完整测试与回归测试；**每次 push 到 GitHub 前先问用户**，用户说「跑」才跑；不需要 WPS 的静态门禁照常跑。**取代 R9** | [../AGENTS.md](../AGENTS.md)、README 质量门禁、检查单 §1/§8 |
 | **2026-10-11** | **R14**（= S6 的 D4） | 高频隐藏工具要不要进广告面 | **进**：按 S1/S4/S6 六轮真机轨迹取证，准入阈值 =「**跨 ≥2 轮真实走查出现，或单轮被调用 ≥5 次**」，**86 → 95**（54,273 / 60,000 字节，仍留 5 个位 / 5,727 字节余量）。最硬依据：`wps_excel_freeze_panes` 在 S6 attempt 1 被直呼时拿 `unknown tool`（一次硬失败 + 一次重试）。复算脚本 `test/.artifacts/scenario-s6/tools/rank-hidden-tools.mjs` + `plan-ad-surface.mjs`；回归 `test/advertised-surface.test.mjs`（26 项真机） | FIXES 112（S6 走查报告已随 2026-10-18 清理删除） |
 | **2026-10-18** | **R15** | 文档清理范围 | **深度清理**：删除已完成的过程文档（`PROGRESS.md`、`skill-audit.md`、`skill-refactor-report.md`、`work-orders/WO-001`、`com-surface-survey.md`）、7 份真机走查报告与 10 个模板 README；**保留**场景卡、FIXES、HANDOFF、生成物/契约/路线图/发布检查单；HANDOFF 同步删掉历史读数并补 §8.3/§8.4。**部分反转 R5/R10** | 本次提交 |
-| **2026-10-18** | **R16** | 静态门禁怎么维护 | **单一入口 + 按改动类型分层**：命令清单只放 [`scripts/run-gates.mjs`](../scripts/run-gates.mjs)，分 `docs` / `verify`（只读）/ `code` / `bridge` / `package` / `release` 六组；CI 只调 `gates:ci`；文档只写"改什么跑哪组"。同时新增两道静态门禁：Markdown 相对链接检查（lint）、版本号/README 回退 tag 对账（`verify --static`） | [AGENTS.md §3](../AGENTS.md)、README「质量门禁与 CI」 |
+| **2026-10-18** | **R16** | 静态门禁怎么维护 | **单一入口 + 按改动类型分层**：命令清单只放 [`scripts/run-gates.mjs`](../scripts/run-gates.mjs)，分 `docs` / `verify`（只读）/ `code` / `bridge` / `package` / `release` 六组；CI 只调 `gates:ci`；文档只写"改什么跑哪组"。同时新增两道静态门禁：Markdown 相对链接检查（lint）、版本号/README 回退 tag 对账（`verify --static`）。（**2026-12-22 补状态**：新增 `quick` 组 = `verify` 的只读检查 + `test:static`；`code` 的生成物对账改为运行前后哈希比较、脏工作树可用；规则仍只在 [AGENTS.md §3](../AGENTS.md)） | [AGENTS.md §3](../AGENTS.md)、README「质量门禁与 CI」 |
 | **2026-10-18** | **R17** | 改代码后能不能跑单个相关回归文件 | **可以**（细化 R13，不改变"整轮按需"）：整轮 / e2e / install 验收仍只在 push 前问、用户说跑才跑；改到某个能力时允许只跑**直接相关的那一个** `test/*.test.mjs`（5–10 秒，先红后绿）；WPS-free 的走 `test:static`。push 前询问改为**先按 diff 给默认建议** | [AGENTS.md §1/§2](../AGENTS.md) |
 | **2026-10-18** | **R18** | 历史文件是否继续保留 | **A+B+C**：冻结按需口径；**删 `tool-roadmap.md`**（独有判据/方法折叠进 §8.5；反转 R6）；**7 份场景卡移到 `docs/archive/scenarios/`**（保留按需参考，不参与门禁） | 本次提交 |
 
@@ -274,39 +301,35 @@ L1（71 个弱断言 → 0）、L2/L9（英文样式名 / `set_active_target`）
 
 ## 4. 架构与契约管线（顺序不能错）
 
-三层，桥是唯一真源：
+**真源与生成物（2026-12-22 起；旧说法「operations.ts 是 schema 真源 / 需人工同步 summary+params」「三层桥是唯一真源」均已作废）**：
 
-1. `mcp/scripts/wps-com.ps1` —— **桥，真源**（304 个动作分派；纯 CRLF、**无 BOM**）。
-2. `host/wps-actions.ps1` —— **生成物**（`scripts/build-host-actions.ps1`），**UTF-8 BOM**，
-   目标是与重新生成的结果字节一致。
-3. `mcp/src/` —— TS 工具面（MCP server）。
+1. **`mcp/src/tools/**` 的 `ToolDefinition` + handler —— 工具 schema、描述、注解的唯一真源**。handler 用 `executeMethod('action', {...})` 声明实际发给桥的键；参数对象写在调用处，`scripts/lib/tool-action-map.mjs` 用 TypeScript 编译器 API 做 **AST 抽取**（不再用正则/300 字符窗口）。
+2. **`mcp/src/spec/operations.ts` —— 瘦身拓扑**（`tool / action / app / effect / engine? / localParams? / containers? / aliases? / sentKeys?`）：只描述「工具 ↔ 桥 action ↔ 应用 ↔ 效果 ↔ 本地参数/容器/别名/发送键」，**不再放 summary/params/schema 副本**。`mcp/src/spec/aliases.ts` 的 `extraActionKeys` 为两个动态 action（`setCellFormat` / `setThemeColors`）声明闭集额外键，`dynamicParamActions` 已清空；`mcp/src/spec/annotations.ts` 提供 `annotationsFor(effect, toolName)`（三个派发工具一律 `destructiveHint:true`）。`scripts/extract-spec.mjs` 只生成拓扑草稿（bootstrap），**不参与门禁**。
+3. **`mcp/scripts/wps-com.ps1` —— 桥的唯一真源**（全部 action 分派与键表来源；纯 CRLF、**无 BOM**）。
+4. **`host/wps-actions.ps1` —— 生成物**（`scripts/build-host-actions.ps1` 从桥 + `spec/param-extra-keys.json` 生成），**UTF-8 BOM**，目标与重新生成的结果字节一致。
+5. **`spec/*.json` —— 生成快照**：`gen-tool-surface.mjs` 从 live `tools/list`（TS 定义）+ 拓扑 + `toolset` 的 STANDARD/FACADE 名单 + AST 生成 `tool-definitions.json`、`advertised.json`、`advertised-descriptions.json`（standard 面模型实际可见描述）、`action-keys.json`、`signatures.json`、`param-extra-keys.json` 等；`spec-reproduction` 校验 live 工具集合 ↔ 拓扑一一对应、AST action 与拓扑一致、advertised 快照与 standard `tools/list` 一致、action-keys 每键都被宿主接受。
 
-**生成顺序（颠倒会拿到旧数据；完整顺序如下，一次都不能省）**：
+**手工生成顺序（7 步；与 `scripts/run-gates.mjs` 对齐，步骤/顺序若有出入以 `node scripts/run-gates.mjs list` 与脚本为准）**：
 
 ```
-cd mcp; npx tsc        # 1) 先把 TS 编进 mcp/dist（extract 读的是这里）
-node scripts/extract-spec.mjs      # 2) 写 mcp/src/spec/operations.ts
-cd mcp; npx tsc        # 3) 关键：把新 spec 再编进 mcp/dist
-node scripts/gen-tool-surface.mjs  # 4) 读 mcp/dist/spec → spec/*.json
-node scripts/gen-skill-tools.mjs   # 5) 技能清单
-node scripts/gen-tool-coverage.mjs # 6) docs/tool-coverage.md
-node scripts/gen-numbers.mjs       # 7) docs/current-numbers.md（并核对文档里的数字）
+cd mcp; npx tsc                     # 1) 先把 TS 编进 mcp/dist（gen-tool-surface 起 mcp/dist/index.js 取 live 定义）
+node scripts/gen-tool-surface.mjs   # 2) live 定义 + 拓扑 + AST + toolset 名单 → spec/*.json（含 param-extra-keys / advertised-descriptions）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-host-actions.ps1   # 3) 桥 + spec/param-extra-keys.json → host/wps-actions.ps1
+node scripts/gen-skill-tools.mjs    # 4) skills/*/reference.md + 共享安全卡生成块
+node scripts/gen-tool-coverage.mjs  # 5) docs/tool-coverage.md
+node scripts/param-contract.mjs     # 6) 重写 docs/param-contract.md（AST 发送键 vs 桥键表）
+node scripts/gen-numbers.mjs        # 7) docs/current-numbers.md + 核对 README/HANDOFF 的声明值
 ```
 
-**为什么中间那次 tsc 不能省**：`extract-spec.mjs` 写的是 **`mcp/src/spec/operations.ts`**，而
-`gen-tool-surface.mjs` / `gen-tool-coverage.mjs` 读的是 **`mcp/dist/spec/operations.js`**。少了第 3 步，
-生成器看到的是**上一次编译的旧 spec**——实测症状是「明明 extract 说某个工具的 action 已修好，
-surface 出来的 `action` 还是 `null`」，而且门禁只在 `spec-reproduction` 的 untooled 计数上叫（FIXES 90/91 各踩一次）。
+- 第 3 步只在桥或 `spec/param-extra-keys.json` 变化时需要：`gates:code` 不重建 host，`gates:bridge` / `gates:release` 才重建并做哈希对账（`run-gates` 的 `tool-surface` 在 `build-host` 之前；`gen-tool-surface` 不读 host 产物，没有循环依赖；`build-host` 缺 `spec/param-*.json` 会报 `missing spec/… - run gen-tool-surface first`）。`gates:code` 里技能参考表是只读 `--check`，只有 `gates:release` 才重建 `skills/*/reference.md` 并做 `skills` 哈希对账；`gates:quick` 只跑只读检查 + `test:static`，不写生成物。`gates:code`/`release` 的生成物对账是**运行前后哈希比较**，所以脏工作树也能跑。
+- 若改了 `docs/FIXES.md`，另跑 `node scripts/gen-fixes-index.mjs` 更新顶部索引（门禁 `fixes-index-check` 只读核对）。
+- `scripts/verify.mjs --static`、`scripts/lint.mjs`、`scripts/gen-numbers.mjs --check` 是只读核对，不产生新数据；按 [../AGENTS.md](../AGENTS.md) §3 选对应门禁组即可，不必每次手跑全部 7 步。
+- **`extract-spec.mjs` 不在这条链里**（旧版曾用它写 `operations.ts` 再二次 `tsc`；现在拓扑是手工/一次性迁移的瘦身结构，脚本仅用于 bootstrap 草稿）。
 
-**加一个新工具**：写 TS 定义 + handler（显式字面量 `executeMethod('action', {...})`，**绝不要工厂函数**）→ 按上面 7 步重跑管线。
-**动态动作**必须在 `mcp/src/spec/aliases.ts` 的 `dynamicParamActions` 里声明，**否则宿主生成器直接 throw**。
-守卫不变量：0 个未解析参数；桥的每个参数都必须映射到桥真正读取的 key。
+**加一个新工具**：写 TS 定义 + handler（显式字面量 `executeMethod('action', {...})`，**不要工厂函数**）→ 在 `operations.ts` 拓扑里补对应条目（`tool/action/app/effect` 等）→ 按上面 7 步重跑管线。
+**动态动作**：不再登记 `dynamicParamActions`；确需额外键时在 `aliases.ts` 的 `extraActionKeys` 写**闭集**键表（目前只有 `setCellFormat` / `setThemeColors` 两个）；仍出现未声明动态键时宿主生成器直接 throw。守卫不变量：0 个未解析动态 action；未解析 handler / 无键表 action / A–D 静默失效的**最终明细以 [param-contract.md](param-contract.md) 与 `spec-reproduction` 输出为准**（这里不写死数字；旧设计里的 21 个不可解析、1 个无键表已被 AST 与闭集键表取代）。
 
-> ⚠️ **两个静态抽取陷阱**（都真踩过，症状都是"门禁不叫但功能没了"）：
-> 1. handler 的 `executeMethod<泛型>` 里**泛型部分不能超过 300 字符**（抽取器的窗口），超了会静默失配，
->    整个工具从 `bridge` 降级成 `opaque`、不进广告面（FIXES 90 踩过）。
-> 2. **别在注释里写出抽取用的那个正则字面量**（`executeMethod…'action'`），解析器会把它当成一次真实调用，
->    于是 `calls.length` 变 2、该工具的**参数契约整条降级为 UNPARSED**（FIXES 91 踩过）。
+> **历史提醒（旧正则抽取器的两个陷阱，已随 AST 替换失效）**：泛型部分超过 300 字符会静默失配（FIXES 90）；注释里写出正则字面量会被当成真实调用（FIXES 91）。保留在 FIXES 供追溯；新抽取器是 AST，不再有这两个窗口/注释问题。
 
 **S1 新增的桥内助手**（都在 `wps-com.ps1` 头部，生成物里会一并出现，不要手改生成物）：
 `Set-WpsAlertsSuppressed` / `Restore-WpsAlerts` / `Open-WordDocument` / `Open-ExcelWorkbook` /
@@ -315,38 +338,36 @@ surface 出来的 `action` 还是 `null`」，而且门禁只在 `spec-reproduct
 
 ---
 
-## 5. 当前权威数字（**引自代码内常量与生成物，不要用正则重数**）
+## 5. 当前权威数字（**只信生成物与实测，不要用正则重数**）
 
 > **本表的机器可读版**：[current-numbers.md](current-numbers.md) —— 由 `node scripts/gen-numbers.mjs` 生成，
-> 并逐项核对本文件与 README 里的声明值（CI 跑 `--check`，对不上就红，FIXES 91）。
-> 改了工具面/测试就先跑生成器，别手改数字。
+> 并核对 README/HANDOFF 里保留的少量声明值（CI 跑 `--check`）；**这里不再手写现值**。改了工具面/测试就先跑生成器，别手改数字。
 
-| 指标 | 值 | 权威来源 |
+| 指标 | 值 / 看哪里 | 权威来源 |
 | --- | --- | --- |
-| 注册动作 | **304** | `scripts/verify.mjs` 的 `EXPECTED_ACTIONS` |
-| 对外工具 | **100**（96 curated + 4 facade） | `mcp/src/server/toolset.ts` + `spec/advertised.json` |
-| 广告面字节 | **60,351** / 上限 80,000 | `node scripts/gen-numbers.mjs`（真实 tools/list 载荷） |
-| 全量 schema | 193,153 字节（310 工具） | 同上 |
-| 预算 | `{ maxTools: 120, maxSchemaBytes: 80000 }` | `scripts/verify.mjs` |
-| 测试 | **1841 断言 / 65 个测试文件**（口径见下方注；含 P1 `p1-surface`、P2 `benchmark80`） | `test/*.test.mjs`（S3–S9 后 595 → 816，P2 +19，FIXES 65/66 +7，P3 +14，FIXES 80–83 +8；静态点名的 `check(` 与运行时合计不是一回事，差额来自循环内断言） |
-| e2e | 29 项检查，约 2–4 分钟（含归属记录一项） | `scripts/e2e.mjs` |
-| 账本 | `ALIAS_DEBT = 0`、`UNTOOLED_ACTIONS = 2`（只剩 `getActivePresentation` / `getActiveWorkbook`，故意留着） | `test/spec-reproduction.test.mjs` |
-| 参数契约 | **259** 对（A/B/C/D 四类均为 0，未解析 5） | `scripts/param-contract.mjs` |
-| FIXES | 1～116 号 | `docs/FIXES.md` |
+| 注册动作（桥 action） | 见 [current-numbers.md](current-numbers.md) | `scripts/gen-numbers.mjs`（与 `scripts/verify.mjs` 的 `EXPECTED_ACTIONS` 同口径） |
+| 对外工具（广告面） | 见 [current-numbers.md](current-numbers.md)；分档说明见 README「工具面」 | `mcp/src/server/toolset.ts` 的 STANDARD/FACADE 名单 + `spec/advertised.json` |
+| 广告面字节 / 近似 tokens / 全量 schema | 见 [current-numbers.md](current-numbers.md) | 真实 `tools/list` 载荷（`gen-numbers`） |
+| 预算（决策常量） | `{ maxTools: 120, maxSchemaBytes: 120000 }` | `scripts/verify.mjs` |
+| 测试 | 目录现有 `test/*.test.mjs` 文件数 → current-numbers；**最近一次整轮**读数 → 本机 `test/summary.json`（可能过期）；静态测试项数 → `npm run test:static` 实际输出；分层清单 → `scripts/lib/regression-tiers.mjs` | `test/summary.json`、`test/baseline.json`、`scripts/lib/static-tests.mjs` |
+| e2e | 检查项与耗时以 `scripts/e2e.mjs` 的实际输出为准（约 2–4 分钟） | `scripts/e2e.mjs` |
+| 账本 | `ALIAS_DEBT = 0`、`UNTOOLED_ACTIONS = 2`（只剩 `getActivePresentation` / `getActiveWorkbook`，故意留着） | `scripts/verify.mjs` / `test/spec-reproduction.test.mjs` |
+| 参数契约 | 工具/action 对数、A–D 各静默失效、未解析 handler、无键表 action → [param-contract.md](param-contract.md) 明细 + [current-numbers.md](current-numbers.md) 汇总 | `scripts/param-contract.mjs`、`spec/action-keys.json` |
+| FIXES | 最新编号以 [FIXES.md](FIXES.md) 顶部索引为准（本文正文里出现的编号是当时记账） | [FIXES.md](FIXES.md) |
 
-按能力域：Excel 132 / Word 75 / PPT 89 / 通用 9 / 内置 5（含 4 个门面 + 转换）＝ 注册 310。
+按能力域分布（Excel / Word / PPT / 通用 / 内置）：以 [tool-coverage.md](tool-coverage.md) 与 [current-numbers.md](current-numbers.md) 为准（不在本表手写）。
 
-> **「断言数」的口径说明（2026-10-04 重写）**：上表那个数**不再靠推算** —— 它就是 `scripts/run-tests.ps1` 跑完
-> 每个文件后把各自打印的 `PASS/FAIL` 汇总、写进 `test/summary.json` 的**运行时合计**（当前读数 **1841 = 1841 通过 + 0 失败 / 65 个文件**，2026-10-21）。
-> 想刷新：跑一次整轮，再 `node scripts/gen-numbers.mjs`。
-> **这一行不再写进 `docs/current-numbers.md`**（2026-10-10）：断言数只有跑过整轮才算得出来，写进入库快照
-> 会让 CI 的 `--check` 在干净检出上永远 drift。它现在只在本机的 `test/summary.json` /
-> `test/numbers-report.json` 里，属于**本地核对**、不在 CI 核对范围内；下限由 `test/baseline.json`
-> 与 `run-tests.ps1` 收尾一起守着（P6）。
+> **「断言数」的口径说明（2026-12-22 更新）**：`test/summary.json` 里的断言数**不靠推算** —— 它是 `scripts/run-tests.ps1` 跑完
+> 每个文件后把各自打印的 `PASS/FAIL` 汇总、写进 `test/summary.json` 的**运行时合计**。
+> 想刷新：跑一次整轮（`-Tier full` 或不带 tier），再 `node scripts/gen-numbers.mjs`。
+> **断言数不写进 `docs/current-numbers.md`**：它只有跑过整轮才算得出来，写进入库快照会让 CI 的 `--check` 在干净检出上永远 drift。它只在本机
+> `test/summary.json` / `test/numbers-report.json` 里，属于**本地核对**、不在 CI 核对范围。下限由 `test/baseline.json`
+> 与 `run-tests.ps1` 收尾一起守着：整轮 `fail=0` 时自动**只升不降**抬升 `minFiles`/`minAssertions`（需降时手工改）。
+> **`summary.json` 可能过期**：它与当前 `test/*.test.mjs` 数量/清单不一致时，`gen-numbers` 打印 warning、记入本机
+> `test/numbers-report.json.warnings`，**不使对账失败**、也不写进 current-numbers；它只说明“最近整轮还没重跑”，文档别把旧快照当目录当前值。
 >
-> **别用"数 `check(` 出现次数"去核对它**：静态点名与运行时合计**不是一回事** —— 差额来自**循环里重复执行的 `check()`**
-> （同一个调用点在循环里跑 N 次就贡献 N 个断言）。**这里故意不再写具体数字**：它已经漂过 782 / 918 / 928 / 922 四次，
-> 每次写进去的都只是"当时的读数"，只会制造下一个矛盾（FIXES 92 / D2-A）。
+> **别用"数 `check(` 出现次数"去核对断言数**：静态点名与运行时合计**不是一回事** —— 差额来自**循环里重复执行的 `check()`**
+> （同一个调用点在循环里跑 N 次就贡献 N 个断言）。历史上这个数漂过多次（FIXES 92 / D2-A），所以这里不再手写具体值。
 
 ---
 
@@ -363,8 +384,8 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 1. **模态弹窗的真实触发条件只有「打开加密文件」**：加密 `.docx` / `.xlsx` 裸开永久卡死；`PasswordDocument:=""` 无效；非空哨兵 → 秒级报错。`.pptx` 由 FIXES 69 的文件头预检堵死；扩展名不符的老 `.doc` **不弹**（FIXES 52）。
 2. **宿主单实例 + 租约 + 陈旧接管**：第二个会话得到可读中文错误，不会互相卡住（S2，FIXES 52；租约身份修正见 §8.4）。
-3. **破坏性调用面**：25 / 25 个用户数据动作回传前置影响统计（S3，FIXES 53–55；清单见 [destructive-operations.md](destructive-operations.md)）。
-4. **覆盖与账本**：覆盖率 268/268、最弱断言（`any`）= 0（S4 + L1，FIXES 89/90）；空 catch 全部登记（S5，FIXES 59）。广告面 **95 个**（55,346 字节 / 上限 60,000）。
+3. **破坏性调用面**：用户数据动作在**执行时**回传影响统计（S3，FIXES 53–55；完整清单与数量看 [destructive-operations.md](destructive-operations.md)）。这是调用时/事后的影响回传，**不是阻断式确认**：除 `replace_range` 等少数动作外没有执行前确认门，实际保护靠技能规则（先 `save_as` 副本、说清范围）+ 调用方自行判断。
+4. **覆盖与账本**：注册工具均有驱动的测试/矩阵（口径见 `spec-reproduction` 与 `docs/tool-coverage.md`；`bespoke` 是静态名字覆盖，不等于真机行为验证）；最弱断言（`any`）= 0（S4 + L1，FIXES 89/90）；空 catch 全部登记（S5，FIXES 59）。广告面用量/预算余量一律见 [current-numbers.md](current-numbers.md)（上限 120 工具 / 120,000 字节，FIXES 125/132）。输出覆盖/只读保存/布尔严格化等安全默认值见 FIXES 130；2026-12-22 新增会话级目标绑定写前守卫（`TARGET_MISMATCH`）、能力边界（`WPS_OFFICE_CAPABILITY` / `WPS_OFFICE_DISABLE_EXECUTE_METHOD`）、`WPS_OFFICE_OUTPUT_ROOTS`、结构化结果/错误码、日志脱敏与轮转（见 §1 与 [error-contract.md](error-contract.md)）。
 5. **进程**：WPS 进程泄漏已修（FIXES 57）；跨会话孤儿回收已实现（FIXES 66），身份核对见 §8.4。
 
 ### 7.1 发布事故的教训（FIXES 84，2026-10-02）
@@ -379,21 +400,28 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 ## 8. 待办（下一步）
 
-**当前没有必须做的技术债。** 未工具化 action 账本只剩 **2** 个（FIXES 80）：`getActivePresentation` / `getActiveWorkbook`，
+**当前待办（2026-12-22 设计评审实施后）**：① 本轮设计评审 1–7 项的改动都在工作区、**未提交**（commit/push 由 lead/用户决定）；逐项修复、读数与验证状态以 FIXES 顶部最新条目与 lead 最终汇报为准。**真机验收缺口**：DSH 0.4.0-alpha.1 的 `accept-install` / `e2e` 未跑（2026-12-25 已补静态核对与隔离入口/MCP 握手探针，见 FIXES 133）；本轮未跑整轮 WPS 回归、未跑真实模型轮次（规则见 [../AGENTS.md](../AGENTS.md) §1；已跑的静态门禁/单测见 FIXES 最新条目）。② 2026-12-20 代码修复（FIXES 130）：`export_notes` 只写 `.md/.txt`+默认不覆盖、SaveAs/转换/导出覆盖守卫、布尔严格类型+桥侧严格解析、`wps_execute_method` 拒绝 `__*`、close 桥侧默认 `save=false`、suspect 长动作保留 long 预算、`save`/`close(save:true)` 拒绝只读目标、mail_merge/rows/JSON 附注/`wps_status`/`compactDescription`/`wps_help` 排序等；未 commit/push。③ 可选 A5（`roundness`）仍待定性。④ 2026-12-25（FIXES 133）：DSH 0.4.0-alpha.1 兼容性核对通过（静态+隔离入口/MCP 握手探针）；MCP 行改为 `inject` 插件提供的 `wpsOfficeNextRuntime` 服务，消除同组条目并发创建的加载竞态；Node 候选优先 `DSH_PRIMARY_RUNTIME`，`~/.dsh/dsh-runtimes` 退为后备。除此之外没有必须做的技术债；与发布/发版相关的事实只记在 §8.2（历史核对）与 [release-records.md](release-records.md)。
+未工具化 action 账本只剩 **2** 个（FIXES 80）：`getActivePresentation` / `getActiveWorkbook`，
 两者的信息已由 `getOpenPresentations` / `getOpenWorkbooks` 的 `active` 标记覆盖，属对称性缺口（Word 的 `getActiveDocument` 是工具化的），
 **故意留着**。全部弱断言（`any`）已归零（FIXES 89），四类参数静默失效均为 0。
 
-### 8.1 开口的两项（与 §3.1 同源，别再重复列）
+### 8.1 开口项与已结项（与 §3.1 同源，别再重复列）
 
 | # | 事项 | 状态 |
 | --- | --- | --- |
-| A3 | 产品扩张 / 跨应用工作流 | ✅ **已决（R12，2026-10-07）：维持现状**，不做开发。唤醒规则见 §3.1 —— 一句话场景：谁 × 什么文件 × 要什么产出 × 现在手工怎么做。（跨应用工作流那一半沿用既有结论：不进桥，走技能配方） |
-| ~~A4~~ | `param-contract` 2 小时挂起 | ✅ **已定性并已修（FIXES 102）**：`ready` 早于孤儿回收 + 回收无超时 + 客户端无超时。已挪 `ready` 并加两条断言钉住顺序 |
+| **A5** | `wps_ppt_set_shape_style` 的 `roundness` 在 WPS 里设不进去 | **开口**（README 已把它列为"卡在 WPS 自身、不再反复尝试"的已知限制；是否正式关掉 A5 需用户拍板） |
+| A3 | 产品扩张 / 跨应用工作流 | ✅ 已决（R12，2026-10-07）：维持现状，不做开发（已结项，保留供追溯） |
+| ~~A4~~ | `param-contract` 2 小时挂起 | ✅ 已定性并已修（FIXES 102） |
 
-### 8.2 发布状态（2026-10-18 核对）
+### 8.2 发布状态（2026-12-19 核对；2026-10-18 与 2026-11-25 读数保留在下方）
 
-- **在架版本：`0.6.1` … `0.9.0`，`dist-tags.latest = 0.9.0`**（2026-10-18 发布）；坏掉的 `0.6.0` 已由用户 `npm unpublish` 撤销（2026-10-02），但 **CHANGELOG 保留那次事故的记录**（不要删）。
-- 版本归属：FIXES 79→v0.5.3、80–83→v0.5.4、84→v0.6.1、86–91→v0.6.2、92–102→v0.6.3、104–107→v0.7.0、**108–113→v0.8.0**、**114→v0.8.2**、**115–116→v0.9.0**。
+> 本节是**当时核对的记录**（2026-12-19，2026-12-20 追加）；之后未重新核对，工具数/读数按当时快照保留，现值以 [current-numbers.md](current-numbers.md) 为准。
+
+- **在架版本：`0.6.1` … `0.9.0`，`dist-tags.latest = 0.9.0`**（2026-10-18 发布；2026-12-19 `npm view` 复核仍如此）；坏掉的 `0.6.0` 已由用户 `npm unpublish` 撤销（2026-10-02），但 **CHANGELOG 保留那次事故的记录**（不要删）。
+- 版本归属：FIXES 79→v0.5.3、80–83→v0.5.4、84→v0.6.1、86–91→v0.6.2、92–102→v0.6.3、104–107→v0.7.0、**108–113→v0.8.0**、**114→v0.8.2**、**115–116→v0.9.0**；FIXES 117–126 属「未发版批次」，版本号未定（预期 0.10.0）。
+- **待发版（2026-12-19 核对）**：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件，另有 FIXES 127–129 与修复改动；`package.json`、registry、tag 仍都是 `0.9.0`。**已发布 0.9.0 实测是 95 广告 / 270 注册（缺 P1 工具与默认只读等 P0 安全默认值）；HEAD 的 100/310 尚未发布**——按 HEAD README 从 npm 安装会得到旧版并验收失败（见 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)）。发版前先按审计报告决定发布范围、bump 到 0.10.0，再走 release-checklist；**push 前的测试范围按 [../AGENTS.md](../AGENTS.md) §2 询问（默认建议整轮 + 在 0.3.0-rc.4 上补 `accept-install`/`e2e`）**。
+- **2026-12-20 追加状态**：用户指示「先不发布不提交，继续修代码」；代码安全 P0/P1 等已在工作区修复（FIXES 130），**未 commit、未 push、未 bump、未发布**；发布阻断结论不变。单跑 33 个直接相关 WPS 测试文件 1,145 项全过（0 失败、ORPHANS_LEFT=0）+ 静态 22/749 全绿 + `gates:verify`/`gates:docs` 绿；整轮 WPS 回归与 DSH 0.3.0 真机验收仍未跑。
+- 2026-11-25 的历史读数：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件；FIXES 127/128 记录 0.2.2-rc.5 上的兼容核验与运行时修复（保留为历史；127/128 未随 0.9.0 发布）。
 - 发版流程看 [release-checklist.md](release-checklist.md) §4–§8；逐版记录看 [release-records.md](release-records.md)。不要在本文件重复维护。
 
 **真实用法数据（2026-10-03 采集，是「广告面该放哪些工具」的唯一实测依据；2026-10-04 已据此完成 A1 重平衡）**
@@ -421,13 +449,13 @@ Node 26 的 `zlib.zstdDecompressSync` 可用；会话日志是**多帧 zstd 拼�
 
 ### 8.3 已明确不做的限制（别当 bug）
 
-1. **没有 documentId**：实现的是「身份读回」（名称 + 路径 + 画布 + 前后各读一次对账），只能缓解调用之间窗口焦点切换的竞争，不能消除。Skill 里没有一处声称"已锁定目标"。
+1. **没有 documentId；目标保护靠会话级绑定 + 写前守卫**：`open_*` / `switch_*` / `create_*` / `save_as` / `convert_format` / `close_*` 以及会隐式切换活动对象的动作（比较文档、邮件合并、建标签/信封页、导入 CSV）成功后按**名称**记录会话级目标（Word / Excel / PPT 各一份）；之后写/删/保存前宿主核对当前活动对象名称，不一致就不执行并返回 `TARGET_MISMATCH`（不碰文档、不进 busy）。它**不是不可变的 documentId**：绑定只在当前会话内、按名称生效，用户手动切换 WPS 窗口、同名文件、或别处改焦点仍是边界；它缓解调用之间的焦点竞争，不能消除。PPT 的 `set_active_target` 等显式目标工具照旧；技能文档不以「已锁定目标」作承诺（以各 SKILL 当前文本为准）。
 2. **`set_formula` 对多格区域不做相对引用调整**：这是当前实现，Skill 里写成明确限制 + 三条正确做法（逐格 `set_formula` / `fill_series`），没有改成广播语义。
 3. **`wps_batch` 的 `success` 语义保持兼容**：整批 `success:true` 只表示"批处理跑完了"；结构化判断看 `status` / 逐项 `success`。
 4. **视觉验收未做**：导出图片与图像读取未在本环境验证；Skill 只允许说"内容与属性已核对，视觉效果未验证"。
 5. **孤儿回收的窄窗口**：客户端恰在"动作完成、记录刷新之间"被强杀时，新会话会因文件清单不符而**跳过回收**（安全方向：宁可留下孤儿，也不误关用户实例）。
 6. **PowerShell 模块化未做**：`host/wps-actions.ps1` 仍是文本改写生成。
-7. **`wps-office-next/SKILL.md` 142 行**，高于改进指南 §4.2 的 80–130 行建议值；按"必要知识优先于字数"保留。
+7. **`wps-office-next/SKILL.md` 行数**高于改进指南 §4.2 的 80–130 行建议值（当前行数以文件为准）；按"必要知识优先于字数"保留。
 8. **模型侧 A/B 结论有限**：12 场景 × 3 轮 × 两臂（各 35/36，token +2%），单模型单机、无统计显著性 —— **不能**据此声称"模型更容易选对工具"，也**不能**据此删减 Skill 里的验证步骤。
 9. **Harness 的 Skill 加载已实测**：只加载应用 Skill 不会自动带出总 Skill（只有一行指针）；相对 `references/` / `recipes/` 能读到。因此应用 SKILL.md 自带协议短摘要**必要且已保留**。
 
@@ -474,9 +502,14 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
 
 ## 9. 环境与验证命令
 
-- **本机 DSH 版本：`0.2.1-rc.2`**（文档旧值 `0.1.5-rc.1` 已过时）。兼容性已逐面核验 + 真机验收（FIXES 83）：
-  `accept-install` 14/14、`e2e` 29/29；契约自查用本版新增的 `dsh --profile <name> --dump-config-schema`。
-  升级 DSH 后重跑这两条即可复验；若失败，先看 `dsh plugin add` 的报错与 `--dump-config` 里两个接线 id 是否还在。
+- **本机 DSH 版本：`0.4.0-alpha.1`**（2026-12-25 实测：桌面版 `resources/app.asar` 内 `@deepseek-ai/dsh` 的 `package.json` = `0.4.0-alpha.1`；npm `dist-tags.alpha=0.4.0-alpha.1`，`latest` 仍为 `0.3.0-rc.4`、`next` 为 `0.3.0-rc.5`）。
+  **0.4.0-alpha.1 的验证状态（2026-12-25）**：静态核对（包清单 / 版本闸 / patch / MCP 配置键 / publicToolName / skills.register / 会话仍 v4 / CLI 主路径）通过；用 asar 内 0.4.0 自带的 MCP 客户端 2.2.0 直连本仓库 `mcp/dist/index.js` 握手探针通过（`tools/list=100`、一次纯本地 `wps_help` 成功、无残留）；用 0.4.0 真实 Cordis+Loader 探针验证 MCP 行在 `wpsOfficeNextRuntime` 服务提供后才求值配置，`!!js` 全部解析为存在的绝对路径；升级指南 `v0.3.0-rc.4`（13 条）+ `v0.4.0-alpha.1`（11 条）无一条命中插件使用的接口面。**尚未在 0.4.0-alpha.1 上运行 `accept-install` / 真机 `e2e` / 桌面 profile 正式安装**——不能把静态+握手探针当成真机验收。详见 FIXES 133；上一轮 0.3.0-rc.4 的静态+握手记录见 FIXES 129 与 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)。
+  **最近一次完整真机验收仍是 0.2.2-rc.5（2026-11-25，FIXES 127）**：`accept-install` **14/14**、真机 `e2e` **29/29（108 秒）**。**更正史（保留对照）**：本处更早写 `0.2.1-rc.2`、`0.1.5-rc.1`；FIXES 83 那次核验是在 **`0.2.0-rc.2`** 上做的，两条验收当时全绿；README 至今还写 0.2.0-rc.2，已同步改掉。
+  **0.3.0 起（0.4.0 仍如此）注意**：`desktop` profile 由 Electron 独占，`dsh --profile desktop --dump-config` / `--dump-config-schema` 会直接报 `profile "desktop" is managed exclusively by the Electron application`（exit 1）；用 `dsh plugin --profile desktop list` 与重启后的 `wps_status` 验证。`--dump-config` 只证明 patch 组合（`!!js` 不求值），不等于插件加载成功。契约自查仍可用 `dsh --profile <name> --dump-config-schema`（非 desktop profile）。
+- **`dsh` 命令与 `dsh plugin`**：2026-12-25 实测 `resources\runtime\primary-runtime` 是官方真实目录（`runtime.json`: `desktopVersion=0.4.0-alpha.1`、node 24.22.3），官方 `dsh.cmd` 仍在且 `dsh --version` 可用；本机桌面版 `dsh --version` 报 `0.4.0-alpha.1`。
+  `scripts/repair-dsh-runtime.mjs`（`npm run env:repair`）**只适用于 2026-11-25 记录过的 0.2.2-rc.x 载荷缺失现场**（FIXES 128 原文保留）；0.3.x / 0.4.x 上不要运行它——官方 `dsh.cmd` 已存在时脚本会跳过、不覆盖，但这一步本就不需要。该脚本现在只写/更新带自己标记的垫片，且 `--verify-plugin-add` 用唯一命名临时 profile。若 `dsh plugin` 再报 `Cannot find module ...pnpm.mjs`：先确认 `resources\runtime` 是否随升级丢失，优先修复/重装 DSH Desktop；开发机才考虑历史脚本。
+- 手工调 CLI（不依赖垫片）：`ELECTRON_RUN_AS_NODE=1 "<exe>" --expose-internals "<asar>\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" <args>`
+  （`scripts/e2e.mjs` 的 `resolveDshLauncher()` 也会自动找到它）。
 - 本机 DSH **是桌面版打包运行时**（FIXES 76）：`%LOCALAPPDATA%\Programs\DeepSeek Harness\` 下的
   `DeepSeek Harness.exe` + `resources\app.asar\dsh\...\dsh-desktop-host\lib\cli.js`（用 `ELECTRON_RUN_AS_NODE=1` 启动）；
   旧的 npm 全局安装 `%APPDATA%\npm\node_modules\@deepseek-ai\dsh\lib\bin.js` **已不存在**。
@@ -487,7 +520,14 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
   `dsh plugin --profile <name> remove dsh-plugin-wps-office-next`（**必须带包名，不带会报 `ERR_PNPM_MUST_REMOVE_SOMETHING`**），再删 profile 目录。
   `node scripts/e2e.mjs --clean` 只清产物、不动 profile。
 - 会话日志：`~/.dsh/sessions/<编码的工作目录>/session-<id>/session.v<N>.jsonl.zstd`（**v4**，e2e 需要它做行为断言）。
+- **安全开关（2026-12-22 新增；部署/测试用，规则见 [../AGENTS.md](../AGENTS.md) §1）**：
+  - `WPS_OFFICE_CAPABILITY=readonly|standard|full`：默认 `standard`；`readonly` 只放行 effect 为 `read` 的工具 + `wps_status`/`wps_help`（始终放行），`wps_call`/`wps_batch` 外层允许、内层每次调用递归裁决，`wps_execute_method` 按 `method` 对应 action 的 effect 裁决（同一 action 多工具取最严格；未映射/未知一律拒绝）；非法值回退 `standard` 并在 `wps_status.capabilityNote` 提示。拒绝是普通结果：`success:false`、`isError:true`、`errorCode`/`structuredContent.error.code = CAPABILITY_DENIED`（不是 MCP 协议错误）。
+  - `WPS_OFFICE_DISABLE_EXECUTE_METHOD=1`（也接受 `true/yes/on`，大小写不敏感）：任何模式下禁用 `wps_execute_method`，返回 `EXECUTE_METHOD_DISABLED`。
+  - `WPS_OFFICE_OUTPUT_ROOTS`：可选输出根白名单（`;`/`,` 分隔；启用时输出路径须为绝对路径、归一后落在某个根下；未设置/空白不启用；非空但无有效根 fail-closed；`overwrite:true` 不能绕过）。覆盖桥的覆盖守卫输出写站点与 `wps_ppt_export_notes`；**不覆盖** `mailMerge` 的 `splitDir` 自动编号、`compressImages` 临时文件、`save`/`close(save:true)` 原地写回、内部状态文件 `owned-apps.json`。拒绝时原文件不变（详见 [error-contract.md](error-contract.md) §1a-2）。
+  - 测试若设置这些变量，必须在进程内显式设置并在结束前还原，不能污染用户环境。
+- **日志与状态文件**：`%USERPROFILE%\.wps-office-mcp\logs\combined.log` / `error.log`（winston；单文件 8 MB 轮转、保留 5 个历史文件；info 只记 action + 键名/长度类型摘要；**按参数键名**识别的敏感键永不记录，不对普通字符串里的内嵌 `password=…` 做正则脱敏；正文/响应仅 `LOG_LEVEL=debug` 时落盘）。租约 `com-host.json` 与孤儿清单 `owned-apps.json` 见上。
 - 真机 e2e（需要 WPS）：
+  - **前置凭据**：headless profile 从环境读模型凭据，运行前需在启动环境里提供 `DEEPSEEK_API_KEY`（不要把 key 写进仓库/脚本/日志）；缺失时会很快报 `MISSING_CREDENTIAL: llm-deepseek`（exit 1）。e2e 会真实调用模型，按 [../AGENTS.md](../AGENTS.md) §1 先得到用户明确同意。
   ```powershell
   node scripts/e2e.mjs --setup --timeout 420 --profile <name>
   node scripts/e2e.mjs --clean --profile <name>
@@ -508,9 +548,8 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
   **失败的原因是"看到了 Qt 窗口"，不是"对话框没弹"**（本文件早先那句解释写反了，FIXES 92 / P4 更正）。
   结论不变：**不是代码缺陷**（`git stash` 在改动前复跑同样红）。修法：先做基线，只报**新增**窗口。
 - **别在「正在用 WPS 的 DSH 会话」里跑全套**（2026-10-03 实测）：宿主的单实例租约正好把测试挡在门外 ——
-  `test/host-lease.test.mjs`（10/18）与 `test/encrypted-preflight.test.mjs`（3 项）会打印**中文「另一个 DSH 会话正在控制 WPS」**而失败。
-  这是**环境冲突，不是代码缺陷**（租约保护正常工作）。要拿到可信读数，就在没有活跃 WPS 宿主的终端里跑 `scripts/run-tests.ps1`，
-  或先结束占用者（`%USERPROFILE%\.wps-office-mcp\com-host.json` 里的 `hostPid`）。
+  `test/encrypted-preflight.test.mjs` 等会打印**中文「另一个 DSH 会话正在控制 WPS」**而失败（`test/host-lease.test.mjs` 自 FIXES 129 起改用临时状态目录 + 独立互斥量，不再碰真实租约，也不会被真实占用者挡住）。
+  这是**环境冲突，不是代码缺陷**（租约保护正常工作）。要拿到可信读数，就在没有活跃 WPS 宿主的终端里跑 `scripts/run-tests.ps1`，或先请用户保存并关闭自己的 WPS 会话；不要未经同意就杀占用者或删 `com-host.json`。
 
 ---
 
@@ -531,6 +570,10 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
 - `FIXES.md` / `CHANGELOG.md` / `release-records.md` 的结论、实测读数、日期、版本号**不改**；
   允许加更正注（保留原文）、把悬空链接改成纯文字或重指向、给条目补状态与版本归属。
   边界与判断标准见 [../AGENTS.md](../AGENTS.md) §6。
+
+**文档分层（2026-12-22）**
+- 规范只看 [../AGENTS.md](../AGENTS.md)；现状看本文 + [current-numbers.md](current-numbers.md)；契约/参考看 [error-contract.md](error-contract.md) / [param-contract.md](param-contract.md) / [destructive-operations.md](destructive-operations.md) 等；**历史快照/冻结**（AUDIT-2026-12-19、scenario-review-*、archive、旧评测读数）不作现值/当前能力依据。完整状态表、生成物/手工标注与新会话阅读顺序见 [docs/README.md](README.md)。
+- README / HANDOFF **不复述规则**，只链接 AGENTS；**不写死运行期数字**（工具数、字节、测试数、参数契约对数等一律指向 current-numbers 或命令；README 只保留 badge 等由 `gen-numbers` 对账的稳定声明）。新增/更名文档在 [docs/README.md](README.md) 状态表登记；历史/冻结文档在顶部加冻结头、正文不改（AGENTS §6）。
 
 **方法**
 - 先测量再改代码；每个结论都要有可运行命令；优先用**真机 WPS** 验证而不是推理。

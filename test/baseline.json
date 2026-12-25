@@ -1,5 +1,5 @@
 {
-  "note": "断言数/文件数的**底线**（P6）。低于它说明有测试被顺手删掉或漏跑；要降低必须显式改这个文件。",
+  "note": "断言数/文件数的**底线**（P6）。低于它说明有测试被顺手删掉或漏跑；要降低必须显式改这个文件。整轮 fail=0 且底线通过时，scripts/run-tests.ps1 会自动把 minFiles/minAssertions 抬到 max(现值, 本次实测)（只升不降）；要显式降低并保持手改值，改完在本文件加 \"autoRaise\": false。",
   "updated": "2026-10-10",
   "minFiles": 51,
   "minAssertions": 1283

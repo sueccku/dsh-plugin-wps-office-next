@@ -198,6 +198,14 @@ else report("OK", "WPS COM", "active: " + running);
     } else {
       report("OK", "mcp command", "resolved through !!js, not a bare `node`");
     }
+    // FIXES 133: the MCP row must wait for the plugin's runtime service instead of relying on row order.
+    const injectsRuntime = /^\s*inject:\s*\r?\n\s*-\s*wpsOfficeNextRuntime\s*$/mu.test(text);
+    const readsService = /^\s*command:\s*!!js\s+"wpsOfficeNextRuntime\.nodeExecutable"\s*$/mu.test(text);
+    if (!injectsRuntime || !readsService) {
+      report("ERROR", "mcp wiring", "MCP row must inject wpsOfficeNextRuntime and resolve command from it");
+    } else {
+      report("OK", "mcp wiring", "MCP row injects wpsOfficeNextRuntime and reads command/args/cwd/host script from it");
+    }
   }
 }
 

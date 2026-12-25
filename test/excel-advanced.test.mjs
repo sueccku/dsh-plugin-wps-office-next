@@ -88,7 +88,7 @@ check('set_chart_labels sets the title and both axes', ok(labelsRes) && labels.i
 check('the applied list names all three', labels.includes('已更新') && labels.includes('valueAxisTitle'), labels.split('\n')[0].slice(0, 110));
 // ---- 独立 oracle ②：标题是不是真的写进了 chart part ----
 const ADV1 = resolve('test/.artifacts/excel-advanced-1.xlsx');
-check('workbook saved for independent verification (1)', ok(await viaCall('wps_common_save_as', { outputPath: ADV1, format: 'xlsx' })), '');
+check('workbook saved for independent verification (1)', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: ADV1, format: 'xlsx' })), '');
 const titleScan = zipScan(ADV1, '月度销售', 'xl/charts/');
 check('file says the chart carries the new title', !!titleScan && titleScan.count >= 1, JSON.stringify(titleScan));
 const axisScan = zipScan(ADV1, '地区', 'xl/charts/');
@@ -100,7 +100,7 @@ check('deleting again is rejected honestly', !ok(delAgainRes) && textOf(delAgain
 
 // ---- 独立 oracle ③：文件里到底还剩几组迷你图（加了两组、清了一组 → 应剩 1 组）----
 const ADV2 = resolve('test/.artifacts/excel-advanced-2.xlsx');
-check('workbook saved for independent verification (2)', ok(await viaCall('wps_common_save_as', { outputPath: ADV2, format: 'xlsx' })), '');
+check('workbook saved for independent verification (2)', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: ADV2, format: 'xlsx' })), '');
 const sparkScan = zipScan(ADV2, '<x14:sparklineGroup ', 'xl/worksheets/');
 check('file says exactly one sparkline group survived the clear', !!sparkScan && sparkScan.count === 1, JSON.stringify(sparkScan));
 

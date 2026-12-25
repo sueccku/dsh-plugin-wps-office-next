@@ -63,7 +63,11 @@ const openWorkbookHandler = async (args) => {
         if (!response.success) {
             return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `打开工作簿失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}` }] };
+        // 回显实际生效的打开模式：默认只读，写/保存会被桥拒绝；要改原件必须 readOnly:false 重开或 save_as。
+        const modeNote = readOnly === false
+            ? '生效模式：可写（readOnly:false）'
+            : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
+        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}\n${modeNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

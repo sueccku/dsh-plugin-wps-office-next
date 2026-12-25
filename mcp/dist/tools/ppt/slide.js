@@ -28,12 +28,13 @@ exports.addSlideDefinition = {
     name: 'wps_ppt_add_slide',
     description: `添加新幻灯片到演示文稿。
 
-支持的布局类型：
+支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）：
 - title: 标题页
-- title_content: 标题+内容（最常用）
-- blank: 空白页
-- two_column: 两栏内容
+- titleContent: 标题+内容（最常用）
+- twoColumn: 两栏内容
 - comparison: 对比布局
+- titleOnly: 仅标题
+- blank: 空白页
 
 使用场景：
 - "新建一页PPT"
@@ -45,8 +46,8 @@ exports.addSlideDefinition = {
         properties: {
             layout: {
                 type: 'string',
-                description: '幻灯片布局类型',
-                enum: ['title', 'title_content', 'blank', 'two_column', 'comparison'],
+                description: '幻灯片布局类型（canonical 为 camelCase；标题+内容用 titleContent，两栏用 twoColumn，仅标题用 titleOnly）',
+                enum: ['title', 'titleContent', 'twoColumn', 'comparison', 'titleOnly', 'blank'],
             },
             position: {
                 type: 'number',
@@ -68,19 +69,25 @@ const addSlideHandler = async (args) => {
     const { layout, position, title, content } = args;
     try {
         const response = await wps_client_1.wpsClient.executeMethod('addSlide', {
-            layout: layout || 'title_content',
+            // canonical 键名与 set_slide_layout 一致（宿主同时收 snake_case 旧拼写，但默认值也用 camelCase）。
+            layout: layout || 'titleContent',
             position,
             title,
             content,
         }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
-            const layoutName = {
+            const layoutNames = {
                 title: '标题页',
+                titleContent: '标题+内容',
                 title_content: '标题+内容',
                 blank: '空白页',
+                twoColumn: '两栏内容',
                 two_column: '两栏内容',
                 comparison: '对比布局',
-            }[response.data.layout] || response.data.layout;
+                titleOnly: '仅标题',
+                title_only: '仅标题',
+            };
+            const layoutName = layoutNames[response.data.layout] || response.data.layout;
             return {
                 id: (0, uuid_1.v4)(),
                 success: true,

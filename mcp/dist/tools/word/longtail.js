@@ -192,7 +192,7 @@ exports.insertCrossReferenceHandler = insertCrossReferenceHandler;
 /** 邮件合并 */
 exports.mailMergeDefinition = {
     name: 'wps_word_mail_merge',
-    description: '邮件合并：以当前文档为母版，接一个数据文件（CSV），把表格里的值填到母版的占位符处；默认合并成一份新文档，给了 splitDir 就每个数据行单独存一份（母版不动）。使用场景：一份通知模板 + 一张名单，每人一份。占位符在模板里写成 ⟨字段名⟩（也认 {{字段名}} / «字段名»）。',
+    description: '邮件合并：以当前文档为母版，接一个数据文件（CSV），把表格里的值填到母版的占位符处；默认合并成一份新文档，给了 splitDir 就每个数据行单独存一份（母版不动）。使用场景：一份通知模板 + 一张名单，每人一份。占位符在模板里写成 ⟨字段名⟩（也认 {{字段名}} / «字段名»）。单文档模式下 outputPath 已存在时默认拒绝（不覆盖已有文件），确认覆盖才传 overwrite:true；splitDir 模式遇到同名文件自动编号，不覆盖。',
     category: tools_1.ToolCategory.DOCUMENT,
     inputSchema: {
         type: 'object',
@@ -203,6 +203,7 @@ exports.mailMergeDefinition = {
             fileNameField: { type: 'string', description: 'splitDir 模式下决定文件名的字段名（取该列的值），或一段带 {列名} 占位符的模板，例如 通知书_{部门}_{姓名}_{工号}；缺省用第一个字段' },
             outputPath: { type: 'string', description: '单文档模式下的保存路径（.docx）；不给则新文档留在内存里，由调用方自己另存' },
             imageField: { type: 'string', description: '图片域列名：该列单元格是图片路径时，占位符处插入图片而不是文本' },
+            overwrite: { type: 'boolean', description: '单文档模式下 outputPath 已存在时默认拒绝；确认覆盖才传 true（默认 false）。splitDir 模式自动编号，不使用本参数' },
         },
         required: ['dataFile'],
     },
@@ -216,26 +217,107 @@ const mailMergeHandler = async (args) => {
             fileNameField: args.fileNameField,
             outputPath: args.outputPath,
             imageField: args.imageField,
+            overwrite: args.overwrite === true,
         }, wps_1.WpsAppType.WRITER);
-        if (!response.success)
-            return longtailFail('邮件合并失败', response.error);
         const d = response.data || {};
-        const lines = [d.message || '已合并'];
-        if (d.mode === 'splitByRecord') {
-            lines.push('  模式: 每个数据行一份文档（共 ' + String(d.records) + ' 行，已写出 ' + String(d.written) + ' 份）');
+        const isSplit = d.mode === 'splitByRecord';
+        const failed = (Array.isArray(d.failed) ? d.failed : []).map((f) => String(f));
+        const saveFailure = d.saveFailure ? String(d.saveFailure) : '';
+        const written = typeof d.written === 'number' ? d.written : (Array.isArray(d.files) ? d.files.length : undefined);
+        const notices = typeof d.notices === 'number' ? d.notices : undefined;
+        // shortfalls 可能挂在响应根或 data 上；去重后用于正文与结构化结果。
+        const shortfalls = [];
+        for (const item of [
+            ...(Array.isArray(response.shortfalls) ? response.shortfalls : []),
+            ...(Array.isArray(d.shortfalls) ? d.shortfalls : []),
+        ]) {
+            const text = String(item);
+            if (text && !shortfalls.includes(text))
+                shortfalls.push(text);
+        }
+        // 前置条件失败（没有占位符、数据文件读不了等）：桥只有 error，没有 data.mode；不要拼出
+        // 「新文档: ?」这类空壳明细，直接报失败原因。
+        if (!response.success && !d.mode && failed.length === 0 && !saveFailure) {
+            const detail = shortfalls.length ? shortfalls.join('；') : String(response.error || '未知原因');
+            return {
+                id: (0, uuid_1.v4)(),
+                success: false,
+                content: [{ type: 'text', text: `邮件合并失败: ${detail}` }],
+                error: String(response.error || detail),
+                ...(shortfalls.length ? { partial: true, shortfalls } : {}),
+            };
+        }
+        // R11：只有桥明确 success、没有失败行、没有保存失败、也不是零产出时，才允许称成功。
+        // 旧桥在「written=0 / saveFailure」时仍回 success:true，这里做第二道防线，绝不把未产出的合并报成成功。
+        const zeroOutput = isSplit ? written === 0 : notices === 0;
+        const succeeded = response.success === true && failed.length === 0 && !saveFailure && !zeroOutput && shortfalls.length === 0;
+        const lines = [];
+        if (succeeded) {
+            lines.push(d.message || '邮件合并完成');
+        }
+        else {
+            const reasons = [];
+            if (failed.length)
+                reasons.push(failed.length + ' 行未生成/未拼入');
+            if (saveFailure)
+                reasons.push('文档未保存');
+            if (zeroOutput)
+                reasons.push('零产出');
+            lines.push('邮件合并未完成' + (reasons.length ? '（' + reasons.join('，') + '）' : '') + '：');
+            if (!response.success && response.error && shortfalls.length === 0)
+                lines.push('  原因: ' + String(response.error));
+        }
+        if (isSplit) {
+            lines.push('  模式: 每个数据行一份文档（共 ' + String(d.records) + ' 行，已写出 ' + String(written ?? 0) + ' 份）');
             lines.push('  目录: ' + String(d.outputDir || '?'));
             for (const f of (d.files || []).slice(0, 30))
                 lines.push('    ' + f);
+            if ((d.files || []).length > 30)
+                lines.push('    …其余 ' + ((d.files || []).length - 30) + ' 份未逐条列出');
             lines.push('  母版 ' + String(d.sourceDocument || '?') + ' 未改动');
         }
         else {
-            const out = d.outputPath ? '（已存到 ' + String(d.outputPath) + '）' : '（未存盘）';
+            const out = d.outputPath ? '（已存到 ' + String(d.outputPath) + '）' : (saveFailure ? '（未保存，见下方保存失败）' : '（未存盘）');
             lines.push('  新文档: ' + String(d.mergedDocument || '?') + out + '；母版 ' + String(d.sourceDocument || '?') + ' 未改动');
-            lines.push('  数据行: ' + String(d.records) + '，替换字段: ' + ((d.fields || []).join(', ') || '无'));
+            lines.push('  数据行: ' + String(d.records) + (notices !== undefined ? '，已拼入: ' + notices + ' 行' : '') + '，替换字段: ' + ((d.fields || []).join(', ') || '无'));
+        }
+        // 失败明细不能吞：打印前 10 条（全量数量在标题里），并让结构化 error 带上原因。
+        if (failed.length) {
+            const shown = failed.slice(0, 10);
+            lines.push('  失败行（共 ' + failed.length + ' 行' + (failed.length > shown.length ? '，只列前 ' + shown.length + ' 条' : '') + '）:');
+            for (const f of shown)
+                lines.push('    ' + f);
+        }
+        if (saveFailure)
+            lines.push('  保存失败: ' + saveFailure);
+        if (!succeeded && shortfalls.length) {
+            lines.push('  未生效/未完成（' + shortfalls.length + ' 条）:');
+            for (const s of shortfalls)
+                lines.push('    - ' + s);
         }
         if (d.preview)
             lines.push('  开头: ' + String(d.preview).replace(/[\r\n]+/g, ' / '));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        if (succeeded)
+            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        // 行动失败时把桥的 shortfalls（以及行失败/保存失败）一并放进结构化字段；注册表若按 shortfalls 改判，
+        // 正文里已经逐条包含这些文本，不会重复追加。
+        const structured = [...shortfalls];
+        for (const reason of failed.slice(0, 10)) {
+            if (!structured.some((s) => s.includes(reason)))
+                structured.push(reason);
+        }
+        if (saveFailure && !structured.some((s) => s.includes(saveFailure)))
+            structured.push(saveFailure);
+        if (zeroOutput && structured.length === 0)
+            structured.push('邮件合并零产出');
+        const error = response.error || saveFailure || failed[0] || shortfalls[0] || '邮件合并未完成';
+        return {
+            id: (0, uuid_1.v4)(),
+            success: false,
+            content: [{ type: 'text', text: lines.join('\n') }],
+            error: String(error),
+            ...(structured.length ? { partial: true, shortfalls: structured } : {}),
+        };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

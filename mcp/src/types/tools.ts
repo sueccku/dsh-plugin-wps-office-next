@@ -4,7 +4,13 @@
  * Pos: MCP Tool 类型定义模块。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  * Tool类型定义 - 老王出品，必属精品
  * 定义MCP Tool的所有相关类型，别tm乱改
+ *
+ * 2026-12-22（runtime）：ToolDefinition 可带 MCP annotations；ToolCallResult 可带
+ *   errorCode（稳定错误码，见 server/result-envelope.ts）与 warnings（本次调用收集到的警告原文）；
+ *   CallToolResponse 可带 structuredContent（MCP 1.30）。
  */
+
+import type { ToolAnnotations } from '../spec/annotations';
 
 /**
  * Tool参数的JSON Schema类型定义
@@ -41,6 +47,11 @@ export interface ToolDefinition {
   inputSchema: ToolInputSchema;
   /** Tool分类，方便管理 */
   category?: ToolCategory;
+  /**
+   * MCP tool annotations（只读/破坏性提示）。由 operations 拓扑的 effect 经 annotationsFor 推导，
+   * tools/list 与 spec/tool-definitions.json 必须一致。见 spec/annotations.ts。
+   */
+  annotations?: ToolAnnotations;
 }
 
 /**
@@ -81,6 +92,16 @@ export interface ToolCallResult {
   content: ToolContent[];
   /** 错误信息（失败时） */
   error?: string;
+  /**
+   * 稳定错误码（失败时；见 server/result-envelope.ts 的 ERROR_CODE_RULES）。
+   * 能力边界拒绝、参数校验、桥/宿主文案映射都会填；未显式设置时由 registry 统一推导。
+   */
+  errorCode?: string;
+  /**
+   * 本次调用收集到的 warnings 原文（不含已附加进正文的格式）。用于 structuredContent.warnings；
+   * 与正文是否已携带无关。
+   */
+  warnings?: string[];
   /**
    * R11 不变量：`success === true` ⟺ 调用方要求的事**全部生效**。
    * 桥侧用 `Add-WpsShortfall` 标记「要求的事没做到」，注册表据此把 success 改判为 false 并置此位，
@@ -129,4 +150,6 @@ export interface ListToolsResponse {
 export interface CallToolResponse {
   content: ToolContent[];
   isError?: boolean;
+  /** 稳定结构化信封（见 server/result-envelope.ts）；content / isError 保持不变。 */
+  structuredContent?: Record<string, unknown>;
 }

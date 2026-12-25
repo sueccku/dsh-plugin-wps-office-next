@@ -154,7 +154,7 @@ check("CROSS-APP: the Word document is untouched", wordAfter.includes("word body
 
 // ---- 独立 oracle：以磁盘上的 xlsx 为准核对上面那四处 ----
 const XCF = path.resolve("test/.artifacts/excel-contract-fixes.xlsx");
-check("workbook saved for independent verification", ok(await call("wps_common_save_as", { outputPath: XCF, format: "xlsx" })), "");
+check("workbook saved for independent verification", ok(await call("wps_common_save_as", { overwrite: true, outputPath: XCF, format: "xlsx" })), "");
 const feat = xlsxFeatures(XCF, "", ["A1", "C3"]);
 check("oracle can read the file features", !!feat && Array.isArray(feat.dv), JSON.stringify(feat && Object.keys(feat)));
 if (feat) {

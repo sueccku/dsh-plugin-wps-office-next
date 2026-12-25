@@ -69,7 +69,7 @@ check("empty format fails loudly", !ok(r3) && text(r3).includes("no supported fo
 const CF = resolve("test/.artifacts/cell-format.xlsx");
 rmSync(CF, { force: true });                       // 先删旧产物：残留文件不能替失败背书
 mkdirSync(dirname(CF), { recursive: true });
-const savedFmt = await call("wps_common_save_as", { outputPath: CF, format: "xlsx" });
+const savedFmt = await call("wps_common_save_as", { overwrite: true, outputPath: CF, format: "xlsx" });
 check("workbook saved for independent verification", ok(savedFmt), text(savedFmt).slice(0, 100));
 const diskA1 = xlsx(CF, "A1", "Sheet1");
 check("the file really carries the formatted A1 value", !!diskA1 && diskA1.values[0][0] === "a", JSON.stringify(diskA1 && diskA1.values));

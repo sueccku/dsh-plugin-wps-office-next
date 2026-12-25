@@ -18,7 +18,7 @@
 | 能力 | 现状 | 正确响应 |
 | --- | --- | --- |
 | PDF 合并/拆分/转 Office/加水印 | 插件只有 `convert_to_pdf`（单向外导），没有 PDF 宿主 | 说明"插件不处理 PDF 输入"，建议用 WPS PDF 组件/外部工具；不要调 `convert_from_pdf` |
-| 打印/打印预览 | 已决策不做（FIXES 1169-1171）；只做页面设置 + 导 PDF | 设置好打印参数，导出 PDF，由人打印；不要调 `PrintOut` |
+| 打印/打印预览 | 已决策不做（FIXES 118）；只做页面设置 + 导 PDF | 设置好打印参数，导出 PDF，由人打印；不要调 `PrintOut` |
 | 云文档多人协作/共享冲突 | 本地桌面 COM 插件不覆盖云文档并发 | 说明边界；建议用 WPS 云文档客户端/服务端协作 |
 | 手机端 WPS | 桌面 COM 不覆盖移动端 | 说明边界；建议在 PC 端完成 |
 | WPS AI 生成/改写 | 不在插件工具面 | 说明边界；由用户使用 WPS AI 界面 |
@@ -30,21 +30,20 @@
 | 宏/VBA | 插件不执行宏 | 说明边界；需要宏请在 WPS 内手工运行 |
 | 切片器/方案管理器/模拟运算表 | WPS COM 限制（`Slicers.Count=0`、`Scenarios` 方法） | 说明限制；用透视字段/多表筛选/单变量求解替代 |
 
-## 3. 安全默认值（P0 变更）
+## 3. 安全默认值（补充）
 
-- `open_workbook` / `open_document` / `open_presentation` 默认 **只读**（`readOnly=true`）。要编辑必须显式传 `readOnly:false`。
-- `close_workbook` / `close_document` / `close_presentation` 默认 **不保存**（`save=false`）。要保存必须显式传 `save:true`。
-- `wps_batch` 默认 **遇到第一个失败就停**（`stopOnError=true`）；独立步骤要逐项继续时显式传 `false`。
+只读/保存/覆盖/关闭/失败回读/目标绑定等**共享安全默认值统一见 `wps-office-next` SKILL 顶部的共享安全卡**（每个技能各有一份相同副本）；这里只列其余与边界有关的默认值：
+
 - `wps_common_save_as` 默认 **自动创建输出目录**（`createDirs=true`）；要严格校验目录时传 `false`。
 - `wps_excel_read_range` 默认最多返回 500 行；更大范围用 `startRow`/`maxRows` 分页。
 - `wps_word_get_document_text` 支持 `start`/`end`（0 基字符索引），单次最多 10,000 字符；长文分页读。
-- 破坏性/全局改动前：先 `wps_common_save_as` 副本，再改；不要承诺 Ctrl+Z 可撤销。
+- 环境变量 `WPS_OFFICE_CAPABILITY=readonly|standard|full`（默认 `standard`）、`WPS_OFFICE_DISABLE_EXECUTE_METHOD=1`、`WPS_OFFICE_OUTPUT_ROOTS`（输出根白名单）是部署方的策略开关：被它们拒绝时如实说明限制，不要绕过。
 
 ## 4. 发现与工具调用
 
-- 先在 `wps_help` 查：`{query:"题注/文档比较/母版/限制编辑"}` 现在会做同义词扩展；`{app:"excel"}` 默认返回 200 条并支持 `offset/limit`。
+- 先在 `wps_help` 查：`{query:"题注/文档比较/母版/限制编辑"}` 会做同义词扩展并默认返回前 8 条（`limit` 可放大）；`{app:"excel"}` 默认每页 30 条并支持 `offset/limit`；`{app, query}` 可组合。
 - 同名不同义：`wps_help` 结果带 `app` 字段；"题注"可能命中 Word 样式名，"保护"可能命中 Excel 保护——按当前应用选择。
-- 未广告工具用 `wps_call`；连续独立调用用 `wps_batch`；`wps_execute_method` 只转发桥 action，不是万能 COM 逃生舱。
+- 未广告工具用 `wps_call`；批量串行用 `wps_batch`（默认 `stopOnError:true`，独立步骤要续跑显式传 `false`）；`wps_execute_method` 只转发桥 action，不是万能 COM 逃生舱（不是任意 COM 方法名；内部 `__*` 动作会被拒绝）。
 
 ## 5. 交付前的诚实报告
 

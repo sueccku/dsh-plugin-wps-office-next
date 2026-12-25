@@ -3,8 +3,10 @@
  * Output: WPS action result
  * Pos: Windows resident COM host client. Owns the long-lived PowerShell process,
  *      serializes calls, applies per-action timeouts and recovers from crashes.
- *      A timeout reports "state unknown" and shortens the next call instead of retrying blindly,
- *      because the host cannot tell a blocked dialog from a dead WPS.
+ *      A timeout reports "state unknown" and shortens the next short call instead of retrying blindly,
+ *      because the host cannot tell a blocked dialog from a dead WPS. Long-running actions
+ *      (LONG_ACTIONS) are exempt: they always get their full long budget, otherwise a legitimate
+ *      slow retry would be killed at the suspect leash forever and could never clear the suspicion.
  *      一旦我被修改，请更新我的头部注释。
  */
 import { spawn, ChildProcess } from 'child_process';
@@ -44,9 +46,12 @@ const STARTUP_TIMEOUT_MS = Number(process.env.WPS_OFFICE_STARTUP_TIMEOUT_MS || 6
 /**
  * After a timeout the host is killed but WPS itself is deliberately left alone: it may still be
  * showing a modal dialog, and force-closing it would throw away whatever the user had unsaved.
- * So the next call runs under a short leash instead - it either proves WPS answers again (and the
- * normal timeout comes back) or fails fast with the same explanation, instead of hanging the
- * session for another full timeout.
+ * So the next non-long call runs under a short leash instead - it either proves WPS answers again
+ * (and the normal timeout comes back) or fails fast with the same explanation, instead of hanging
+ * the session for another full timeout. Long actions (LONG_ACTIONS) are never shortened by the
+ * suspect leash: a 15s budget would kill a legitimate convertToPDF/saveAs/calculateSheet retry
+ * before it could finish and report success, leaving the session stuck in suspect mode until some
+ * fast tool happens to run. They keep their normal long budget even while WPS is suspect.
  */
 const SUSPECT_TIMEOUT_MS = Number(process.env.WPS_OFFICE_SUSPECT_TIMEOUT_MS || 15000);
 
@@ -80,8 +85,9 @@ interface HostFrame {
 }
 
 function timeoutFor(action: string, suspect = false): number {
-  const normal = LONG_ACTIONS.has(action) ? LONG_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
-  return suspect ? Math.min(normal, SUSPECT_TIMEOUT_MS) : normal;
+  // 长动作总是拿完整 long 预算：suspect 短超时只用于非长动作的快速探活/快速失败。
+  if (LONG_ACTIONS.has(action)) return LONG_TIMEOUT_MS;
+  return suspect ? Math.min(DEFAULT_TIMEOUT_MS, SUSPECT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
 }
 
 /**
@@ -135,8 +141,10 @@ export class ComHost {
   private chain: Promise<unknown> = Promise.resolve();
   private stderrTail: string[] = [];
   /**
-   * Set by a timeout and cleared by the next successful frame: while it is set, calls use the
-   * short suspect timeout so a blocked WPS cannot pin the session for a full minute per call.
+   * Set by a timeout and cleared by the next successful frame: while it is set, non-long calls use
+   * the short suspect timeout so a blocked WPS cannot pin the session for a full minute per call.
+   * LONG_ACTIONS keep their normal long budget (see timeoutFor) so a slow retry can still succeed
+   * and clear the flag.
    */
   private suspect = false;
   /**
@@ -209,7 +217,8 @@ export class ComHost {
           '状态未知：WPS 可能正被一个对话框阻塞（例如文档密码框），也可能已经无响应；' +
           '插件不会自动关闭 WPS，以免丢掉你未保存的内容。' +
           '下一步：切到 WPS 窗口处理弹出的对话框，然后重试' +
-          '（后续调用会先用 ' + SUSPECT_TIMEOUT_MS + 'ms 的短超时快速失败，成功一次即恢复）。'
+          '（后续快速调用/非长动作会先用 ' + SUSPECT_TIMEOUT_MS + 'ms 的短超时快速失败，' +
+          '长动作仍用正常长超时；成功一次即恢复）。'
         ));
       }, timeoutMs);
 

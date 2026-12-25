@@ -25,6 +25,16 @@ export const STATIC_TESTS = [
   "test/fault-injection.test.mjs",
   "test/arg-shape-nested.test.mjs",
   "test/p1-surface.test.mjs",
+  "test/tool-schema-fixes.test.mjs",
+  "test/export-notes-safety.test.mjs",
+  "test/mcp-runtime-rules.test.mjs",
+  "test/contract-drift.test.mjs",
+  "test/logging-safety.test.mjs",
+  "test/write-policy-gate.test.mjs",
+  "test/runtime-contract.test.mjs",
+  "test/target-binding-unit.test.mjs",
+  "test/harness-usage-gate.test.mjs",
+  "test/eval-smoke-static.test.mjs",
   "test/skilleval/benchmark80.mjs",
 ];
 

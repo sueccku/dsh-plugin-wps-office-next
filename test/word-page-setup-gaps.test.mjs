@@ -72,7 +72,7 @@ check("get_page_setup 节号越界时如实报错", !ok(badSection), text(badSec
 const pageNumbers = await call("wps_word_insert_page_numbers", { section: 1, position: "footer", includeTotal: true });
 check("insert_page_numbers includeTotal", ok(pageNumbers), text(pageNumbers).replace(/\n/g, " ").slice(0, 130));
 
-const saved = await call("wps_common_save_as", { outputPath: docPath });
+const saved = await call("wps_common_save_as", { overwrite: true, outputPath: docPath });
 check("save_as 落盘", ok(saved), text(saved).slice(0, 90));
 
 const npScan = zipScan(docPath, "NUMPAGES", "word/footer");

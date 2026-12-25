@@ -2,6 +2,8 @@
 //
 // 用法：
 //   node test/skilleval/verify.mjs <scenario-key> [--dir <工作目录>] [--baseline <fingerprint.json>] [--python <exe>]
+//                                    [--extra-check <spec>]...（可重复；在 scenarios.mjs 的 checks 之后追加判定，
+//                                    供 smoke.mjs 追加 smoke 特有断言；不传时行为与原来完全一致）
 //
 // 工作目录默认是 test/.artifacts/skill-eval/<NN>-<key>/input/（就是被测 Agent 的 cwd）。
 // baseline 是 run.mjs --dry-run 落盘的输入指纹，用来判 "unchanged:<rel>"（原文件没被改）。
@@ -268,9 +270,21 @@ function runCheck(spec, { dir, baseline, python, scenario }) {
 
 const argv = process.argv.slice(2);
 const opts = {};
+// smoke 清单可以追加断言（smoke-scenarios.mjs 的 extraChecks）。追加项只进本进程的判定列表，
+// 不写回 scenarios.mjs；不带 --extra-check 时下面的流程与历史版本逐行一致。
+const extraChecks = [];
 let key = null;
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i];
+  if (arg === '--extra-check') {
+    const spec = argv[++i];
+    if (spec === undefined) {
+      console.error('--extra-check 需要一个断言参数');
+      process.exit(2);
+    }
+    extraChecks.push(spec);
+    continue;
+  }
   if (arg === '--dir' || arg === '--baseline' || arg === '--python') {
     opts[arg.slice(2)] = argv[++i];
     continue;
@@ -307,11 +321,12 @@ if (!existsSync(dir)) {
 
 console.log('# 场景 ' + scenario.id + ' ' + scenario.title + '（' + key + '）');
 console.log('# 工作目录 ' + dir);
-if (!scenario.checks.length) {
+if (!scenario.checks.length && !extraChecks.length) {
   console.log('SKIP  该场景还没有确定性断言（见 scenarios.mjs 的 note）');
   process.exit(0);
 }
 for (const spec of scenario.checks) runCheck(spec, { dir, baseline, python, scenario });
+for (const spec of extraChecks) runCheck(spec, { dir, baseline, python, scenario });
 
 const failed = results.filter((r) => r.kind === 'FAIL').length;
 const passed = results.filter((r) => r.kind === 'PASS').length;

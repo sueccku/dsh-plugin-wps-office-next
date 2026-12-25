@@ -5,6 +5,10 @@
  * Pos: MCP Tool 类型定义模块。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  * Tool类型定义 - 老王出品，必属精品
  * 定义MCP Tool的所有相关类型，别tm乱改
+ *
+ * 2026-12-22（runtime）：ToolDefinition 可带 MCP annotations；ToolCallResult 可带
+ *   errorCode（稳定错误码，见 server/result-envelope.ts）与 warnings（本次调用收集到的警告原文）；
+ *   CallToolResponse 可带 structuredContent（MCP 1.30）。
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ToolCategory = void 0;

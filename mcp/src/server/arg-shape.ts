@@ -3,8 +3,10 @@
  * Output: 第一处结构性问题（形状不对 / 未知参数 / 缺必填），没有则 null
  * Pos: 参数结构校验（递归）。ToolRegistry 在 handler 之前调用它，挡掉"必然跑不通"的实参。
  *      只做**结构**校验，三条规则：
- *        1. 形状：容器/标量错位（data 传字符串、calls 传对象、range 传标量…）—— 标量之间一律放行
- *           （桥/COM 会把 42 和 "42" 都吞下去，按 schema 强校验只会误伤合法调用）；
+ *        1. 形状：容器/标量错位（data 传字符串、calls 传对象、range 传标量…）—— 只放行 string↔number
+ *           （桥/COM 会把 42 和 "42" 都吞下去，按 schema 强校验只会误伤合法调用）；boolean 例外：
+ *           `type:'boolean'` 只接受真正的 JSON 布尔，字符串 "false"/"true"、数字 0/1 都报形状错
+ *           （PowerShell 5.1 把 [bool]'false' 当真，安全开关传字符串会被悄悄打开，见 2026-12-19 审计 P1-1）；
  *        2. 未知键：该层声明了 properties 时，多传的键直接拒绝（handler 用显式解构拼参数，
  *           未知键到不了桥，桥的"未知键拒绝"永远看不见它 —— FIXES 99 的同一类问题，
  *           以前只挡了顶层，嵌套层仍是静默丢弃）；
@@ -75,9 +77,16 @@ function declaredTypes(schema: ToolParameterSchema): string[] {
   return type === undefined ? [] : [String(type)];
 }
 
-/** Node 里没有 JSON Schema 的标量互换语义：这里只把 string/number/boolean 视为可互转。 */
-function isScalar(type: string): boolean {
-  return type === 'string' || type === 'number' || type === 'boolean';
+/**
+ * 标量互换只保留 string↔number（既有调用依赖 `value: 42` 对 string 放行）。
+ * boolean 不参与互换：它是 `save`/`readOnly`/`openAfterExport`/`confirm` 这类安全开关的类型，
+ * 字符串 "false" 经 PowerShell `[bool]` 会被当成 true，所以必须要求真正的布尔。
+ */
+function scalarInterchange(expected: string, actual: string): boolean {
+  return (
+    (expected === 'string' && actual === 'number') ||
+    (expected === 'number' && actual === 'string')
+  );
 }
 
 function childPath(base: string, key: string): string {
@@ -103,7 +112,7 @@ export function findShapeProblem(
   if (expectedTypes.length === 0) return null; // 没声明类型就不judge（未知键/必填仍由上层查）
 
   const actual = actualType(value);
-  const shapeOk = expectedTypes.some((t) => t === actual || (isScalar(t) && isScalar(actual)));
+  const shapeOk = expectedTypes.some((t) => t === actual || scalarInterchange(t, actual));
   if (!shapeOk) {
     return { kind: 'shape', path, expected: expectedTypes.join(' | '), actual };
   }

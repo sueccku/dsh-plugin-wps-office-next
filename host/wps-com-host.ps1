@@ -53,8 +53,10 @@ function Send-Response($id, $ok, $result, $ms) {
 #
 # A4（改进指南 §9 P0）：心跳**不再**是接管判据。以前"心跳超过 120s"会被当成过期，于是任何闲置
 # 两分钟以上的健康宿主都会被新会话杀掉 —— 而现在心跳只出现在拒绝文案里（诊断用）。
-$script:MutexName = 'Local\dsh-plugin-wps-office-next-com-host'
-$script:StateDir = Join-Path $env:USERPROFILE '.wps-office-mcp'
+# The state dir and mutex name are overridable so tests (host-lease.test.mjs) can run against a
+# throw-away directory and a private mutex without touching a real session lease (FIXES 129).
+$script:MutexName = if ($env:WPS_OFFICE_MUTEX_NAME) { $env:WPS_OFFICE_MUTEX_NAME } else { 'Local\dsh-plugin-wps-office-next-com-host' }
+$script:StateDir = if ($env:WPS_OFFICE_STATE_DIR) { $env:WPS_OFFICE_STATE_DIR } else { Join-Path $env:USERPROFILE '.wps-office-mcp' }
 $script:StateFile = Join-Path $script:StateDir 'com-host.json'
 $script:StartedUtc = (Get-Date).ToUniversalTime().ToString('o')
 $script:BusySinceUtc = ''
@@ -208,6 +210,46 @@ try { $null = Invoke-WpsOrphanReclaim } catch { }
 Write-Frame ('{"ready":true,"pid":' + $PID + ',"clientPid":' + $script:ClientPid + ',"protocol":1,"psVersion":"' + $psVersion + '","actions":"wps-actions.ps1"}')
 Update-HostState 'idle'
 
+
+# ==================== 会话级目标绑定写前守卫（TARGET_MISMATCH）====================
+# 客户端（mcp/src/client/wps-client.ts）在 open/switch/create/saveAs/convertFormat/close 成功后记录本会话目标，
+# 并在之后每个非 open/switch/create 动作前附带内部参数 __targetApp/__targetName。这里在派发前只读核对
+# “此刻真正活动的对象”是否就是绑定目标；不是就拒绝执行（不碰 WPS 文档、不进入 busy、不经过 Invoke-WpsAction）。
+# 只读查找用 Get-WpsAppRegistered：守卫不能因为要核对就启动一个 WPS 实例，也不能经 Get-WpsExcel 等入口启动实例。
+$script:TargetGuardBypass = @(
+    'openWorkbook', 'openDocument', 'openPresentation',
+    'switchWorkbook', 'switchDocument', 'switchPresentation',
+    'createWorkbook', 'createDocument', 'createPresentation'
+)
+$script:TargetGuardKinds = @{
+    excel = @{ aliases = @('excel', 'et'); noun = '工作簿'; appLabel = 'WPS表格'; switchTool = 'wps_excel_switch_workbook' }
+    word = @{ aliases = @('word', 'wps'); noun = '文档'; appLabel = 'WPS文字'; switchTool = 'wps_word_switch_document' }
+    ppt = @{ aliases = @('ppt', 'wpp'); noun = '演示文稿'; appLabel = 'WPS演示'; switchTool = 'wps_ppt_switch_presentation' }
+}
+
+function Resolve-TargetGuardKind([string]$app) {
+    $a = ([string]$app).Trim().ToLowerInvariant()
+    if (-not $a) { return '' }
+    foreach ($kind in @('excel', 'word', 'ppt')) {
+        if ($script:TargetGuardKinds[$kind].aliases -contains $a) { return $kind }
+    }
+    return ''
+}
+
+function Get-TargetGuardMessage([string]$kind, [string]$activeName, [string]$expectedName, [string]$action) {
+    $info = $script:TargetGuardKinds[$kind]
+    if ($null -eq $info) { return '' }
+    if ($activeName) {
+        $text = 'TARGET_MISMATCH：当前活动' + $info.noun + '是「' + $activeName + '」，会话锁定目标是「' + $expectedName + '」，本次动作未执行，文件未被修改。' +
+            '（动作：' + $action + '）下一步：用 ' + $info.switchTool + ' 切回「' + $expectedName + '」，或重新打开/关闭绑定目标后再试。'
+    } else {
+        $text = 'TARGET_MISMATCH：当前没有打开的' + $info.noun + '（' + $info.appLabel + '未运行，或没有活动' + $info.noun + '），会话锁定目标是「' + $expectedName + '」，本次动作未执行。' +
+            '（动作：' + $action + '）下一步：重新打开「' + $expectedName + '」，或用 ' + $info.switchTool + ' 选定目标后再试。'
+    }
+    # 文案已含「（动作：…）下一步：…」，Format-WpsErrorText 对它原样返回；仍走一遍以保持错误格式单一出口。
+    return (Format-WpsErrorText $text $action)
+}
+
 while ($true) {
     $line = [Console]::In.ReadLine()
     if ($null -eq $line) { break }
@@ -265,6 +307,49 @@ while ($true) {
         Update-HostState 'stopped'
         Send-Response $id $true @{ success = $true; data = @{ message = 'shutdown'; closed = $closed } } 0
         break
+    }
+
+    # ---- 会话级目标绑定：先取出内部参数（绝不能进桥键表 / 转给 action）----
+    $targetApp = ''
+    $targetName = ''
+    if ($null -ne $req.params) {
+        try {
+            $taProp = $req.params.PSObject.Properties['__targetApp']
+            if ($null -ne $taProp -and $null -ne $taProp.Value) { $targetApp = [string]$taProp.Value }
+            $tnProp = $req.params.PSObject.Properties['__targetName']
+            if ($null -ne $tnProp -and $null -ne $tnProp.Value) { $targetName = [string]$tnProp.Value }
+        } catch { }
+        try { $req.params.PSObject.Properties.Remove('__targetApp') } catch { }
+        try { $req.params.PSObject.Properties.Remove('__targetName') } catch { }
+    }
+
+    # 写前守卫：有绑定期望 + 非 open/switch/create → 只读取活动对象并比较 Name；不一致/取不到活动对象 → 拒绝且不执行。
+    if ($targetName -and $script:TargetGuardBypass -notcontains $action) {
+        $guardKind = Resolve-TargetGuardKind $targetApp
+        if ($guardKind) {
+            $guardApp = $null
+            try { $guardApp = Get-WpsAppRegistered $guardKind } catch { $guardApp = $null }
+            $guardActiveName = ''
+            if ($null -ne $guardApp) {
+                try {
+                    $guardActive = $null
+                    if ($guardKind -eq 'excel') { $guardActive = $guardApp.ActiveWorkbook }
+                    elseif ($guardKind -eq 'word') { $guardActive = $guardApp.ActiveDocument }
+                    else { $guardActive = $guardApp.ActivePresentation }
+                    if ($null -ne $guardActive) { $guardActiveName = [string]$guardActive.Name }
+                } catch { $guardActiveName = '' }
+            }
+            if ($guardActiveName -ne $targetName) {
+                $sw.Stop()
+                $guardMsg = Get-TargetGuardMessage $guardKind $guardActiveName $targetName $action
+                # 直接回包：不写 $script:WpsResult、不设 BusySince、不经 Invoke-WpsAction（零副作用），
+                # 状态文件保持 idle，后续请求照常执行。
+                $script:BusySinceUtc = ''
+                Update-HostState 'idle' $action ([int]$sw.ElapsedMilliseconds)
+                Send-Response $id $false @{ success = $false; error = $guardMsg; errorType = 'TARGET_MISMATCH'; data = @{ targetApp = $guardKind; activeName = $guardActiveName; expectedName = $targetName; action = $action } } ([int]$sw.ElapsedMilliseconds)
+                continue
+            }
+        }
     }
 
     $paramsJson = '{}'

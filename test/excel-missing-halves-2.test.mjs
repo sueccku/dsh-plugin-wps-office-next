@@ -113,7 +113,7 @@ check('subtotal really inserted summary rows', /已用范围: \$?A\$?1:\$?[A-Z]+
 
 // ---- 独立 oracle：以磁盘上的 xlsx 为准核对最终状态 ----
 const MH2 = resolve('test/.artifacts/missing-halves-2.xlsx');
-check('workbook saved for independent verification', ok(await viaCall('wps_common_save_as', { outputPath: MH2, format: 'xlsx' })), '');
+check('workbook saved for independent verification', ok(await viaCall('wps_common_save_as', { overwrite: true, outputPath: MH2, format: 'xlsx' })), '');
 const mh = xlsx(MH2, 'A1:D4', SHEET);
 check('oracle can read the saved workbook', !!mh && Array.isArray(mh.values), JSON.stringify(mh && Object.keys(mh)));
 if (mh) {

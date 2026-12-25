@@ -343,6 +343,7 @@ export const exportSlideAsImageDefinition: ToolDefinition = {
 
 注意：
 - outputPath 必须是绝对路径
+- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - macOS 上建议输出到 ~/Downloads 或用户可写目录，避免沙箱权限拒绝
 - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）`,
   category: ToolCategory.PRESENTATION,
@@ -370,6 +371,10 @@ export const exportSlideAsImageDefinition: ToolDefinition = {
         type: 'number',
         description: '输出图片高度（像素），默认 720',
       },
+      overwrite: {
+        type: 'boolean',
+        description: '目标图片已存在时默认拒绝；确认覆盖才传 true（默认 false）',
+      },
     },
     required: ['slideIndex', 'outputPath'],
   },
@@ -378,12 +383,13 @@ export const exportSlideAsImageDefinition: ToolDefinition = {
 export const exportSlideAsImageHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
-  const { slideIndex, outputPath, format, width, height } = args as {
+  const { slideIndex, outputPath, format, width, height, overwrite } = args as {
     slideIndex: number;
     outputPath: string;
     format?: string;
     width?: number;
     height?: number;
+    overwrite?: boolean;
   };
 
   // 归一化 format：JPEG 在 WPS COM 中实际对应 JPG 滤镜
@@ -399,6 +405,7 @@ export const exportSlideAsImageHandler: ToolHandler = async (
       slideIndex?: number;
       outputPath?: string;
       format?: string;
+      overwritten?: boolean;
     }>(
       'exportSlideAsImage',
       {
@@ -407,6 +414,7 @@ export const exportSlideAsImageHandler: ToolHandler = async (
         format: filterName,
         width: finalWidth,
         height: finalHeight,
+        overwrite: overwrite === true,
       },
       WpsAppType.PRESENTATION
     );
@@ -417,7 +425,8 @@ export const exportSlideAsImageHandler: ToolHandler = async (
         `幻灯片: 第 ${slideIndex} 页\n` +
         `格式: ${filterName}\n` +
         `尺寸: ${finalWidth} x ${finalHeight}\n` +
-        `输出路径: ${outputPath}`;
+        `输出路径: ${outputPath}` +
+        (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
         id: uuidv4(),

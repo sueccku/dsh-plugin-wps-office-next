@@ -1,7 +1,6 @@
 # 工具总清单（v0.9.0 快照：270 个；当前 310）
 
-> **2026-10-21 P1 注**：本文是按 v0.9.0 快照整理的旧清单；P1 累计新增 40 个隐藏工具
-> （Word 14、PPT 12、Excel 14），当前注册 **310 / 广告 95**。
+> **2026-12-19 审计注：本文已冻结为历史快照（v0.9.0，270 个工具 / 95 个广告），不随现值更新；当前注册 310 / 广告 100，见 [current-numbers.md](current-numbers.md)。** 正文里的 270 / 118 / 61 / 77 / 95 等数字均为 v0.9.0 当时口径；P1 累计新增 40 个隐藏工具（Word 14、PPT 12、Excel 14），广告面随后经 FIXES 124 换血到 100。
 > 最新清单以 `docs/tool-coverage.md`、`skills/*/reference.md`（自动生成）与 `spec/tool-definitions.json` 为准。
 >
 > 数据来源：`spec/tool-definitions.json`（工具目录）与 `spec/advertised.json`（广告面），

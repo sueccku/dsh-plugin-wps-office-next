@@ -27,7 +27,7 @@ child.stderr.on('data', () => {});
 
 // 这些文档只为本文件的断言存在，且由 wps_common_save_as 落盘：每轮先清掉，否则上一轮的产物
 // 会让"份数"这类断言假红（本轮就踩过：张三.docx 与张三_1.docx 同时存在）。
-for (const p of ['word-longtail.docx']) {
+for (const p of ['word-longtail.docx', 'merge-single-out.docx']) {
   try { rmSync(join(artifacts, p), { force: true }); } catch {}
 }
 for (const d of ['merge-split-out', 'merge-split-out2']) {
@@ -89,7 +89,7 @@ const splitDir = join(artifacts, 'merge-split-out');
 async function writeTemplate(path, rows) {
   await call('wps_word_create_document', {});
   for (const line of rows) await call('wps_word_insert_text', { text: line, position: 'end' });
-  return call('wps_common_save_as', { outputPath: path });
+  return call('wps_common_save_as', { overwrite: true, outputPath: path });
 }
 // zipScan 在"没找到"时返回的也是**真值对象** {count:0}，所以断言必须看 count，
 // 不能写 !zipScan(...)（那会永远为假 —— 这个坑本文件自己踩过一次）。
@@ -110,7 +110,7 @@ check('bare document closed', ok(await call('wps_word_close_document', { save: f
 
 // (1) 单个新文档：数据必须在，占位符必须没了，母版必须原样
 check('mail_merge master reopened for the single-document case', ok(await call('wps_word_open_document', { path: mDocx })), '');
-const single = await text('wps_word_mail_merge', { dataFile: csvData, fields: ['姓名', '城市'], outputPath: mergeOut });
+const single = await text('wps_word_mail_merge', { dataFile: csvData, fields: ['姓名', '城市'], outputPath: mergeOut, overwrite: true });
 check('mail_merge single document reports the data rows', single.includes('张三') && single.includes('王五'), single.replace(/\n/g, ' | ').slice(0, 170));
 check('single merged docx really contains the first data row', hits(mergeOut, '张三') && hits(mergeOut, '李四'), JSON.stringify(zipScan(mergeOut, '张三')));
 check('single merged docx replaced every placeholder', !hits(mergeOut, '⟨姓名⟩'), JSON.stringify(zipScan(mergeOut, '⟨姓名⟩')));
@@ -160,7 +160,7 @@ const WL = resolve('test/.artifacts/word-longtail.docx');
 for (const tool of ['wps_word_add_footnote', 'wps_word_add_endnote']) {
   await call(tool, { text: tool.includes('footnote') ? '脚注内容ABC' : '尾注内容XYZ' });
 }
-check('long-tail document rebuilt for the disk oracle', ok(await call('wps_common_save_as', { outputPath: WL })), '');
+check('long-tail document rebuilt for the disk oracle', ok(await call('wps_common_save_as', { overwrite: true, outputPath: WL })), '');
 
 // ---- 独立 oracle：以磁盘上的 docx 为准 ----
 const fnScan = zipScan(WL, '脚注内容ABC', 'word/');
