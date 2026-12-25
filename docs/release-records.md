@@ -4,6 +4,19 @@
 > 现行发布流程与门禁在 [release-checklist.md](release-checklist.md)；现值数字看 [current-numbers.md](current-numbers.md)。
 > 新记录追加在**最上面**（最新版本在前）。
 
+## 0.10.0（2026-12-25）
+
+| 项 | 读数 |
+| --- | --- |
+| 主题 | 100 工具 / 310 注册；默认只读与输出覆盖保护、目标绑定写前守卫、日志脱敏、结构化结果、P1/P2 能力补齐，以及 DSH 0.4.0-alpha.1 加载竞态与 Node 候选顺序修复（FIXES 117–133） |
+| 测试范围 | 用户选择「只跑相关文件」：`run-tests.ps1 -Tier core`（33 文件，按 PID 基线回收，不使用 `-AllWps`，保留运行前已有的 WPS 进程）。未跑整轮 / e2e / accept-install / 真实模型轮次 |
+| core 回归 | 首跑 `TOTAL PASS=948 FAIL=1 FILES=33 REAPED=198 ORPHANS_LEFT=0`（仅 `target-binding.test.mjs` 71/72）；单文件与 core 复跑均 72/72；复跑 `TOTAL PASS=949 FAIL=0 FILES=33 REAPED=200 ORPHANS_LEFT=0`、`ALL TEST FILES GREEN`，summary/baseline skipped（子集不覆盖权威快照） |
+| 静态门禁 | `npm run gates:release` **19 步全绿**：tsc + dist 对账、spec/宿主/skills/覆盖矩阵/参数契约生成对账、lint 0 违规、`verify --static` 23、spec 复现 33、静态测试 29/29 文件、文档数字对账 2 claims；`verify:package` **11/11 → `PACKAGE RUNTIME OK`** |
+| 打包 | `entryCount=354 packed=904649 B (883.4KB) unpacked=4,066,708 B (3.88MB)`；registry `fileCount=354`、`unpackedSize=4066708`、`shasum=c33a2566cffeeefc4718ecad421ccb88d6bf3ef9`、`integrity=sha512-DLeCE2WeM8QjNGaih7syWwb00CNXKkW0v5PylxHymp7Ch36x1EXu+PjKgPkjx0b6yDuaIDf2P3ujzIbAJ4uYUA==`；下载 registry tarball **904,649 字节**，SHA-1 与 SHA-512 均与本地 pack 一致 |
+| npm | `dsh-plugin-wps-office-next@0.10.0` 已发布到 <https://registry.npmjs.org/>；`npm view` 确认 `version=0.10.0`、`dist-tags.latest=0.10.0`；`dist.tarball` HTTP 200 且内容已下载核验 |
+| GitHub | 发布提交 `25dab27bf248c8a228325e6a7f7b688e08e26587`、tag `v0.10.0`、Release <https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.10.0>；CI run [51804605946](https://github.com/sueccku/dsh-plugin-wps-office-next/actions/runs/51804605946)（static-gates）成功 |
+| 未执行 | 用户只授权 core 相关文件，因此未跑整轮、`e2e`、`accept-install`、真实模型轮次，也未做全新 profile 真机安装验收；registry/tarball 核验与本地 `verify:package` 已通过 |
+
 ## 0.9.0（2026-10-18）
 
 | 项 | 读数 |

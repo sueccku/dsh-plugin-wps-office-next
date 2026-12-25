@@ -2,6 +2,7 @@
 
 > 用途：把当前工作、进展、现状与下一步整理成**自包含**的一页，让一个**全新对话**无需回看历史即可接手。
 > 核实时间：**2026-12-22**（设计评审 1–7 项实施轮：日志脱敏/轮转、输出策略与原子覆盖、契约单一事实源、会话级目标绑定、能力边界/结构化结果、门禁与评测分层、文档分层；上一轮 2026-12-19 全面体检与 2026-12-20 代码修复的记录保留在正文/FIXES，历史批次读数不改）。DSH 环境事实仍按 2026-12-19 实测（§9）。
+> **2026-12-25 发布更新**：**v0.10.0 已发布**（提交 `25dab27`、tag `v0.10.0`、npm `latest=0.10.0`、GitHub Release `v0.10.0`，CI run 51804605946 成功）。本次按用户授权只跑 **core 33 文件 / 949 项全绿**（首次 `target-binding` 单项偶发失败，单跑与 core 重跑均 72/72），未跑整轮 / e2e / accept-install / 真实模型轮次；打包、registry 与 tarball 核验读数见 [release-records.md](release-records.md)。以下 2026-12-22 的工作区/未发布描述为发布前历史状态。
 > 现值数字统一看 [current-numbers.md](current-numbers.md)（自动生成 + CI 对账）。
 > 本文是工作文档，不随包发布（`docs/` 不在 `package.json` 的 `files` 白名单内）。
 
@@ -49,7 +50,7 @@
 ```powershell
 Set-Location "D:\dsh\a"
 git log --oneline -6 ; git status --porcelain ; git describe --tags
-git ls-remote --tags origin | Select-String "v0\."         # README 里的回退 tag（当前 v0.9.0）必须在这里
+git ls-remote --tags origin | Select-String "v0\."         # README 里的回退 tag（当前 v0.10.0）必须在这里
 npm run gates:verify                                       # 不需要 WPS、不写工作区（lint/verify/契约/spec/数字；7 步只读）
 npm run gates:quick                                        # 快速回归：gates:verify 的只读检查 + test:static（只写被忽略的 test/.artifacts）
 node scripts/doctor.mjs                                    # 环境自检，末尾应打印 DOCTOR OK
@@ -85,7 +86,7 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 
 ## 1. 一句话现状
 
-**当前工作树（2026-12-22 设计评审 1–7 项实施轮，未提交）**：在 2026-12-19 全面体检与 2026-12-20 代码修复（FIXES 130）之上，按用户批准的设计评审 1–7 项完成实现；具体修复条目、读数与验证状态以 [FIXES.md](FIXES.md) 顶部最新条目、各契约文档与 lead 最终汇报为准（**不在这里写死本轮的数字**）。这一轮的变更面：
+**发布前工作树（2026-12-22 设计评审 1–7 项实施轮，现已随 v0.10.0 发布）**：在 2026-12-19 全面体检与 2026-12-20 代码修复（FIXES 130）之上，按用户批准的设计评审 1–7 项完成实现；具体修复条目、读数与验证状态以 [FIXES.md](FIXES.md) 顶部最新条目、各契约文档与 lead 最终汇报为准（**不在这里写死本轮的数字**）。这一轮的变更面：
 
 - **日志与写策略**：请求日志脱敏（info 只记 action + 键名/长度类型摘要；敏感键永不记录；正文/参数值/响应仅 `LOG_LEVEL=debug` opt-in）+ 文件轮转（`combined.log`/`error.log`，单文件 8 MB、保留 5 个）；输出覆盖守卫 + 可选 `WPS_OFFICE_OUTPUT_ROOTS` 根目录白名单（桥与 `export_notes` 同一口径）；`wps_ppt_export_notes` 的 `overwrite:true` 走同目录临时文件 + rename 原子替换；新增写策略静态门禁。
 - **契约单一事实源**：TS `ToolDefinition` 是 schema/描述/注解的唯一真源；`operations.ts` 瘦身为拓扑；AST 抽取 handler 发送的键；两个动态 action（`setCellFormat` / `setThemeColors`）补闭集键表；`spec/advertised-descriptions.json` 记录 standard 面真实可见描述；`extract-spec.mjs` 只生成 bootstrap 草稿、不参与门禁。
@@ -96,7 +97,9 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 
 > **验证状态**：本轮没有跑整轮 WPS 回归 / e2e / accept-install（规则见 [../AGENTS.md](../AGENTS.md) §1）；静态门禁、静态测试与需要真机的项是否已跑、跑出什么读数，以 FIXES 最新条目与 lead 最终汇报为准。**不要把文档里的设计描述当作“已真机验证”**。
 
-**已发布版本（2026-10-18）是 `v0.9.0`**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
+**当前已发布版本（2026-12-25）是 `v0.10.0`**：100 工具 / 310 注册，默认只读与输出覆盖保护、目标绑定守卫、日志脱敏与结构化结果、P1/P2 能力补齐与 DSH 加载顺序修复；本次按用户授权运行 core 33 文件（949 项全绿）与静态门禁，未跑整轮/e2e/accept-install。读数见 [release-records.md](release-records.md)。
+
+**2026-10-18 的上一发布版本是 `v0.9.0`**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
 未落盘保存关闭不再丢内容（P0）、租约 / 孤儿身份收口、嵌套参数校验（FIXES 115；发版前还修掉新校验
 引出的 `format.numberFormat` 回归，FIXES 116），逐版验收读数见 §2 与 [release-records.md](release-records.md)。
 
@@ -144,15 +147,15 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 | 项 | 值 |
 | --- | --- |
 | 仓库根 | `D:\dsh\a` |
-| 分支 / HEAD | `main`（以 `git describe --tags` / `git log --oneline -1` / `git status` 为准）——最后提交仍为 `ef1a03c`（2026-12-19 用 `git ls-remote` 复核时与远端 `main` 同步）；**2026-12-22 工作区含有本轮未提交改动**；tag 仍停在 `v0.9.0`，**HEAD 是未发版的 0.10.0 开发线** |
+| 分支 / HEAD | `main`；发布提交 `25dab27bf248c8a228325e6a7f7b688e08e26587` 与 `origin/main`、tag `v0.10.0` 同步；README 回退 tag 已指向 `v0.10.0`（2026-12-25） |
 | 远程 | `https://github.com/sueccku/dsh-plugin-wps-office-next.git` |
 | 提交身份 | `sueccku <18247499+sueccku@users.noreply.github.com>` |
-| 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、**`v0.9.0`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
-| Releases | **Latest = v0.9.0**（2026-10-18）；逐版发布记录与验收读数见 [release-records.md](release-records.md) |
-| 包 | `dsh-plugin-wps-office-next@0.9.0` —— **`dist-tags.latest = 0.9.0`**；`fileCount = 315`、`shasum = a8b5b9f55e06fc2956fed1a2325cc0cad3662db2`、tarball **766,109 字节**（unpacked 3,670,529 B / 3.50 MB）。在架版本 `0.6.1`–`0.9.0`（`0.6.0` 已撤销）。依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
+| 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、**`v0.10.0`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
+| Releases | **Latest = v0.10.0**（2026-12-25，<https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.10.0>）；逐版发布记录与验收读数见 [release-records.md](release-records.md) |
+| 包 | `dsh-plugin-wps-office-next@0.10.0` —— **`dist-tags.latest = 0.10.0`**；`fileCount = 354`、`shasum = c33a2566cffeeefc4718ecad421ccb88d6bf3ef9`、tarball **904,649 字节**（unpacked 4,066,708 B / 3.88 MB）。在架版本 `0.6.1`–`0.10.0`（`0.6.0` 已撤销）。依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
 | 构建脚本 | `snapshot` / `verify` / `gen:skills` / `gen:coverage` / `lint`——**没有 `prepare`**（安装时不需要构建） |
 
-**工作区**：2026-12-19 体检开始时并非干净状态（`docs/FIXES.md`、`docs/HANDOFF.md`、`package.json` 有修改，`scripts/repair-dsh-runtime.mjs` 未跟踪——2026-11-25 批次）；此后 2026-12-20 代码修复与 2026-12-22 设计评审 1–7 项的实现都在同一工作区、**尚未提交**，是否提交/发版由用户决定。`docs/` 现在按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
+**工作区**：v0.10.0 发布提交 `25dab27` 已将 2026-12-20 代码修复、2026-12-22 设计评审 1–7 项实现与 2026-12-25 发布文档全部提交并推送；发布后的收尾记录单独提交，完成后工作区干净。`docs/` 按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
 
 **本机状态**：本机 DSH 里装的插件版本可能与仓库不同 —— 跑测试/探针时要把 `WPS_OFFICE_HOST_SCRIPT` / `WPS_OFFICE_MCP_ENTRY` 钉到仓库内路径（FIXES 87，详见 §9）。profile 与版本一律以 `dsh plugin --profile <name> list`、`npm view` 实测为准。
 
@@ -417,8 +420,11 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 > 本节是**当时核对的记录**（2026-12-19，2026-12-20 追加）；之后未重新核对，工具数/读数按当时快照保留，现值以 [current-numbers.md](current-numbers.md) 为准。
 
+> **2026-12-25 发布更新**：v0.10.0 已发布（提交 `25dab27`、tag/release `v0.10.0`、npm `latest=0.10.0`）。本次按用户授权仅跑 core 33 文件（949 项全绿）与静态门禁；未跑整轮/e2e/accept-install。以下 2026-12-19/12-20 的「待发版/发布断层」记录是历史状态，已由此次发布关闭；逐项读数见 [release-records.md](release-records.md)。
+
 - **在架版本：`0.6.1` … `0.9.0`，`dist-tags.latest = 0.9.0`**（2026-10-18 发布；2026-12-19 `npm view` 复核仍如此）；坏掉的 `0.6.0` 已由用户 `npm unpublish` 撤销（2026-10-02），但 **CHANGELOG 保留那次事故的记录**（不要删）。
 - 版本归属：FIXES 79→v0.5.3、80–83→v0.5.4、84→v0.6.1、86–91→v0.6.2、92–102→v0.6.3、104–107→v0.7.0、**108–113→v0.8.0**、**114→v0.8.2**、**115–116→v0.9.0**；FIXES 117–126 属「未发版批次」，版本号未定（预期 0.10.0）。
+- **v0.10.0 版本归属**：FIXES 117–133 随 v0.10.0 发布（117–126 为 P0/P1/P2 批次，127–133 为兼容、安全/契约与预算更新）。
 - **待发版（2026-12-19 核对）**：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件，另有 FIXES 127–129 与修复改动；`package.json`、registry、tag 仍都是 `0.9.0`。**已发布 0.9.0 实测是 95 广告 / 270 注册（缺 P1 工具与默认只读等 P0 安全默认值）；HEAD 的 100/310 尚未发布**——按 HEAD README 从 npm 安装会得到旧版并验收失败（见 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)）。发版前先按审计报告决定发布范围、bump 到 0.10.0，再走 release-checklist；**push 前的测试范围按 [../AGENTS.md](../AGENTS.md) §2 询问（默认建议整轮 + 在 0.3.0-rc.4 上补 `accept-install`/`e2e`）**。
 - **2026-12-20 追加状态**：用户指示「先不发布不提交，继续修代码」；代码安全 P0/P1 等已在工作区修复（FIXES 130），**未 commit、未 push、未 bump、未发布**；发布阻断结论不变。单跑 33 个直接相关 WPS 测试文件 1,145 项全过（0 失败、ORPHANS_LEFT=0）+ 静态 22/749 全绿 + `gates:verify`/`gates:docs` 绿；整轮 WPS 回归与 DSH 0.3.0 真机验收仍未跑。
 - 2026-11-25 的历史读数：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件；FIXES 127/128 记录 0.2.2-rc.5 上的兼容核验与运行时修复（保留为历史；127/128 未随 0.9.0 发布）。
