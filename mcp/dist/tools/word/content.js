@@ -24,7 +24,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.contentTools = exports.replaceBookmarkContentHandler = exports.replaceBookmarkContentDefinition = exports.smartFillFieldHandler = exports.smartFillFieldDefinition = exports.findInDocumentHandler = exports.findInDocumentDefinition = exports.getParagraphsHandler = exports.getParagraphsDefinition = exports.setTextColorHandler = exports.setTextColorDefinition = exports.insertCommentHandler = exports.insertCommentDefinition = exports.insertPageBreakHandler = exports.insertPageBreakDefinition = exports.insertImageHandler = exports.insertImageDefinition = exports.getActiveDocumentHandler = exports.getActiveDocumentDefinition = exports.setParagraphHandler = exports.setParagraphDefinition = exports.insertTableHandler = exports.insertTableDefinition = exports.findReplaceHandler = exports.findReplaceDefinition = exports.insertTextHandler = exports.insertTextDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -70,7 +69,7 @@ const insertTextHandler = async (args) => {
     const { text, position, style, new_paragraph } = args;
     if (!text || text.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '要插入的文本不能为空！' }],
             error: '文本内容为空',
@@ -111,14 +110,14 @@ const insertTextHandler = async (args) => {
                 lines.push(d.newParagraph ? '已新起一段' : '注意：请求了新起一段但桥未确认，段落可能没有分开');
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: lines.join('\n') }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入文本失败: ${response.error}` }],
                 error: response.error,
@@ -128,7 +127,7 @@ const insertTextHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入文本出错: ${errMsg}` }],
             error: errMsg,
@@ -190,7 +189,7 @@ const findReplaceHandler = async (args) => {
     const { findText, replaceText, replaceAll, matchCase, matchWholeWord, selectFound } = args;
     if (!findText || findText.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '查找文本不能为空！' }],
             error: '查找文本为空',
@@ -216,7 +215,7 @@ const findReplaceHandler = async (args) => {
             if (isReplaceMode) {
                 if (found === 0) {
                     return {
-                        id: (0, uuid_1.v4)(),
+                        id: '',
                         success: true,
                         content: [
                             {
@@ -233,7 +232,7 @@ const findReplaceHandler = async (args) => {
                         ? `\n已定位到替换结果: ${result.selected.start}-${result.selected.end}`
                         : '\n注意：请求了定位但没找到可定位的位置';
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [
                         {
@@ -255,7 +254,7 @@ const findReplaceHandler = async (args) => {
                         ? ''
                         : '\n注意：请求了定位但没有拿到位置';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -269,7 +268,7 @@ const findReplaceHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `查找替换失败: ${response.error}` }],
                 error: response.error,
@@ -279,7 +278,7 @@ const findReplaceHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `查找替换出错: ${errMsg}` }],
             error: errMsg,
@@ -319,13 +318,13 @@ const insertTableHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertTable', params, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `已插入 ${rows}×${cols} 表格${Array.isArray(data) ? '（含数据）' : ''}` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入表格失败: ${response.error}` }],
             error: response.error,
@@ -333,7 +332,7 @@ const insertTableHandler = async (args) => {
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入表格出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入表格出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertTableHandler = insertTableHandler;
@@ -377,13 +376,13 @@ const setParagraphHandler = async (args) => {
             const applied = response.data?.applied;
             const text = applied && applied.length ? `段落格式已设置：${applied.join('、')}` : '段落格式已设置';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置段落失败: ${response.error}` }],
             error: response.error,
@@ -391,7 +390,7 @@ const setParagraphHandler = async (args) => {
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置段落出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置段落出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setParagraphHandler = setParagraphHandler;
@@ -427,13 +426,13 @@ const getActiveDocumentHandler = async (_args) => {
             if (typeof d.wordCount === 'number')
                 lines.push(`单词数: ${d.wordCount}`);
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: lines.join('\n') }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取文档信息失败: ${response.error}` }],
             error: response.error,
@@ -441,7 +440,7 @@ const getActiveDocumentHandler = async (_args) => {
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取文档信息出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取文档信息出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getActiveDocumentHandler = getActiveDocumentHandler;
@@ -480,7 +479,7 @@ const insertImageHandler = async (args) => {
     const { imagePath, width, height } = args;
     if (!imagePath || imagePath.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '图片路径不能为空！' }],
             error: '图片路径为空',
@@ -491,7 +490,7 @@ const insertImageHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertImage', { imagePath: imagePath, width, height }, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -502,7 +501,7 @@ const insertImageHandler = async (args) => {
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入图片失败: ${response.error}` }],
             error: response.error,
@@ -511,7 +510,7 @@ const insertImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入图片出错: ${errMsg}` }],
             error: errMsg,
@@ -536,13 +535,13 @@ const insertPageBreakHandler = async (_args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertPageBreak', {}, wps_1.WpsAppType.WRITER);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: response.success,
             content: [{ type: 'text', text: response.success ? '分页符已插入' : response.data?.message || '插入失败' }],
         };
     }
     catch (e) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入分页符出错: ${e.message}` }], error: e.message };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入分页符出错: ${e.message}` }], error: e.message };
     }
 };
 exports.insertPageBreakHandler = insertPageBreakHandler;
@@ -564,18 +563,18 @@ exports.insertCommentDefinition = {
 const insertCommentHandler = async (args) => {
     const { text } = args;
     if (!text || text.trim() === '') {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '批注内容不能为空！' }], error: '批注内容为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '批注内容不能为空！' }], error: '批注内容为空' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('addComment', { text }, wps_1.WpsAppType.WRITER);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: response.success,
             content: [{ type: 'text', text: response.success ? '批注已插入' : response.data?.message || '插入失败' }],
         };
     }
     catch (e) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入批注出错: ${e.message}` }], error: e.message };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入批注出错: ${e.message}` }], error: e.message };
     }
 };
 exports.insertCommentHandler = insertCommentHandler;
@@ -597,18 +596,18 @@ exports.setTextColorDefinition = {
 const setTextColorHandler = async (args) => {
     const { color } = args;
     if (!color || color.trim() === '') {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '颜色值不能为空！' }], error: '颜色值为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '颜色值不能为空！' }], error: '颜色值为空' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setTextColor', { color }, wps_1.WpsAppType.WRITER);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: response.success,
             content: [{ type: 'text', text: response.success ? `文字颜色已设置为 ${color}` : response.data?.message || '设置失败' }],
         };
     }
     catch (e) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置文字颜色出错: ${e.message}` }], error: e.message };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置文字颜色出错: ${e.message}` }], error: e.message };
     }
 };
 exports.setTextColorHandler = setTextColorHandler;
@@ -656,13 +655,13 @@ const getParagraphsHandler = async (args) => {
                 return `[${p.index}] (${p.style}) ${p.text}  @${p.start}-${p.end}${truncated ? '（文本已截断，坐标仍为整段）' : ''}`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `文档段落结构（共${totalCount}段，返回${returnedCount}段）：\n${lines.join('\n')}` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取段落结构失败: ${response.error}` }],
             error: response.error,
@@ -671,7 +670,7 @@ const getParagraphsHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取段落结构出错: ${errMsg}` }],
             error: errMsg,
@@ -710,7 +709,7 @@ const findInDocumentHandler = async (args) => {
     const { findText, matchCase, matchWholeWord, maxResults } = args;
     if (!findText || findText.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '查找文本不能为空！' }],
             error: '查找文本为空',
@@ -726,17 +725,17 @@ const findInDocumentHandler = async (args) => {
         if (response.success && response.data) {
             const { results, count, findText } = response.data;
             if (count === 0) {
-                return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `未找到 "${findText}"` }] };
+                return { id: '', success: true, content: [{ type: 'text', text: `未找到 "${findText}"` }] };
             }
             const lines = results.map((r) => `  段落${r.paragraphIndex} [${r.start}-${r.end}]: ...${r.context}...`);
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `找到 "${findText}" 共${count}处：\n${lines.join('\n')}` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `查找失败: ${response.error}` }],
             error: response.error,
@@ -745,7 +744,7 @@ const findInDocumentHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `查找出错: ${errMsg}` }],
             error: errMsg,
@@ -793,23 +792,23 @@ exports.smartFillFieldDefinition = {
 const smartFillFieldHandler = async (args) => {
     const { keyword, value, fillMode } = args;
     if (!keyword || keyword.trim() === '') {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '关键字不能为空！' }], error: '关键字为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '关键字不能为空！' }], error: '关键字为空' };
     }
     if (value == null) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '填写值不能为空（空字符串将清除该字段内容）' }], error: '填写值为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '填写值不能为空（空字符串将清除该字段内容）' }], error: '填写值为空' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('smartFillField', { keyword, value, fillMode: fillMode || 'auto' }, wps_1.WpsAppType.WRITER);
         if (response.success && response.data) {
             const { fillMode, result } = response.data;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `填写完成！\n关键字: "${keyword}"\n填写值: "${value}"\n填写模式: ${fillMode}\n结果: ${result}` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `填写失败: ${response.error}` }],
             error: response.error,
@@ -818,7 +817,7 @@ const smartFillFieldHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `填写出错: ${errMsg}` }],
             error: errMsg,
@@ -852,22 +851,22 @@ exports.replaceBookmarkContentDefinition = {
 const replaceBookmarkContentHandler = async (args) => {
     const { name, text } = args;
     if (!name || name.trim() === '') {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '书签名称不能为空！' }], error: '书签名称为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '书签名称不能为空！' }], error: '书签名称为空' };
     }
     if (text == null) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '替换文本不能为空（空字符串将清空书签）' }], error: '替换文本为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: '替换文本不能为空（空字符串将清空书签）' }], error: '替换文本为空' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('replaceBookmarkContent', { name, text }, wps_1.WpsAppType.WRITER);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `书签内容替换完成！\n书签: "${name}"\n新内容: "${text}"` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换书签内容失败: ${response.error}` }],
             error: response.error,
@@ -876,7 +875,7 @@ const replaceBookmarkContentHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换书签内容出错: ${errMsg}` }],
             error: errMsg,

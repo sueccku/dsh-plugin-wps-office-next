@@ -69,6 +69,7 @@ export declare class WpsMcpServer {
     private readonly server;
     private readonly registry;
     private isRunning;
+    private stopping;
     constructor(config?: Partial<McpServerConfig>);
     /**
      * 设置请求处理器
@@ -79,7 +80,7 @@ export declare class WpsMcpServer {
      */
     /**
      * 注册逃生舱工具。原有的 11 个 builtin 已删除（重复/缓存/连接检查），
-     * 只保留 wps_execute_method：覆盖尚未工具化时唯一的自逃生路径，文档里明确不推荐。
+     * 只保留 wps_execute_method：覆盖尚未工具化的 bridge action，是隐藏的自逃生路径，文档里明确不推荐。
      */
     registerBuiltinTools(): void;
     /**

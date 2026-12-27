@@ -8,7 +8,6 @@ exports.listObjectTools = exports.unlistListObjectHandler = exports.unlistListOb
  *      所以这一族是新 COM 代码；工具层只做翻译与呈现，语义全在桥里。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -28,7 +27,7 @@ function describeListObject(info) {
     return lines.join('\n');
 }
 function listObjectFail(prefix, error) {
-    return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+    return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 const tableParam = { type: 'string', description: '表名（如 表1、Sales）或该表在工作表上的序号（从 1 开始）' };
 const sheetParam = { type: 'string', description: '工作表名或序号；不填则用当前活动工作表' };
@@ -54,7 +53,7 @@ const createListObjectHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('createListObject', { sheet: args.sheet, range: args.range, name: args.name, hasHeaders: args.hasHeaders, tableStyle: args.tableStyle }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('建表失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已建表\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已建表\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -81,10 +80,10 @@ const getListObjectsHandler = async (args) => {
             return listObjectFail('读取表失败', response.error);
         const tables = response.data?.tables || [];
         if (!tables.length) {
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '这个范围内没有表（ListObject）。要建表请用 wps_excel_create_list_object。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: '这个范围内没有表（ListObject）。要建表请用 wps_excel_create_list_object。' }] };
         }
         const blocks = tables.map(describeListObject);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张表:\n\n' + blocks.join('\n\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张表:\n\n' + blocks.join('\n\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -112,7 +111,7 @@ const addListRowHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addListRow', { sheet: args.sheet, table: args.table, values: args.values }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('追加行失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已追加 1 行\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已追加 1 行\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -140,7 +139,7 @@ const deleteListRowHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deleteListRow', { sheet: args.sheet, table: args.table, rowIndex: args.rowIndex }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('删除行失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已删除该行' + (0, impact_1.impactText)(response.data?.impact) + '\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已删除该行' + (0, impact_1.impactText)(response.data?.impact) + '\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -171,7 +170,7 @@ const updateListObjectHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('updateListObject', { sheet: args.sheet, table: args.table, name: args.name, tableStyle: args.tableStyle, showHeaders: args.showHeaders, showAutoFilter: args.showAutoFilter }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('更新表失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已更新\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已更新\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -201,7 +200,7 @@ const setListObjectTotalsHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setListObjectTotals', { sheet: args.sheet, table: args.table, show: args.show, column: args.column, function: args.function }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('设置总计行失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '总计行已更新\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '总计行已更新\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -229,7 +228,7 @@ const resizeListObjectHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('resizeListObject', { sheet: args.sheet, table: args.table, range: args.range }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return listObjectFail('调整表范围失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已调整范围\n' + describeListObject(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已调整范围\n' + describeListObject(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -257,7 +256,7 @@ const unlistListObjectHandler = async (args) => {
         if (!response.success)
             return listObjectFail('转回区域失败', response.error);
         const info = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表「' + (info.name || '') + '」已转回普通区域（' + (info.range || '') + '），数据与格式保留' + (0, impact_1.impactText)(response.data?.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表「' + (info.name || '') + '」已转回普通区域（' + (info.range || '') + '），数据与格式保留' + (0, impact_1.impactText)(response.data?.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

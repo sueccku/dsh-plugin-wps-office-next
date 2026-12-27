@@ -4,7 +4,6 @@
  * Pos: Excel 高级项工具（P2-4）。全部先用裸 COM 量过支持面；切片器与场景管理器按实测主动推迟（FIXES 43）。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -20,7 +19,7 @@ const sheetParam = { type: 'string' as const, description: '工作表名或序�
 const chartParam = { type: 'string' as const, description: '图表名（如 Chart 1）或该表上的序号；只有一张图时可省略' };
 
 function advancedFail(prefix: string, error?: string): ToolCallResult {
-  return { id: uuidv4(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+  return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 
 /** 透视表列表 */
@@ -40,14 +39,14 @@ export const getPivotTablesHandler: ToolHandler = async (args: Record<string, un
     );
     if (!response.success) return advancedFail('读取透视表失败', response.error);
     const tables = response.data?.tables || [];
-    if (!tables.length) return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个范围内没有透视表。' }] };
+    if (!tables.length) return { id: '', success: true, content: [{ type: 'text', text: '这个范围内没有透视表。' }] };
     const lines = tables.map((t) => {
       const parts = ['  ' + String(t.index) + '. 「' + (t.name || '?') + '」（工作表 ' + (t.sheet || '?') + '，' + (t.range || '?') + '）'];
       if (t.rowField) parts.push('行字段 ' + t.rowField);
       if (t.dataField) parts.push('数据字段 ' + t.dataField);
       return parts.join('，');
     });
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张透视表:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张透视表:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('读取透视表出错', errMsg);
@@ -79,7 +78,7 @@ export const refreshPivotTablesHandler: ToolHandler = async (args: Record<string
     const names = response.data?.names || [];
     const n = response.data?.refreshed ?? names.length;
     const detail = names.length ? '：' + names.join(', ') : '';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已刷新 ' + n + ' 张透视表' + detail }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已刷新 ' + n + ' 张透视表' + detail }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('刷新透视表出错', errMsg);
@@ -111,7 +110,7 @@ export const clearPivotTableHandler: ToolHandler = async (args: Record<string, u
     if (!response.success) return advancedFail('清除透视表失败', response.error);
     const d = response.data || {};
     const head = '已清除透视表「' + (d.name || String(args.pivotTable)) + '」的报表区域（原区域 ' + (d.rangeBefore || '?') + '）';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: head + '\n' + (d.message || '') + '（当前工作表上还有 ' + String(d.remaining ?? 0) + ' 个透视表对象）' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: head + '\n' + (d.message || '') + '（当前工作表上还有 ' + String(d.remaining ?? 0) + ' 个透视表对象）' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('清除透视表出错', errMsg);
@@ -134,7 +133,7 @@ export const refreshAllDataHandler: ToolHandler = async (_args: Record<string, u
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return advancedFail('全部刷新失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: response.data?.message || '已全部刷新' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: response.data?.message || '已全部刷新' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('全部刷新出错', errMsg);
@@ -170,7 +169,7 @@ export const goalSeekHandler: ToolHandler = async (args: Record<string, unknown>
     const lines = ['单变量求解: ' + (d.solved ? '求出解' : '未收敛到解')];
     lines.push('  ' + String(d.changingCell) + ' = ' + String(d.changingValue));
     lines.push('  ' + String(d.cell) + ' 现在 = ' + String(d.resultValue) + '（目标 ' + String(d.goal) + '）');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('单变量求解出错', errMsg);
@@ -203,7 +202,7 @@ export const addSparklineHandler: ToolHandler = async (args: Record<string, unkn
     );
     if (!response.success) return advancedFail('添加迷你图失败', response.error);
     const d = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已在 ' + (d.location || String(args.location)) + ' 添加 ' + (d.sparklineType || 'line') + ' 迷你图（数据 ' + (d.range || String(args.range)) + '，共 ' + String(d.groups ?? 0) + ' 组）' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已在 ' + (d.location || String(args.location)) + ' 添加 ' + (d.sparklineType || 'line') + ' 迷你图（数据 ' + (d.range || String(args.range)) + '，共 ' + String(d.groups ?? 0) + ' 组）' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('添加迷你图出错', errMsg);
@@ -232,7 +231,7 @@ export const clearSparklineHandler: ToolHandler = async (args: Record<string, un
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return advancedFail('清除迷你图失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (response.data?.location || String(args.location)) + ' 上的迷你图已清除（剩余 ' + String(response.data?.groups ?? 0) + ' 组）' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (response.data?.location || String(args.location)) + ' 上的迷你图已清除（剩余 ' + String(response.data?.groups ?? 0) + ' 组）' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('清除迷你图出错', errMsg);
@@ -258,7 +257,7 @@ export const deleteChartHandler: ToolHandler = async (args: Record<string, unkno
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return advancedFail('删除图表失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已删除图表 ' + (response.data?.deleted || '') + '（该表还剩 ' + String(response.data?.remaining ?? 0) + ' 张）' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已删除图表 ' + (response.data?.deleted || '') + '（该表还剩 ' + String(response.data?.remaining ?? 0) + ' 张）' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('删除图表出错', errMsg);
@@ -295,7 +294,7 @@ export const setChartLabelsHandler: ToolHandler = async (args: Record<string, un
     if (d.title) lines.push('  标题: ' + d.title);
     if (d.categoryAxisTitle) lines.push('  横轴: ' + d.categoryAxisTitle);
     if (d.valueAxisTitle) lines.push('  纵轴: ' + d.valueAxisTitle);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return advancedFail('设置图表标题出错', errMsg);

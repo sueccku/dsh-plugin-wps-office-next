@@ -2,26 +2,25 @@
  * Input: 平台信息与WPS调用参数
  * Output: WPS API 调用结果
  * Pos: Windows COM 专用客户端；含会话级目标绑定（open/switch/create/saveAs/close 成功后自动跟随）、
- *      写前守卫参数注入（__targetApp/__targetName，由 host/wps-com-host.ps1 在派发前核对活动对象）与
- *      PPT 目标文稿锁定（presentationName 注入）。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
+ *      写前守卫经协议顶层 guard 字段传给宿主（不再混入动作参数袋；由 host/wps-com-host.ps1
+ *      在派发前核对真实目标）与 PPT 目标文稿锁定（presentationName 注入）。
+ *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  * WPS 通信客户端 - 仅 Windows，通过 PowerShell 调用 WPS COM 接口
  */
 
 import {
   WpsEndpointConfig,
-  WpsApiRequest,
   WpsApiResponse,
   WpsAppType,
   WpsClientStatus,
-  DocumentInfo,
-  WorkbookInfo,
-  PresentationInfo,
 } from '../types/wps';
 import { log, logRequest, logResponse } from '../utils/logger';
 import { errorUtils } from '../utils/error';
 import { comHost } from './com-host';
+import type { TargetGuard } from './com-host';
 import { appendFileSync } from 'node:fs';
 import { collectToolShortfalls, collectToolWarnings } from '../utils/tool-warnings';
+import { operations } from '../spec/operations';
 
 // ==================== PPT 目标文稿锁定（避免多文稿打开时 ActivePresentation 漂移）====================
 // 通过 wps_ppt_set_active_target 设置后，所有 PRESENTATION 类调用（executeMethod 带 WpsAppType.PRESENTATION）
@@ -39,9 +38,9 @@ export function getPptTarget(): string | undefined {
 // ==================== 会话级目标绑定（多文件时防止动作落到非目标文件）====================
 // 设计（2026-12-22 评审第 3 项）：每个 app（word/excel/ppt）各记一份“本会话当前目标”（按 Name）。
 //   * open_*/switch_*/create_*/saveAs/convertFormat/close_* 成功后自动更新（close 只清“关掉的正是绑定目标”）；
-//   * 之后非 open/switch/create 的动作由 executeMethod 附带内部参数 __targetApp/__targetName；
-//     宿主在派发前只读核对“此刻活动的对象”是否就是绑定目标，不是则直接回 TARGET_MISMATCH（不执行、不落盘）；
-//   * 绑定只是客户端进程内的会话状态；显式传入的 __target* 优先，不覆盖。
+//   * 之后非 open/switch/create 的写/删/生命周期动作由 executeMethod 在协议顶层附带 guard
+//     {app,name}；宿主按动作真正要操作的对象核对，不是则直接回 TARGET_MISMATCH（不执行、不落盘）；
+//   * 绑定只是客户端进程内的会话状态；调用方传入 __target* 一律拒绝，不能关闭守卫。
 export type TargetApp = 'word' | 'excel' | 'ppt';
 export type TargetBindings = { word?: string; excel?: string; ppt?: string };
 
@@ -80,6 +79,65 @@ export const TARGET_GUARD_BYPASS_ACTIONS: readonly string[] = Object.freeze([
 ]);
 const TARGET_GUARD_BYPASS = new Set(TARGET_GUARD_BYPASS_ACTIONS.map((name) => name.toLowerCase()));
 
+// action → apps/effects, derived from the hand-maintained operation topology. Used for raw
+// wps_execute_method calls that do not go through a first-party tool: insertText/setCellValue
+// therefore get the same guard as their typed tools, and read-only actions are never blocked.
+const ACTION_APPS = new Map<string, Set<TargetApp>>();
+const ACTION_EFFECTS = new Map<string, Set<string>>();
+for (const spec of operations) {
+  if (!spec.action || spec.engine === 'local' || spec.engine === 'opaque') continue;
+  const key = spec.action.toLowerCase();
+  const effects = ACTION_EFFECTS.get(key) ?? new Set<string>();
+  effects.add(spec.effect);
+  ACTION_EFFECTS.set(key, effects);
+  if (spec.app !== 'common') {
+    const apps = ACTION_APPS.get(key) ?? new Set<TargetApp>();
+    apps.add(spec.app);
+    ACTION_APPS.set(key, apps);
+  }
+}
+
+/** True only when every tool driving this bridge action is read-only. Unknown actions are not read. */
+export function isReadOnlyAction(method: string): boolean {
+  const effects = ACTION_EFFECTS.get(String(method || '').trim().toLowerCase());
+  return !!effects && effects.size > 0 && [...effects].every((effect) => effect === 'read');
+}
+
+/** Apps this action can target. Empty means unknown; [word,excel,ppt] means genuinely cross-app. */
+export function targetAppsFor(
+  method: string,
+  params: Record<string, unknown> | undefined,
+  appType?: string
+): TargetApp[] {
+  const lifecycle = appFromLifecycleMethod(method);
+  if (lifecycle) return [lifecycle];
+  const explicit = appFromAppType(params?.appType) ?? appFromAppType(appType);
+  if (explicit) return [explicit];
+  const known = ACTION_APPS.get(String(method || '').trim().toLowerCase());
+  if (known && known.size > 0) return [...known];
+  // save/saveAs/convert* and other common bridge actions can operate on any of the three apps.
+  const key = String(method || '').trim().toLowerCase();
+  if (['save', 'saveas', 'converttopdf', 'convertformat'].includes(key)) return [...TARGET_APPS];
+  return [];
+}
+
+function appToWpsType(app: TargetApp): WpsAppType {
+  return app === 'word' ? WpsAppType.WRITER : app === 'excel' ? WpsAppType.SPREADSHEET : WpsAppType.PRESENTATION;
+}
+
+const EXTENSION_APP: Record<string, TargetApp> = {
+  doc: 'word', docx: 'word', docm: 'word', rtf: 'word', txt: 'word', wps: 'word',
+  xls: 'excel', xlsx: 'excel', xlsm: 'excel', csv: 'excel', et: 'excel',
+  ppt: 'ppt', pptx: 'ppt', pptm: 'ppt', pps: 'ppt', ppsx: 'ppt', dps: 'ppt',
+};
+
+/** Infer the owning app from an Office file extension (used by save_as / format conversion). */
+function appFromPath(value: unknown): TargetApp | undefined {
+  if (typeof value !== 'string') return undefined;
+  const m = /\.([A-Za-z0-9]+)\s*$/.exec(value.trim());
+  return m ? EXTENSION_APP[m[1].toLowerCase()] : undefined;
+}
+
 /**
  * 桥的键表（host/wps-actions.ps1 `$script:ActionParamKeys`）接受 `presentationName` 的 PPT 动作。
  * 只有这些动作才注入 presentationName：生命周期动作（自己管理目标）以及 getOpenPresentations / endSlideShow /
@@ -102,7 +160,7 @@ const PPT_PRESENTATION_NAME_ACTIONS = new Set([
   'setPptTableFormat', 'setShapeEffect', 'setShapeFill', 'setShapePosition', 'setShapeStyle', 'setShapeText',
   'setShapeZOrder', 'setSlideBackground', 'setSlideContent', 'setSlideFooter', 'setSlideHidden',
   'setSlideLayout', 'setSlideNotes', 'setSlideSize', 'setSlideSubtitle', 'setSlideTheme', 'setSlideTitle',
-  'setSlideTransition', 'setTextBoxStyle', 'setTextBoxText', 'setThemeFonts', 'startSlideShow',
+  'setSlideTransition', 'setTextBoxStyle', 'setTextBoxText', 'setThemeColors', 'setThemeFonts', 'startSlideShow',
   'switchSlide', 'unifyFont',
 ].map((name) => name.toLowerCase()));
 
@@ -180,40 +238,30 @@ export function isTargetGuardBypass(method: string): boolean {
   return TARGET_GUARD_BYPASS.has(method.trim().toLowerCase());
 }
 
-/** 推导一次调用属于哪个 app：生命周期动作按 method 名优先，其次 params.appType，最后第三参 appType。 */
-function resolveTargetApp(
-  method: string,
-  params: Record<string, unknown> | undefined,
-  appType?: string
-): TargetApp | undefined {
-  return appFromLifecycleMethod(method) ?? appFromAppType(params?.appType) ?? appFromAppType(appType);
-}
-
-export interface TargetInjection {
-  __targetApp: TargetApp;
-  __targetName: string;
-}
-
 /**
- * 纯函数：决定本次调用要附带的目标守卫参数（null = 不附带）。
+ * 纯函数：决定本次写调用要在协议顶层附带的目标守卫（null = 不附带）。
  *   * open/switch/create 豁免（它们负责切换目标）；
- *   * 调用方已显式传 __targetApp/__targetName 时不覆盖、也不补齐另一半；
- *   * 该 app 没有绑定、或无法确定 app 时不附带（例如不带 appType 的 raw save / convertToPDF）。
+ *   * 纯读动作不附带：读当前活动对象不应因用户切窗口而被拦截；
+ *   * 仅当动作能唯一确定 app 且该 app 有绑定时附带；跨应用动作由 executeMethod 另行拒绝并要求显式 appType。
  */
-export function targetInjectionFor(
+export function targetGuardFor(
   method: string,
   params: Record<string, unknown> | undefined,
   bindings: TargetBindings,
   appType?: string
-): TargetInjection | null {
+): TargetGuard | null {
   if (isTargetGuardBypass(method)) return null;
-  const p = params || {};
-  if (p.__targetApp !== undefined || p.__targetName !== undefined) return null;
-  const app = resolveTargetApp(method, p, appType);
-  if (!app) return null;
-  const name = normalizeBindingName(bindings?.[app]);
+  if (isReadOnlyAction(method)) return null;
+  const apps = targetAppsFor(method, params, appType);
+  if (apps.length !== 1) return null;
+  const name = normalizeBindingName(bindings?.[apps[0]]);
   if (!name) return null;
-  return { __targetApp: app, __targetName: name };
+  return { app: apps[0], name };
+}
+
+/** True when at least one app the action may target currently has a session binding. */
+export function hasBindingForAction(method: string, params: Record<string, unknown> | undefined, bindings: TargetBindings, appType?: string): boolean {
+  return targetAppsFor(method, params, appType).some((app) => !!normalizeBindingName(bindings?.[app]));
 }
 
 /** 响应里可用来更新绑定的字段（桥的 data 或调用方显式 appType；不依赖请求参数兜底 saveAs 路径）。 */
@@ -352,8 +400,8 @@ function traceCall(action: string, params: Record<string, unknown>, success: boo
   }
 }
 
-async function execWpsAction(action: string, params: Record<string, unknown> = {}): Promise<unknown> {
-  return comHost.invoke(action, params);
+async function execWpsAction(action: string, params: Record<string, unknown> = {}, guard?: TargetGuard): Promise<unknown> {
+  return comHost.invoke(action, params, guard ? { guard } : {});
 }
 
 /**
@@ -370,12 +418,16 @@ export class WpsClient {
   /**
    * 调用WPS接口（跨平台）
    */
-  async invokeAction<T = unknown>(action: string, params: Record<string, unknown> = {}): Promise<WpsApiResponse<T>> {
+  async invokeAction<T = unknown>(
+    action: string,
+    params: Record<string, unknown> = {},
+    guard?: TargetGuard
+  ): Promise<WpsApiResponse<T>> {
     const startTime = Date.now();
     logRequest(action, params);
 
     try {
-      const result = await execWpsAction(action, params) as WpsApiResponse<T>;
+      const result = await execWpsAction(action, params, guard) as WpsApiResponse<T>;
       // 桥侧把 warnings 同时挂在结果根与 data 上；这里收进本次工具调用的作用域，
       // 由 tool-registry 统一附回结果文本（FIXES 73）。失败的结果也收：部分成功同样要说清。
       collectToolWarnings(result?.warnings);
@@ -397,50 +449,9 @@ export class WpsClient {
       logResponse(action, false, duration);
       traceCall(action, params, false);
       this.status.connected = false;
-      throw errorUtils.wrap(error, `WPS 调用失败（PowerShell COM）: ${action}`);
-    }
-  }
-
-  /**
-   * 兼容旧API
-   */
-  async callApi<T = unknown>(request: WpsApiRequest): Promise<WpsApiResponse<T>> {
-    const actionMap: Record<string, string> = {
-      // Excel 旧API
-      'workbook.getActive': 'getActiveWorkbook',
-      'cell.getValue': 'getCellValue',
-      'cell.setValue': 'setCellValue',
-      'range.getData': 'getRangeData',
-      'range.setData': 'setRangeData',
-      // Word 旧API
-      'document.getActive': 'getActiveDocument',
-      'document.getText': 'getDocumentText',
-      'document.insertText': 'insertText',
-      // PPT 旧API
-      'presentation.getActive': 'getActivePresentation',
-      'presentation.addSlide': 'addSlide',
-      // 通用旧API
-      'file.save': 'save',
-      'file.saveAs': 'saveAs',
-      'file.open': 'openFile',
-      'ping': 'ping',
-    };
-    const action = actionMap[request.method] || request.method;
-    return this.invokeAction<T>(action, request.params || {});
-  }
-
-  /**
-   * 检查WPS连接状态
-   */
-  async checkConnection(): Promise<boolean> {
-    try {
-      const result = await this.invokeAction('ping');
-      this.status.connected = result.success;
-      return result.success;
-    } catch {
-      this.status.connected = false;
-      this.status.error = 'Connection check failed';
-      return false;
+      // Keep the original error text: callers (and the model) need the actual bridge reason,
+      // not a generic wrapper that hides it. errorUtils.wrap without a custom prefix preserves it.
+      throw errorUtils.wrap(error);
     }
   }
 
@@ -451,23 +462,7 @@ export class WpsClient {
     return { ...this.status };
   }
 
-  // ==================== 表格操作 (WPS表格) ====================
-
-  async getActiveWorkbook(): Promise<WorkbookInfo | null> {
-    // 旧方法也走 executeMethod：目标绑定守卫/生命周期绑定更新与第一方工具同一条路（直接 invokeAction 会绕过守卫）。
-    const response = await this.executeMethod<WorkbookInfo>('getActiveWorkbook', {}, WpsAppType.SPREADSHEET);
-    return response.success ? response.data || null : null;
-  }
-
-  async getCellValue(sheet: string | number, row: number, col: number): Promise<unknown> {
-    const response = await this.executeMethod<{ value: unknown }>('getCellValue', { sheet, row, col }, WpsAppType.SPREADSHEET);
-    return response.data?.value;
-  }
-
-  async setCellValue(sheet: string | number, row: number, col: number, value: unknown): Promise<boolean> {
-    const response = await this.executeMethod('setCellValue', { sheet, row, col, value }, WpsAppType.SPREADSHEET);
-    return response.success;
-  }
+  // ==================== 表格读写（read_range / write_range 专用，无守卫绕过） ====================
 
   async getRangeData(sheet: string | number | undefined, range: string): Promise<unknown[][]> {
     // 2026-12-22（目标绑定）：read_range 原来直调 invokeAction，绕过写前守卫；改走 executeMethod。
@@ -482,56 +477,11 @@ export class WpsClient {
   async setRangeData(sheet: string | number | undefined, range: string, data: unknown[][]): Promise<boolean> {
     // 2026-12-22（目标绑定）：write_range 是主写入入口，原来直调 invokeAction 完全绕过守卫。
     // 改走 executeMethod（带 SPREADSHEET 第三参）后，该 app 有绑定时会附带 __targetApp/__targetName。
-    // 一般失败保持旧返回值 false（handler 回“写入数据失败”）；TARGET_MISMATCH 必须抛出，
-    // 否则 handler 会把守卫的完整说明（活动对象/锁定目标/下一步）吞成一句“写入数据失败”。
+    // Every failure throws with the bridge's actual reason (including TARGET_MISMATCH and
+    // read-only/range errors). Returning bare false used to make the model see only "写入失败".
     const response = await this.executeMethod('setRangeData', { sheet, range, data }, WpsAppType.SPREADSHEET);
-    const errorType = (response as unknown as { errorType?: string }).errorType;
-    if (!response.success && errorType === 'TARGET_MISMATCH') throw new Error(response.error || 'TARGET_MISMATCH');
-    return response.success;
-  }
-
-  async setFormula(sheet: string | number, row: number, col: number, formula: string): Promise<boolean> {
-    const response = await this.executeMethod('setFormula', { sheet, row, col, formula }, WpsAppType.SPREADSHEET);
-    return response.success;
-  }
-
-  // ==================== 文档操作 (WPS文字) ====================
-
-  async getActiveDocument(): Promise<DocumentInfo | null> {
-    const response = await this.executeMethod<DocumentInfo>('getActiveDocument', {}, WpsAppType.WRITER);
-    return response.success ? response.data || null : null;
-  }
-
-  async createDocument(): Promise<boolean> {
-    const response = await this.executeMethod('createDocument', {}, WpsAppType.WRITER);
-    return response.success;
-  }
-
-  async insertText(text: string, position?: number): Promise<boolean> {
-    const response = await this.executeMethod('insertText', { text, position }, WpsAppType.WRITER);
-    return response.success;
-  }
-
-  async getDocumentText(): Promise<string> {
-    const response = await this.executeMethod<{ text: string }>('getDocumentText', {}, WpsAppType.WRITER);
-    return response.data?.text || '';
-  }
-
-  // ==================== 演示操作 (WPS演示) ====================
-
-  async getActivePresentation(): Promise<PresentationInfo | null> {
-    const response = await this.executeMethod<PresentationInfo>('getActivePresentation', {}, WpsAppType.PRESENTATION);
-    return response.success ? response.data || null : null;
-  }
-
-  async createPresentation(): Promise<boolean> {
-    const response = await this.executeMethod('createPresentation', {}, WpsAppType.PRESENTATION);
-    return response.success;
-  }
-
-  async addSlide(layout?: string): Promise<boolean> {
-    const response = await this.executeMethod('addSlide', { layout }, WpsAppType.PRESENTATION);
-    return response.success;
+    if (!response.success) throw new Error(response.error || 'setRangeData failed');
+    return true;
   }
 
   // ==================== 通用操作 ====================
@@ -543,7 +493,16 @@ export class WpsClient {
   ): Promise<WpsApiResponse<T>> {
     const baseParams: Record<string, unknown> = params || {};
     const methodKey = typeof method === 'string' ? method.trim().toLowerCase() : '';
-    let finalParams: Record<string, unknown> = baseParams;
+    let effectiveAppType: WpsAppType | undefined = appType;
+    // Internal control fields must never be accepted from a caller: they used to disable the
+    // write guard by putting __targetName in the params bag. The guard now travels in its own
+    // top-level protocol field and these names are rejected outright.
+    for (const reserved of ['__targetApp', '__targetName']) {
+      if (Object.prototype.hasOwnProperty.call(baseParams, reserved)) {
+        throw new Error('保留参数 "' + reserved + '" 不允许由调用方传入；目标守卫由会话绑定自动施加，不能关闭。');
+      }
+    }
+    let finalParams: Record<string, unknown> = { ...baseParams };
 
     // 锁定目标文稿后，为演示类调用自动注入 presentationName（已显式传入则不覆盖）。
     // 只对桥键表接受 presentationName 的 PPT 动作注入：生命周期动作自己管理目标，列表/放映/save 等
@@ -557,15 +516,45 @@ export class WpsClient {
       finalParams = { ...finalParams, presentationName: pptTargetName };
     }
 
-    // 会话级目标守卫：该 app 有绑定时，为非 open/switch/create 动作附带期望目标；
-    // 宿主在派发前核对“此刻活动对象”的名字，不一致直接回 TARGET_MISMATCH（不执行）。
-    const injection = targetInjectionFor(method, finalParams, targetBindings, appType);
-    if (injection) finalParams = { ...finalParams, ...injection };
+    // 会话级目标守卫：写/删/生命周期动作在能唯一确定 app 时附带期望目标。跨应用动作（如
+    // save/convertToPDF）优先按显式 appType / saveAs 扩展名 / 唯一绑定推断，并把推断值写进
+    // params.appType（桥据此选择应用）；多个绑定同时存在、无法唯一确定时拒绝，要求显式 appType。
+    // 纯读动作不拦（用户可以自由切窗口查看）。
+    if (!isTargetGuardBypass(method) && !isReadOnlyAction(method)) {
+      const explicitApp = appFromAppType(finalParams.appType) ?? appFromAppType(effectiveAppType);
+      const apps = targetAppsFor(method, finalParams, effectiveAppType);
+      let deferToBridgeAmbiguityRefusal = false;
+      if (apps.length > 1 && !explicitApp) {
+        let inferred: TargetApp | undefined;
+        if (methodKey === 'saveas') {
+          // save_as's documented contract is extension-based. When the extension is ambiguous
+          // (.html/.pdf/no extension), do NOT guess from a session binding: let the bridge return
+          // its explicit "无法仅凭扩展名判断..." refusal and require appType.
+          inferred = appFromPath(finalParams.outputPath);
+          if (!inferred) deferToBridgeAmbiguityRefusal = true;
+        } else {
+          const bound = apps.filter((app) => !!normalizeBindingName(targetBindings[app]));
+          if (bound.length === 1) inferred = bound[0];
+        }
+        if (inferred) {
+          if (finalParams.appType === undefined) finalParams = { ...finalParams, appType: inferred };
+          effectiveAppType = appToWpsType(inferred);
+        }
+      }
+      const resolvedApps = targetAppsFor(method, finalParams, effectiveAppType);
+      if (!deferToBridgeAmbiguityRefusal && resolvedApps.length > 1 && hasBindingForAction(method, finalParams, targetBindings, effectiveAppType)) {
+        throw new Error(
+          '无法确定动作 "' + method + '" 的目标应用（可能是 ' + resolvedApps.join('/') + '），且会话里有多个相关目标绑定。' +
+          '请显式传 appType（wps=文字 / et=表格 / wpp=演示）后重试；本次动作未执行。'
+        );
+      }
+    }
+    const guard = targetGuardFor(method, finalParams, targetBindings, effectiveAppType);
 
-    const response = await this.invokeAction<T>(method, finalParams);
+    const response = await this.invokeAction<T>(method, finalParams, guard || undefined);
 
     // 响应成功后更新会话级目标绑定（失败不动；close 关掉的不是绑定目标时保留绑定）。
-    let next = nextBindingsAfter(method, baseParams, response, targetBindings, appType);
+    let next = nextBindingsAfter(method, baseParams, response, targetBindings, effectiveAppType);
 
     // createPresentation 的成功响应不带文稿名（桥只回 success:true）。补一次只读查询，把新文稿记成目标；
     // 查不到就暂不设该 app 的绑定（不拿旧文稿名冒充新目标）。这只是一次绑定增强，失败不影响创建结果。
@@ -592,20 +581,6 @@ export class WpsClient {
     return response;
   }
 
-  async openFile(filePath: string, _appType?: WpsAppType): Promise<boolean> {
-    const response = await this.invokeAction('openFile', { path: filePath });
-    return response.success;
-  }
-
-  async saveFile(_appType?: WpsAppType): Promise<boolean> {
-    const response = await this.invokeAction('save');
-    return response.success;
-  }
-
-  async saveFileAs(filePath: string, _appType?: WpsAppType): Promise<boolean> {
-    const response = await this.invokeAction('saveAs', { path: filePath });
-    return response.success;
-  }
 }
 
 // 导出单例

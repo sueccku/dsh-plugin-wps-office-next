@@ -10,7 +10,6 @@
  * - wps_convert_format: 格式互转（docx<->doc, xlsx<->xls, pptx<->ppt等）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -19,110 +18,8 @@ import {
   RegisteredTool,
 } from '../../types/tools';
 import { wpsClient } from '../../client/wps-client';
-import { WpsAppType } from '../../types/wps';
-
 /** 桥返回的应用键（excel/word/ppt）对应的中文名。 */
 const APP_KIND_LABELS: Record<string, string> = { excel: '表格', word: '文字', ppt: '演示' };
-
-/**
- * 根据文件扩展名判断应该用哪个WPS应用类型
- */
-const getAppTypeByExtension = (filePath: string): WpsAppType | null => {
-  const ext = filePath.toLowerCase().split('.').pop();
-
-  // Word文档
-  if (['doc', 'docx', 'docm', 'dot', 'dotx', 'dotm', 'rtf', 'wps', 'wpt'].includes(ext || '')) {
-    return WpsAppType.WRITER;
-  }
-
-  // Excel表格
-  if (['xls', 'xlsx', 'xlsm', 'xlsb', 'xlt', 'xltx', 'xltm', 'csv', 'et', 'ett'].includes(ext || '')) {
-    return WpsAppType.SPREADSHEET;
-  }
-
-  // PPT演示
-  if (['ppt', 'pptx', 'pptm', 'pot', 'potx', 'potm', 'pps', 'ppsx', 'ppsm', 'dps', 'dpt'].includes(ext || '')) {
-    return WpsAppType.PRESENTATION;
-  }
-
-  return null;
-};
-
-/**
- * 根据输出格式获取对应的文件格式代码
- * WPS的格式代码和微软Office基本兼容，但也有自己的一套
- */
-const getFormatCode = (format: string, appType: WpsAppType): number => {
-  const formatLower = format.toLowerCase();
-
-  switch (appType) {
-    case WpsAppType.WRITER:
-      // Word文档格式代码
-      // wdFormatDocument = 0 (.doc)
-      // wdFormatDocumentDefault = 16 (.docx)
-      // wdFormatPDF = 17
-      // wdFormatRTF = 6
-      // wdFormatXPS = 18
-      // wdFormatHTML = 8
-      const wordFormats: Record<string, number> = {
-        'doc': 0,
-        'docx': 16,
-        'pdf': 17,
-        'rtf': 6,
-        'xps': 18,
-        'html': 8,
-        'htm': 8,
-        'txt': 2,  // wdFormatText
-        'xml': 11, // wdFormatXML
-      };
-      return wordFormats[formatLower] ?? 16; // 默认docx
-
-    case WpsAppType.SPREADSHEET:
-      // Excel工作簿格式代码
-      // xlWorkbookNormal = -4143 (.xls)
-      // xlOpenXMLWorkbook = 51 (.xlsx)
-      // xlTypePDF = 0 (导出PDF时用)
-      // xlCSV = 6
-      // xlHtml = 44
-      const excelFormats: Record<string, number> = {
-        'xls': -4143,
-        'xlsx': 51,
-        'xlsm': 52,
-        'xlsb': 50,
-        'csv': 6,
-        'html': 44,
-        'htm': 44,
-        'pdf': 0, // 特殊处理
-        'xps': 1, // 特殊处理
-      };
-      return excelFormats[formatLower] ?? 51; // 默认xlsx
-
-    case WpsAppType.PRESENTATION:
-      // PPT演示格式代码
-      // ppSaveAsPresentation = 1 (.ppt)
-      // ppSaveAsOpenXMLPresentation = 24 (.pptx)
-      // ppSaveAsPDF = 32
-      // ppSaveAsHTML = 12
-      const pptFormats: Record<string, number> = {
-        'ppt': 1,
-        'pptx': 24,
-        'pptm': 25,
-        'pdf': 32,
-        'xps': 33,
-        'html': 12,
-        'htm': 12,
-        'png': 18,
-        'jpg': 17,
-        'jpeg': 17,
-        'gif': 16,
-        'bmp': 19,
-      };
-      return pptFormats[formatLower] ?? 24; // 默认pptx
-
-    default:
-      return -1;
-  }
-};
 
 /**
  * 转换为PDF格式
@@ -217,7 +114,7 @@ export const convertToPdfHandler: ToolHandler = async (
       const overwriteNote = result.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '';
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -231,7 +128,7 @@ export const convertToPdfHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `PDF导出失败: ${response.error}` }],
         error: response.error,
@@ -240,7 +137,7 @@ export const convertToPdfHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `PDF导出出错: ${errMsg}` }],
       error: errMsg,
@@ -311,7 +208,7 @@ export const convertFormatHandler: ToolHandler = async (
 
   if (!targetFormat || targetFormat.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '目标格式不能为空，请指定目标格式（如 doc、xlsx、pdf 等）' }],
       error: '目标格式为空',
@@ -352,7 +249,7 @@ export const convertFormatHandler: ToolHandler = async (
       if (result.overwritten) lines.push('提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。');
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -363,7 +260,7 @@ export const convertFormatHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `格式转换失败: ${response.error}` }],
         error: response.error,
@@ -372,7 +269,7 @@ export const convertFormatHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `格式转换出错: ${errMsg}` }],
       error: errMsg,
@@ -387,8 +284,5 @@ export const convertTools: RegisteredTool[] = [
   { definition: convertToPdfDefinition, handler: convertToPdfHandler },
   { definition: convertFormatDefinition, handler: convertFormatHandler },
 ];
-
-// 导出工具函数供其他模块复用
-export { getAppTypeByExtension, getFormatCode };
 
 export default convertTools;

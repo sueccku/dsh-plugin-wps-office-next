@@ -6,7 +6,6 @@ exports.pptStructureTools = exports.exportPdfHandler = exports.exportPdfDefiniti
  * Output: P1（2026-10-19）新增的 PPT 结构能力结果
  * Pos: 工具默认隐藏；COM 细节在 wps-com.ps1 的 setSlideHidden/getHiddenSlides/getSlideFonts。
  */
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -28,12 +27,12 @@ const setSlideHiddenHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideHidden', { slideIndex, hidden: hidden !== false }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置隐藏页失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第 ${response.data?.slideIndex} 页已${response.data?.hidden ? '隐藏' : '显示'}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置隐藏页失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `第 ${response.data?.slideIndex} 页已${response.data?.hidden ? '隐藏' : '显示'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置隐藏页出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置隐藏页出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setSlideHiddenHandler = setSlideHiddenHandler;
@@ -47,13 +46,13 @@ const getHiddenSlidesHandler = async () => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getHiddenSlides', {}, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取隐藏页失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `读取隐藏页失败: ${response.error}` }], error: response.error };
         const d = response.data || { count: 0, hiddenSlides: [], totalSlides: 0 };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `隐藏页 ${d.count}/${d.totalSlides}: ${d.hiddenSlides.join(', ') || '无'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `隐藏页 ${d.count}/${d.totalSlides}: ${d.hiddenSlides.join(', ') || '无'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取隐藏页出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `读取隐藏页出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getHiddenSlidesHandler = getHiddenSlidesHandler;
@@ -72,13 +71,13 @@ const getFontsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getSlideFonts', slideIndex === undefined ? {} : { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取字体失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `读取字体失败: ${response.error}` }], error: response.error };
         const d = response.data || { count: 0, fonts: [] };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `字体条目: ${d.count}\n${JSON.stringify(d.fonts, null, 2)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `字体条目: ${d.count}\n${JSON.stringify(d.fonts, null, 2)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取字体出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `读取字体出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getFontsHandler = getFontsHandler;
@@ -103,13 +102,13 @@ const setThemeColorsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setThemeColors', args, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置主题色失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置主题色失败: ${response.error}` }], error: response.error };
         const applied = response.data?.applied || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `主题色已更新: ${Object.keys(applied).join(', ') || '（无变化）'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `主题色已更新: ${Object.keys(applied).join(', ') || '（无变化）'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置主题色出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置主题色出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setThemeColorsHandler = setThemeColorsHandler;
@@ -129,16 +128,16 @@ exports.setThemeFontsDefinition = {
 const setThemeFontsHandler = async (args) => {
     const { majorFont, minorFont } = args;
     if (!majorFont && !minorFont)
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: 'majorFont 与 minorFont 至少给一个' }], error: '缺少字体' };
+        return { id: '', success: false, content: [{ type: 'text', text: 'majorFont 与 minorFont 至少给一个' }], error: '缺少字体' };
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setThemeFonts', { majorFont, minorFont }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置主题字体失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `主题字体已更新: 标题=${response.data?.majorFont || '不变'}，正文=${response.data?.minorFont || '不变'}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置主题字体失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `主题字体已更新: 标题=${response.data?.majorFont || '不变'}，正文=${response.data?.minorFont || '不变'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置主题字体出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置主题字体出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setThemeFontsHandler = setThemeFontsHandler;
@@ -160,12 +159,12 @@ const addSectionHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('addSection', { beforeSlide, name }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `新增节失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已新增节「${response.data?.name}」；共 ${response.data?.sections} 节` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `新增节失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `已新增节「${response.data?.name}」；共 ${response.data?.sections} 节` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `新增节出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `新增节出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.addSectionHandler = addSectionHandler;
@@ -188,12 +187,12 @@ const setPlaceholderLockHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setPlaceholderLock', args, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置占位符锁定失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `${response.data?.shape} 已${response.data?.locked ? '锁定' : '解锁'}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置占位符锁定失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `${response.data?.shape} 已${response.data?.locked ? '锁定' : '解锁'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置占位符锁定出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置占位符锁定出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setPlaceholderLockHandler = setPlaceholderLockHandler;
@@ -211,12 +210,12 @@ const duplicateMasterLayoutHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('duplicateMasterLayout', args, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `复制母版版式失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `版式已复制: ${response.data?.source} → ${response.data?.duplicated}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `复制母版版式失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `版式已复制: ${response.data?.source} → ${response.data?.duplicated}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `复制母版版式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `复制母版版式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.duplicateMasterLayoutHandler = duplicateMasterLayoutHandler;
@@ -237,13 +236,13 @@ const embedFontsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('embedFonts', { outputPath: args.outputPath, overwrite: args.overwrite === true }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `嵌入字体失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `嵌入字体失败: ${response.error}` }], error: response.error };
         const overwriteNote = response.data?.overwritten ? '（已覆盖原已存在的目标文件：overwrite:true）' : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `字体嵌入副本已保存: ${response.data?.outputPath}${overwriteNote}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `字体嵌入副本已保存: ${response.data?.outputPath}${overwriteNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `嵌入字体出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `嵌入字体出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.embedFontsHandler = embedFontsHandler;
@@ -264,12 +263,12 @@ const compressImagesHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('compressImages', args, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `压缩图片失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已压缩 ${response.data?.images ?? 0} 张图片（保留比例 ${response.data?.quality}）` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `压缩图片失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `已压缩 ${response.data?.images ?? 0} 张图片（保留比例 ${response.data?.quality}）` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `压缩图片出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `压缩图片出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.compressImagesHandler = compressImagesHandler;
@@ -292,13 +291,13 @@ const exportPdfHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('exportPdf', { outputPath: args.outputPath, width: args.width, height: args.height, overwrite: args.overwrite === true }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `导出 PDF 失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `导出 PDF 失败: ${response.error}` }], error: response.error };
         const overwriteNote = response.data?.overwritten ? '（已覆盖原已存在的目标文件：overwrite:true）' : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `PDF 已导出: ${response.data?.outputPath}（${response.data?.width}×${response.data?.height}）${overwriteNote}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `PDF 已导出: ${response.data?.outputPath}（${response.data?.width}×${response.data?.height}）${overwriteNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `导出 PDF 出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `导出 PDF 出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.exportPdfHandler = exportPdfHandler;

@@ -45,7 +45,8 @@ const nothing = await call('wps_ppt_set_shape_effect', { slideIndex: 1, shapeInd
 check('calling it with no effect is rejected, not a silent no-op', !ok(nothing) && textOf(nothing).includes('nothing to apply'), textOf(nothing).slice(0, 120));
 
 const badStyle = await call('wps_ppt_set_shape_effect', { slideIndex: 1, shapeIndex: 1, borderStyle: 'wavy' });
-check('an unknown border style is rejected', !ok(badStyle) && textOf(badStyle).includes('unknown borderStyle'), textOf(badStyle).slice(0, 120));
+const badStyleText = textOf(badStyle);
+check('an unknown border style is rejected', !ok(badStyle) && badStyleText.includes('INVALID_PARAMS') && badStyleText.includes('参数 borderStyle 的值无效') && badStyleText.includes('solid'), badStyleText.replace(/\n/g, ' | ').slice(0, 160));
 
 const removed = ['wps_ppt_set_shape_shadow', 'wps_ppt_set_shape_gradient', 'wps_ppt_set_shape_border', 'wps_ppt_set_shape_transparency', 'wps_ppt_set_3d_rotation', 'wps_ppt_set_3d_depth', 'wps_ppt_set_3d_material', 'wps_ppt_add_animation_preset', 'wps_ppt_add_emphasis_animation', 'wps_ppt_set_table_style', 'wps_ppt_set_table_cell_style', 'wps_ppt_set_table_row_style', 'wps_ppt_set_slide_number', 'wps_ppt_set_ppt_footer', 'wps_ppt_set_ppt_date_time'];
 for (const name of removed) {

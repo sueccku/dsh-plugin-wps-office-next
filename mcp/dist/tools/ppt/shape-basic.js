@@ -17,7 +17,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.shapeBasicTools = exports.setShapeEffectHandler = exports.setShapeEffectDefinition = exports.groupShapesHandler = exports.groupShapesDefinition = exports.distributeShapesHandler = exports.distributeShapesDefinition = exports.alignShapesHandler = exports.alignShapesDefinition = exports.setShapePositionHandler = exports.setShapePositionDefinition = exports.getShapesHandler = exports.getShapesDefinition = exports.deleteShapeHandler = exports.deleteShapeDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -52,7 +51,7 @@ const deleteShapeHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deleteShape', { slideIndex, shapeIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -64,7 +63,7 @@ const deleteShapeHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `删除形状失败: ${response.error}` }],
                 error: response.error,
@@ -74,7 +73,7 @@ const deleteShapeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `删除形状出错: ${errMsg}` }],
             error: errMsg,
@@ -116,14 +115,14 @@ const getShapesHandler = async (args) => {
                 output += `    位置: (${s.left}, ${s.top}) 大小: ${s.width} x ${s.height}\n`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取形状列表失败: ${response.error}` }],
                 error: response.error,
@@ -133,7 +132,7 @@ const getShapesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取形状列表出错: ${errMsg}` }],
             error: errMsg,
@@ -198,14 +197,14 @@ const setShapePositionHandler = async (args) => {
             if (height !== undefined)
                 text += `\n高度: ${height}`;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置形状位置失败: ${response.error}` }],
                 error: response.error,
@@ -215,7 +214,7 @@ const setShapePositionHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置形状位置出错: ${errMsg}` }],
             error: errMsg,
@@ -280,7 +279,7 @@ const alignShapesHandler = async (args) => {
                 bottom: '底部对齐',
             };
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -294,7 +293,7 @@ const alignShapesHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `对齐形状失败: ${response.error}` }],
                 error: response.error,
@@ -304,7 +303,7 @@ const alignShapesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `对齐形状出错: ${errMsg}` }],
             error: errMsg,
@@ -353,7 +352,7 @@ const distributeShapesHandler = async (args) => {
         if (response.success) {
             const dirName = direction === 'horizontal' ? '水平等距' : '垂直等距';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -365,7 +364,7 @@ const distributeShapesHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `分布形状失败: ${response.error}` }],
                 error: response.error,
@@ -375,7 +374,7 @@ const distributeShapesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `分布形状出错: ${errMsg}` }],
             error: errMsg,
@@ -418,14 +417,14 @@ const groupShapesHandler = async (args) => {
                 text += `\n组合索引: ${response.data.groupIndex}`;
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `组合形状失败: ${response.error}` }],
                 error: response.error,
@@ -435,7 +434,7 @@ const groupShapesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `组合形状出错: ${errMsg}` }],
             error: errMsg,
@@ -484,15 +483,15 @@ const setShapeEffectHandler = async (args) => {
             gradientColor1: args.gradientColor1, gradientColor2: args.gradientColor2, transparency: args.transparency,
         }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置形状效果失败: ' + response.error }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: '设置形状效果失败: ' + response.error }], error: response.error };
         }
         const applied = response.data?.applied || [];
         const head = '形状 ' + (response.data?.name || '') + (applied.length ? ' 已更新（' + applied.join(', ') + '）' : ' 没有变化');
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head }] };
+        return { id: '', success: true, content: [{ type: 'text', text: head }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置形状效果出错: ' + errMsg }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: '设置形状效果出错: ' + errMsg }], error: errMsg };
     }
 };
 exports.setShapeEffectHandler = setShapeEffectHandler;

@@ -5,7 +5,6 @@
  *      上游做 demo 时不需要它们，而真实任务里必然要用（读命名范围、清除格式、查位置…）。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -52,7 +51,7 @@ export const getSheetInfoHandler: ToolHandler = async (
       headers?: Array<{ column: string; value: unknown }>;
     }>('getExcelContext', { sheet: args.sheet }, WpsAppType.SPREADSHEET);
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取工作表信息失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `获取工作表信息失败: ${response.error}` }], error: response.error };
     }
     const d = response.data || {};
     const lines = [`工作簿: ${d.workbookName || '(未知)'}`];
@@ -65,10 +64,10 @@ export const getSheetInfoHandler: ToolHandler = async (
     if (d.selectedCell) lines.push(`当前单元格: ${d.selectedCell}`);
     const headers = (d.headers || []).filter((h) => h && h.value !== null && h.value !== undefined && h.value !== '');
     if (headers.length) lines.push(`表头: ${headers.map((h) => h.column + '=' + String(h.value)).join(', ')}`);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取工作表信息出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `获取工作表信息出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -93,12 +92,12 @@ export const autoFitHandler: ToolHandler = async (args: Record<string, unknown>)
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动调整失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `自动调整失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: response.data?.message || '列宽行高已自动调整' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: response.data?.message || '列宽行高已自动调整' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动调整出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `自动调整出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -120,12 +119,12 @@ export const autoFitColumnsHandler: ToolHandler = async (args: Record<string, un
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动列宽失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `自动列宽失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: response.data?.message || '列宽已自动调整' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: response.data?.message || '列宽已自动调整' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动列宽出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `自动列宽出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -147,12 +146,12 @@ export const autoFitRowsHandler: ToolHandler = async (args: Record<string, unkno
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动行高失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `自动行高失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: response.data?.message || '行高已自动调整' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: response.data?.message || '行高已自动调整' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动行高出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `自动行高出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -182,13 +181,13 @@ export const setWrapTextHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置自动换行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `设置自动换行失败: ${response.error}` }], error: response.error };
     }
     const on = response.data && response.data.wrapText !== undefined ? response.data.wrapText : true;
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `${response.data?.range || String(args.range)} 的自动换行已${on ? '打开' : '关闭'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `${response.data?.range || String(args.range)} 的自动换行已${on ? '打开' : '关闭'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置自动换行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置自动换行出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -233,22 +232,22 @@ export const findInSheetHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `查找失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `查找失败: ${response.error}` }], error: response.error };
     }
     const results = response.data?.results || [];
     if (!results.length) {
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: `没有找到「${String(args.searchText)}」` }] };
+      return { id: '', success: true, content: [{ type: 'text', text: `没有找到「${String(args.searchText)}」` }] };
     }
     const lines = results.slice(0, 50).map((r) => `${r.address}: ${String(r.value)}`);
     const more = results.length > 50 ? `\n…（共 ${results.length} 处，只列出前 50 处）` : '';
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [{ type: 'text', text: `找到 ${results.length} 处「${String(args.searchText)}」:\n${lines.join('\n')}${more}` }],
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `查找出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `查找出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -270,17 +269,17 @@ export const getNamedRangesHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取命名范围失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `读取命名范围失败: ${response.error}` }], error: response.error };
     }
     const names = response.data?.names || [];
     if (!names.length) {
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个工作簿里没有命名范围。' }] };
+      return { id: '', success: true, content: [{ type: 'text', text: '这个工作簿里没有命名范围。' }] };
     }
     const lines = names.map((n) => `${n.name} = ${n.refersTo}`);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `命名范围（${names.length} 个）:\n${lines.join('\n')}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `命名范围（${names.length} 个）:\n${lines.join('\n')}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取命名范围出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `读取命名范围出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -300,7 +299,7 @@ export const deleteNamedRangeHandler: ToolHandler = async (
 ): Promise<ToolCallResult> => {
   const name = typeof args.name === 'string' ? args.name : '';
   if (!name) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: 'name 不能为空' }], error: 'name 为空' };
+    return { id: '', success: false, content: [{ type: 'text', text: 'name 不能为空' }], error: 'name 为空' };
   }
   try {
     const response = await wpsClient.executeMethod<{ deletedName?: string; impact?: RangeImpact }>(
@@ -309,12 +308,12 @@ export const deleteNamedRangeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除命名范围失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `删除命名范围失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `命名范围已删除: ${response.data?.deletedName || name}` + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `命名范围已删除: ${response.data?.deletedName || name}` + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除命名范围出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `删除命名范围出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -344,14 +343,14 @@ export const copyFormatHandler: ToolHandler = async (args: Record<string, unknow
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '复制格式失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '复制格式失败: ' + response.error }], error: response.error };
     }
     const source = response.data?.source || String(args.source);
     const target = response.data?.target || String(args.target);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已把 ' + source + ' 的格式复制到 ' + target + '（只改外观，值不变）' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已把 ' + source + ' 的格式复制到 ' + target + '（只改外观，值不变）' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '复制格式出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '复制格式出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -378,12 +377,12 @@ export const clearFormatsHandler: ToolHandler = async (args: Record<string, unkn
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '清除格式失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '清除格式失败: ' + response.error }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的格式已清除，内容保留' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的格式已清除，内容保留' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '清除格式出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '清除格式出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -412,21 +411,21 @@ export const getConditionalFormatsHandler: ToolHandler = async (args: Record<str
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '读取条件格式失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '读取条件格式失败: ' + response.error }], error: response.error };
     }
     const formats = response.data?.formats || [];
     const where = response.data?.range || String(args.range);
     if (!formats.length) {
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: where + ' 上没有条件格式规则。' }] };
+      return { id: '', success: true, content: [{ type: 'text', text: where + ' 上没有条件格式规则。' }] };
     }
     const lines = formats.map((f) => {
       const name = cfTypeNames[Number(f.type)];
       return '  ' + f.index + '. 类型 ' + f.type + (name ? '（' + name + '）' : '');
     });
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: where + ' 上的条件格式（' + formats.length + ' 条）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: where + ' 上的条件格式（' + formats.length + ' 条）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '读取条件格式出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '读取条件格式出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -453,13 +452,13 @@ export const removeConditionalFormatHandler: ToolHandler = async (args: Record<s
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '删除条件格式失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '删除条件格式失败: ' + response.error }], error: response.error };
     }
     const scope = args.index === undefined || args.index === null ? '全部规则' : '第 ' + String(args.index) + ' 条规则';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的条件格式已删除（' + scope + '）' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的条件格式已删除（' + scope + '）' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '删除条件格式出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '删除条件格式出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -488,7 +487,7 @@ export const getDataValidationsHandler: ToolHandler = async (args: Record<string
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '读取数据验证失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '读取数据验证失败: ' + response.error }], error: response.error };
     }
     const d = response.data || {};
     const where = d.range || String(args.range);
@@ -498,10 +497,10 @@ export const getDataValidationsHandler: ToolHandler = async (args: Record<string
     if (d.formula2) lines.push('  条件 2: ' + d.formula2);
     if (d.inputTitle) lines.push('  输入标题: ' + d.inputTitle);
     if (d.inputMessage) lines.push('  输入提示: ' + d.inputMessage);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '读取数据验证出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '读取数据验证出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -527,12 +526,12 @@ export const removeDataValidationHandler: ToolHandler = async (args: Record<stri
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '删除数据验证失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '删除数据验证失败: ' + response.error }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的数据验证已删除' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (response.data?.range || String(args.range)) + ' 的数据验证已删除' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '删除数据验证出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '删除数据验证出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -552,14 +551,14 @@ export const refreshLinksHandler: ToolHandler = async (_args: Record<string, unk
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '刷新外部链接失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '刷新外部链接失败: ' + response.error }], error: response.error };
     }
     const n = response.data?.refreshed || 0;
     const detail = response.data?.message ? '（' + response.data.message + '）' : '';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已刷新外部链接 ' + n + ' 条' + detail }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已刷新外部链接 ' + n + ' 条' + detail }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '刷新外部链接出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '刷新外部链接出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -599,13 +598,13 @@ export const consolidateHandler: ToolHandler = async (args: Record<string, unkno
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '合并计算失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '合并计算失败: ' + response.error }], error: response.error };
     }
     const sources = response.data?.sources || [];
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已把 ' + sources.length + ' 块来源合并到 ' + (response.data?.destination || String(args.destination)) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已把 ' + sources.length + ' 块来源合并到 ' + (response.data?.destination || String(args.destination)) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '合并计算出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '合并计算出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -631,13 +630,13 @@ export const calculateHandler: ToolHandler = async (args: Record<string, unknown
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '重算失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '重算失败: ' + response.error }], error: response.error };
     }
     const what = response.data?.calculated === 'all' ? '整个工作簿' : '工作表 ' + String(response.data?.calculated || '');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已重算 ' + what }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已重算 ' + what }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '重算出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '重算出错: ' + errMsg }], error: errMsg };
   }
 };
 
@@ -665,12 +664,12 @@ export const groupColumnsHandler: ToolHandler = async (args: Record<string, unkn
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '列分组失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '列分组失败: ' + response.error }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已分组列 ' + (response.data?.grouped || '') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已分组列 ' + (response.data?.grouped || '') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '列分组出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '列分组出错: ' + errMsg }], error: errMsg };
   }
 };
 

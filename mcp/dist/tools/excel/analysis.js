@@ -6,12 +6,11 @@ exports.excelAnalysisTools = exports.groupPivotDatesHandler = exports.groupPivot
  * Output: P1-5（2026-10-21）工具结果
  * Pos: 图标集/趋势线/CSV 导入/透视计算字段/高级筛选/组合图次轴；默认隐藏。
  */
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
 const fail = (label, error) => ({
-    id: (0, uuid_1.v4)(), success: false,
+    id: '', success: false,
     content: [{ type: 'text', text: `${label}: ${error}` }],
     error,
 });
@@ -36,7 +35,7 @@ const addIconSetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addIconSet', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('添加图标集失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `图标集已添加；区域条件格式共 ${response.data?.count ?? 0} 条` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `图标集已添加；区域条件格式共 ${response.data?.count ?? 0} 条` }] };
     }
     catch (error) {
         return fail('添加图标集出错', error instanceof Error ? error.message : String(error));
@@ -67,7 +66,7 @@ const addTrendlineHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addTrendline', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('添加趋势线失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `趋势线已添加: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `趋势线已添加: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
     }
     catch (error) {
         return fail('添加趋势线出错', error instanceof Error ? error.message : String(error));
@@ -96,7 +95,7 @@ const importCsvHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('importCsv', { path, delimiter, encoding }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('导入 CSV 失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `CSV 已导入: ${response.data?.name}\n路径: ${response.data?.path}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `CSV 已导入: ${response.data?.name}\n路径: ${response.data?.path}` }] };
     }
     catch (error) {
         return fail('导入 CSV 出错', error instanceof Error ? error.message : String(error));
@@ -126,7 +125,7 @@ const addPivotCalculatedFieldHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addPivotCalculatedField', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('添加透视计算字段失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `计算字段已添加: ${response.data?.name}（透视表 ${response.data?.pivotTable}）` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `计算字段已添加: ${response.data?.name}（透视表 ${response.data?.pivotTable}）` }] };
     }
     catch (error) {
         return fail('添加透视计算字段出错', error instanceof Error ? error.message : String(error));
@@ -160,7 +159,7 @@ const advancedFilterHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('advancedFilter', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('高级筛选失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `高级筛选完成: ${response.data?.action} (${response.data?.range})` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `高级筛选完成: ${response.data?.action} (${response.data?.range})` }] };
     }
     catch (error) {
         return fail('高级筛选出错', error instanceof Error ? error.message : String(error));
@@ -188,7 +187,7 @@ const setSeriesAxisHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setSeriesAxis', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('设置组合图系列失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `系列已更新: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `系列已更新: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
     }
     catch (error) {
         return fail('设置组合图系列出错', error instanceof Error ? error.message : String(error));
@@ -217,7 +216,7 @@ const groupPivotDatesHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('groupPivotDates', args, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return fail('日期分组失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `日期字段已分组: ${response.data?.field}（${response.data?.pivotTable}）` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `日期字段已分组: ${response.data?.field}（${response.data?.pivotTable}）` }] };
     }
     catch (error) {
         return fail('日期分组出错', error instanceof Error ? error.message : String(error));

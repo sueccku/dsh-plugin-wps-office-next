@@ -158,7 +158,6 @@ whenToUse: 用户点名 WPS / 金山办公，或任务依赖 WPS 里当前打开
 |---|---|
 | 全部工具、按任务分组的索引、直达 / wps_call 标记 | 同目录 `reference.md`（自动生成）；找能力先 `wps_help` |
 | **能力范围、明确不支持、安全默认值补充** | 同目录 `references/scope-and-boundaries.md` |
-| 历史配方归档（80 场景原文，**已下架**，勿作为能力依据） | [docs/archive/scenario-playbook.md](../../docs/archive/scenario-playbook.md) |
 | **文件级批量（批量转 PDF/改名/套模板 + 失败清单）** | 同目录 `recipes/batch-files.md` |
 | 共享执行契约（目标、保存、验证、失败分流）细则 | `references/execution-contract.md` |
 | 版本 / 构建相关的异常与限制 | `references/compatibility.md` |

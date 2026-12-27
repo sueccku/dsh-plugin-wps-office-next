@@ -100,14 +100,5 @@ export declare class ToolRegistry {
     static createRequest(name: string, args: Record<string, unknown>): ToolCallRequest;
 }
 export declare const toolRegistry: ToolRegistry;
-/**
- * 装饰器：注册Tool
- * 用法：@RegisterTool(definition)
- */
-export declare function RegisterTool(definition: ToolDefinition): (_target: unknown, _propertyKey: string, descriptor: PropertyDescriptor) => PropertyDescriptor;
-/**
- * 快捷注册函数
- */
-export declare const registerTool: (definition: ToolDefinition, handler: ToolHandler) => void;
 export default ToolRegistry;
 //# sourceMappingURL=tool-registry.d.ts.map

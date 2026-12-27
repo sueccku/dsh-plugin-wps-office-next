@@ -20,7 +20,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.excelFormatTools = exports.setDataValidationHandler = exports.setDataValidationDefinition = exports.setRowHeightHandler = exports.setRowHeightDefinition = exports.setColumnWidthHandler = exports.setColumnWidthDefinition = exports.unmergeCellsHandler = exports.unmergeCellsDefinition = exports.mergeCellsHandler = exports.mergeCellsDefinition = exports.setNumberFormatHandler = exports.setNumberFormatDefinition = exports.setBorderHandler = exports.setBorderDefinition = exports.setCellStyleHandler = exports.setCellStyleDefinition = exports.setCellFormatHandler = exports.setCellFormatDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -41,7 +40,7 @@ exports.setCellFormatDefinition = {
             },
             format: {
                 type: 'object',
-                description: '格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)',
+                description: '格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right/justify)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)',
                 properties: {
                     bold: { type: 'boolean', description: '是否粗体' },
                     italic: { type: 'boolean', description: '是否斜体' },
@@ -51,7 +50,7 @@ exports.setCellFormatDefinition = {
                     bgColor: { type: 'string', description: '背景颜色，十六进制如 #FFFF00' },
                     underline: { type: 'boolean', description: '是否下划线' },
                     strikethrough: { type: 'boolean', description: '是否删除线' },
-                    horizontalAlignment: { type: 'string', description: '水平对齐方式', enum: ['left', 'center', 'right'] },
+                    horizontalAlignment: { type: 'string', description: '水平对齐方式', enum: ['left', 'center', 'right', 'justify'] },
                     verticalAlignment: { type: 'string', description: '垂直对齐方式', enum: ['top', 'center', 'bottom'] },
                     wrapText: { type: 'boolean', description: '是否自动换行' },
                     numberFormat: { type: 'string', description: '数字格式串，如 0.00%、#,##0（与顶层 numberFormat 等价）' },
@@ -67,7 +66,7 @@ exports.setCellFormatDefinition = {
             bgColor: { type: 'string', description: '背景颜色，十六进制如 #FFFF00（与 format.bgColor 等价）' },
             underline: { type: 'boolean', description: '是否下划线（与 format.underline 等价）' },
             strikethrough: { type: 'boolean', description: '是否删除线（与 format.strikethrough 等价）' },
-            horizontalAlignment: { type: 'string', description: '水平对齐方式（与 format.horizontalAlignment 等价）', enum: ['left', 'center', 'right'] },
+            horizontalAlignment: { type: 'string', description: '水平对齐方式（与 format.horizontalAlignment 等价）', enum: ['left', 'center', 'right', 'justify'] },
             verticalAlignment: { type: 'string', description: '垂直对齐方式（与 format.verticalAlignment 等价）', enum: ['top', 'center', 'bottom'] },
             wrapText: { type: 'boolean', description: '是否自动换行（与 format.wrapText 等价）' },
             numberFormat: { type: 'string', description: '数字格式串，如 0.00%、#,##0；与 wps_excel_set_number_format 同义（D10 起一并声明）' },
@@ -100,7 +99,7 @@ const setCellFormatHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setCellFormat', { range, format: merged, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置单元格格式失败: ${response.error}` }],
                 error: response.error,
@@ -109,7 +108,7 @@ const setCellFormatHandler = async (args) => {
         const applied = response.data?.applied || [];
         const formatDesc = applied.length ? applied.join(', ') : Object.keys(merged).join(', ');
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -122,7 +121,7 @@ const setCellFormatHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置单元格格式出错: ${errMsg}` }],
             error: errMsg,
@@ -177,14 +176,14 @@ const setCellStyleHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setCellStyle', params, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `应用样式失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -197,7 +196,7 @@ const setCellStyleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `应用样式出错: ${errMsg}` }],
             error: errMsg,
@@ -254,14 +253,14 @@ const setBorderHandler = async (args) => {
         }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置边框失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -274,7 +273,7 @@ const setBorderHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置边框出错: ${errMsg}` }],
             error: errMsg,
@@ -323,14 +322,14 @@ const setNumberFormatHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setNumberFormat', { range, format, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置数字格式失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -343,7 +342,7 @@ const setNumberFormatHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置数字格式出错: ${errMsg}` }],
             error: errMsg,
@@ -379,14 +378,14 @@ const mergeCellsHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('mergeCells', { range, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `合并单元格失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -399,7 +398,7 @@ const mergeCellsHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `合并单元格出错: ${errMsg}` }],
             error: errMsg,
@@ -435,14 +434,14 @@ const unmergeCellsHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('unmergeCells', { range, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `拆分单元格失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -455,7 +454,7 @@ const unmergeCellsHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `拆分单元格出错: ${errMsg}` }],
             error: errMsg,
@@ -493,7 +492,7 @@ const setColumnWidthHandler = async (args) => {
     const { column, width, sheet } = args;
     if (width <= 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '列宽必须大于0' }],
             error: '列宽无效',
@@ -503,14 +502,14 @@ const setColumnWidthHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setColumnWidth', { column, width, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置列宽失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -523,7 +522,7 @@ const setColumnWidthHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置列宽出错: ${errMsg}` }],
             error: errMsg,
@@ -561,7 +560,7 @@ const setRowHeightHandler = async (args) => {
     const { row, height, sheet } = args;
     if (row < 1) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '行号必须大于等于1' }],
             error: '行号无效',
@@ -569,7 +568,7 @@ const setRowHeightHandler = async (args) => {
     }
     if (height <= 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '行高必须大于0' }],
             error: '行高无效',
@@ -579,14 +578,14 @@ const setRowHeightHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setRowHeight', { row, height, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置行高失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -599,7 +598,7 @@ const setRowHeightHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置行高出错: ${errMsg}` }],
             error: errMsg,
@@ -658,14 +657,14 @@ const setDataValidationHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addDataValidation', params, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置数据验证失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -678,7 +677,7 @@ const setDataValidationHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置数据验证出错: ${errMsg}` }],
             error: errMsg,

@@ -15,7 +15,6 @@
  * - wps_ppt_set_shape_effect: 设置阴影/边框/渐变填充/填充透明度（四合一）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -74,7 +73,7 @@ export const deleteShapeHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -85,7 +84,7 @@ export const deleteShapeHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `删除形状失败: ${response.error}` }],
         error: response.error,
@@ -94,7 +93,7 @@ export const deleteShapeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `删除形状出错: ${errMsg}` }],
       error: errMsg,
@@ -161,13 +160,13 @@ export const getShapesHandler: ToolHandler = async (
       });
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取形状列表失败: ${response.error}` }],
         error: response.error,
@@ -176,7 +175,7 @@ export const getShapesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取形状列表出错: ${errMsg}` }],
       error: errMsg,
@@ -261,13 +260,13 @@ export const setShapePositionHandler: ToolHandler = async (
       if (height !== undefined) text += `\n高度: ${height}`;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置形状位置失败: ${response.error}` }],
         error: response.error,
@@ -276,7 +275,7 @@ export const setShapePositionHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置形状位置出错: ${errMsg}` }],
       error: errMsg,
@@ -365,7 +364,7 @@ export const alignShapesHandler: ToolHandler = async (
       };
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -378,7 +377,7 @@ export const alignShapesHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `对齐形状失败: ${response.error}` }],
         error: response.error,
@@ -387,7 +386,7 @@ export const alignShapesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `对齐形状出错: ${errMsg}` }],
       error: errMsg,
@@ -454,7 +453,7 @@ export const distributeShapesHandler: ToolHandler = async (
       const dirName = direction === 'horizontal' ? '水平等距' : '垂直等距';
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -465,7 +464,7 @@ export const distributeShapesHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `分布形状失败: ${response.error}` }],
         error: response.error,
@@ -474,7 +473,7 @@ export const distributeShapesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `分布形状出错: ${errMsg}` }],
       error: errMsg,
@@ -535,13 +534,13 @@ export const groupShapesHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `组合形状失败: ${response.error}` }],
         error: response.error,
@@ -550,7 +549,7 @@ export const groupShapesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `组合形状出错: ${errMsg}` }],
       error: errMsg,
@@ -604,14 +603,14 @@ export const setShapeEffectHandler: ToolHandler = async (args: Record<string, un
       WpsAppType.PRESENTATION
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置形状效果失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '设置形状效果失败: ' + response.error }], error: response.error };
     }
     const applied = response.data?.applied || [];
     const head = '形状 ' + (response.data?.name || '') + (applied.length ? ' 已更新（' + applied.join(', ') + '）' : ' 没有变化');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: head }] };
+    return { id: '', success: true, content: [{ type: 'text', text: head }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置形状效果出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '设置形状效果出错: ' + errMsg }], error: errMsg };
   }
 };
 

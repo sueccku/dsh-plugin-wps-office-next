@@ -14,7 +14,6 @@
  * @date 2026-01-24
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -179,7 +178,7 @@ export const createChartHandler: ToolHandler = async (
   // 校验数据范围格式
   if (!range || !/^[A-Z]+[0-9]+(:[A-Z]+[0-9]+)?$/i.test(range)) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [
         {
@@ -195,7 +194,7 @@ export const createChartHandler: ToolHandler = async (
   const validChartTypes = Object.values(ChartType);
   if (!validChartTypes.includes(chartType as ChartType)) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [
         {
@@ -239,7 +238,7 @@ export const createChartHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [
           { type: 'text', text: `创建图表失败: ${response.error || '未知错误'}` },
@@ -252,7 +251,7 @@ export const createChartHandler: ToolHandler = async (
     const pos = result.position || { left: 0, top: 0, width: 400, height: 300 };
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -272,7 +271,7 @@ export const createChartHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `创建图表出错: ${errMsg}` }],
       error: errMsg,
@@ -379,7 +378,7 @@ export const updateChartHandler: ToolHandler = async (
   // 必须指定图表索引或名称
   if (chartIndex === undefined && !chartName) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [
         {
@@ -396,7 +395,7 @@ export const updateChartHandler: ToolHandler = async (
     const validChartTypes = Object.values(ChartType);
     if (!validChartTypes.includes(chartType)) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [
           {
@@ -415,7 +414,7 @@ export const updateChartHandler: ToolHandler = async (
     const invalidColors = colors.filter((c) => !colorRegex.test(c));
     if (invalidColors.length > 0) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [
           {
@@ -460,7 +459,7 @@ export const updateChartHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [
           { type: 'text', text: `更新图表失败: ${response.error || '未知错误'}` },
@@ -472,7 +471,7 @@ export const updateChartHandler: ToolHandler = async (
     const result = response.data;
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -486,7 +485,7 @@ export const updateChartHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `更新图表出错: ${errMsg}` }],
       error: errMsg,
@@ -528,8 +527,7 @@ export const exportChartAsImageDefinition: ToolDefinition = {
 - outputPath 必须是绝对路径
 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - chartName 可以给**名字**（"Chart 1"、"图表 1"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略**
-- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可
-- macOS 上建议输出到 ~/Downloads 等用户可写目录，避免沙箱权限拒绝`,
+- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可`,
   category: ToolCategory.SPREADSHEET,
   inputSchema: {
     type: 'object',
@@ -604,13 +602,13 @@ export const exportChartAsImageHandler: ToolHandler = async (
         (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `导出图表为图片失败: ${response.error}` }],
         error: response.error,
@@ -619,7 +617,7 @@ export const exportChartAsImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `导出图表为图片出错: ${errMsg}` }],
       error: errMsg,
@@ -712,7 +710,7 @@ export const exportRangeAsImageHandler: ToolHandler = async (
   // 校验 range 格式（与 createChart 保持一致）
   if (!range || !/^[A-Z]+[0-9]+(:[A-Z]+[0-9]+)?$/i.test(range)) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [
         {
@@ -758,13 +756,13 @@ export const exportRangeAsImageHandler: ToolHandler = async (
         (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `导出区域为图片失败: ${response.error}` }],
         error: response.error,
@@ -773,7 +771,7 @@ export const exportRangeAsImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `导出区域为图片出错: ${errMsg}` }],
       error: errMsg,

@@ -264,6 +264,19 @@ const signatures = operations.map((op) => {
   return { tool: op.tool, signature: op.tool.replace(/^wps_/, '') + '(' + parts.join(', ') + ')', effect: op.effect };
 });
 
+// Bridge actions whose bridge tools are ALL read-only. The resident host uses this list to make
+// read actions use Get-WpsAppRegistered (never start a new WPS process, never write ownership).
+const actionEffects = new Map();
+for (const op of operations) {
+  if (!op.action || op.engine === 'local' || op.engine === 'opaque') continue;
+  if (!actionEffects.has(op.action)) actionEffects.set(op.action, new Set());
+  actionEffects.get(op.action).add(op.effect);
+}
+const readOnlyActions = [...actionEffects]
+  .filter(([, effects]) => effects.size > 0 && [...effects].every((effect) => effect === 'read'))
+  .map(([action]) => action)
+  .sort((a, b) => a.localeCompare(b));
+
 // ---------------------------------------------------------------- write artifacts
 mkdirSync('spec', { recursive: true });
 const write = (name, value) => {
@@ -277,6 +290,7 @@ write('action-keys.json', actionKeys);
 write('advertised.json', advertised);
 write('advertised-descriptions.json', advertisedDescriptions);
 write('signatures.json', signatures);
+write('read-actions.json', readOnlyActions);
 // consumed by scripts/build-host-actions.ps1 (Windows PowerShell 5.1 has ConvertFrom-Json)
 write('param-aliases.json', paramAliases);
 write('param-containers.json', paramContainers);

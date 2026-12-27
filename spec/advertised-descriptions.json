@@ -1,7 +1,7 @@
 [
  {
   "name": "wps_status",
-  "description": "连接/版本/已打开应用的体检：开场一次即可（可选）；编辑前先读目标身份（get_active_document / get_sheet_info / get_slide_info），之后以身份读回为准；连接可疑时也可随时再调。"
+  "description": "连接/版本/已打开应用的体检：开场一次即可（可选）；编辑前先读目标身份（get_active_document / get_sheet_info / get_slide_info），之后以身份读回为准；连接可疑时也可随时再调。字段：hostReachable=宿主 ping 成功；wpsRunning=WPS 已响应（getAppInfo 成功）；connected=wpsRunning（兼容字段，不再等于 ping 成功）；hasActiveDocument=检测到的应用是否至少打开了一个文档/工作簿/演示文稿；appInfo=按 Excel→Word→PPT 固定优先级找到的第一个已注册应用，不代表前台活动窗口；targetBindings=会话级目标绑定（word/excel/ppt 名称，无绑定为 {}）；capability=能力模式（readonly/standard/full）；executeMethodDisabled=逃生舱是否被禁用。"
  },
  {
   "name": "wps_help",
@@ -13,11 +13,11 @@
  },
  {
   "name": "wps_batch",
-  "description": "按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。"
+  "description": "按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；整批有 270000ms 的墙钟预算（并受本次调用剩余时限约束），超时/取消后不再派发后续项，停止原因见 stoppedBy、未执行数量见 notExecuted；整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。"
  },
  {
   "name": "wps_excel_set_formula",
-  "description": "在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数。"
+  "description": "在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数；range 为多格区域时会向所有格写入同一个公式，不调整相对引用（需要逐行递增时请逐格设置或写入数值）。"
  },
  {
   "name": "wps_excel_evaluate_formula",
@@ -25,11 +25,11 @@
  },
  {
   "name": "wps_excel_read_range",
-  "description": "读取Excel指定范围的单元格数据。用 startRow/maxRows 分页，避免一次把大表全部读进上下文；返回的是格式化文本（不是 JSON 二维数组）。"
+  "description": "读取Excel指定范围的单元格数据。startRow/maxRows 只读取并返回请求的子区间（真正的分页，预算按子区间计算）；返回格式化文本（不是 JSON 数组）。"
  },
  {
   "name": "wps_excel_write_range",
-  "description": "向Excel指定范围写入数据。数据格式为二维数组，从指定单元格开始向右下方填充。"
+  "description": "向Excel指定范围写入数据。data 为二维数组，从指定单元格向右下方填充；单元格值可为字符串、数字或布尔值。"
  },
  {
   "name": "wps_excel_sort_range",
@@ -49,15 +49,15 @@
  },
  {
   "name": "wps_excel_create_chart",
-  "description": "在Excel中创建图表。 支持柱状图、折线图、饼图、散点图等多种类型。 - column_clustered: 簇状柱形图（默认，最常用）…"
+  "description": "在Excel中创建图表。支持柱状图、折线图、饼图、散点图等多种类型。 使用场景： - \"帮我用A1:B10的数据画个柱状图\" -> 创建 column_clustered - \"把这些数据做成折线图看趋势\" -> 创建 line - \"显示各部门占比\" -> 创建 pie 饼图 - \"分析两个变量的相关性\" -> 创建 scatter 散点图 支持的图表类型： - column_clustered: 簇状柱形图（默认，最常用） - column_stacked: 堆积柱形图 - bar_clustered: 簇状条形图 - line: 折线图 - line_markers: 带标记的折线图 - pie: 饼图 - doughnut: 环形图 - scatter: 散点图 - area: 面积图 - radar: 雷达图"
  },
  {
   "name": "wps_excel_export_chart_as_image",
-  "description": "将工作表中指定的图表导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认，推荐用于截图与无损展示） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - chartName 可以给**名字**（\"Chart 1\"、\"图表 1\"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略** - 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可…"
+  "description": "将工作表中指定的图表导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 调用底层 WPS Excel 原生接口 Chart.Export(FileName, FilterName)，最简单可靠， 实现 1:1 像素级还原，避免通过 PDF + pdf2image 中转造成的版式/字体/坐标轴失真。 支持的 format（FilterName）取值： - PNG（默认，推荐用于截图与无损展示） - JPG / JPEG（自动按 JPG 滤镜处理，体积更小） - GIF（限 256 色，适合简单图形） - BMP（无压缩位图，文件最大） 使用场景： - \"把 Sheet1 上的 Chart 1 导出成 PNG\" - \"导出销售分析柱状图给我\" - \"把图表保存为高清图片用于报告\" 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - chartName 可以给**名字**（\"Chart 1\"、\"图表 1\"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略** - 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可"
  },
  {
   "name": "wps_excel_export_range_as_image",
-  "description": "将工作表中指定区域导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认）/ JPG / JPEG / GIF / BMP（JPEG 在底层归一化为 JPG） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 此方法依赖剪贴板，并发或 headless 模式下可能失败，handler 内部已包含临时图表清理与异常回滚 - range 必须为合法 A1 范围格式（如 \"A1:F20\"），不支持命名范围…"
+  "description": "将工作表中指定区域导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 实现原理（经典临时图表法）： 1. Range.CopyPicture 把区域复制为位图到剪贴板 2. 临时插入一个等尺寸 ChartObject 3. Chart.Paste 把剪贴板位图贴入图表 4. Chart.Export 导出图表为图片 5. 删除临时图表 效果：1:1 还原单元格内容、字体、边框、合并单元格、单元格背景色等所有视觉元素， 避免通过 PDF + pdf2image 中转造成的版式失真。 支持的 format 取值： - PNG（默认）/ JPG / JPEG / GIF / BMP（JPEG 在底层归一化为 JPG） 使用场景： - \"把 A1:F20 表格导出成 PNG\" - \"导出当前月份的销售统计表为图片用于报告\" - \"把这块数据区域保存为图片粘贴到 PPT\" 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 此方法依赖剪贴板，并发或 headless 模式下可能失败，handler 内部已包含临时图表清理与异常回滚 - range 必须为合法 A1 范围格式（如 \"A1:F20\"），不支持命名范围"
  },
  {
   "name": "wps_excel_create_sheet",
@@ -217,7 +217,7 @@
  },
  {
   "name": "wps_word_set_page_setup",
-  "description": "设置**某一节**的页面布局：页面方向、纸张大小、页边距。 注意： - 只影响**点名的那一节**（不填 section 就是第 1 节）。 - **横向必须和纸张一起给**（orientation + paperSize）。"
+  "description": "设置**某一节**的页面布局：页面方向、纸张大小、页边距。 使用场景： - \"把页面改成横向\" - \"设置上下边距为2厘米\" - \"调整页面为A4横向，边距2cm\" - \"第3节改成横向A3，前面的节不动\"（多节混合版式的标书/施工方案） 注意： - 只影响**点名的那一节**（不填 section 就是第 1 节）。要\"整篇都改\"得逐节调用，或者先看有几节。 - **横向必须和纸张一起给**（orientation + paperSize）。只给 orientation 时 WPS 会把纸张变成\"自定义\"， 不再是 A4/A3；桥内部会先设纸张、再设方向——顺序反了方向会被静默吃回去（S7 实测）。"
  },
  {
   "name": "wps_word_get_page_setup",
@@ -241,11 +241,11 @@
  },
  {
   "name": "wps_word_get_paragraphs",
-  "description": "获取Word文档的段落结构信息，返回每段的文本、样式和字符位置。 返回信息包括：段落索引、文本内容、样式名称，以及每段的**字符起止坐标**（@start-end，0 基、end 不含）。 支持分页获取（startParagraph/endParagraph），默认返回前50段。"
+  "description": "获取Word文档的段落结构信息，返回每段的文本、样式和字符位置。 使用场景： - \"了解文档的结构\" - \"查看文档有哪些段落\" - \"帮我看看模板里有哪些需要填写的位置\" - 在填写模板前，先读取文档结构以识别填写位置 返回信息包括：段落索引、文本内容、样式名称，以及每段的**字符起止坐标**（@start-end，0 基、end 不含）。 坐标可以直接喂给 wps_word_set_font / wps_word_apply_style 的 range:{start,end}，用来\"只给这一段加粗\"。 支持分页获取（startParagraph/endParagraph），默认返回前50段。"
  },
  {
   "name": "wps_word_smart_fill_field",
-  "description": "智能填写Word模板中的字段。 自动识别关键字附近的填写模式，在正确位置插入内容并保持原有格式。 支持的填写模式（fillMode，默认auto自动判断）： 重要：模板填写场景应优先使用此工具，而非find_replace。"
+  "description": "智能填写Word模板中的字段。自动识别关键字附近的填写模式，在正确位置插入内容并保持原有格式。 使用场景： - \"把项目名称填写为'XX信息化项目'\" - \"填写建设单位为'XX公司'\" - \"模板里的项目编号填上'2026-001'\" - 任何需要在模板文档中\"填写\"而非\"替换\"的场景 支持的填写模式（fillMode，默认auto自动判断）： - auto: 自动判断（推荐） - underline: 关键字后有下划线___，替换下划线为填写内容 - afterColon: 关键字后有冒号（：或:），在冒号后插入 - afterLabel: 关键字是标签，直接在关键字后插入 - placeholder: 关键字被{}或【】包裹，替换整个占位符 重要：模板填写场景应优先使用此工具，而非find_replace。find_replace会删除关键字本身并可能破坏格式。"
  },
  {
   "name": "wps_word_get_open_documents",
@@ -297,7 +297,7 @@
  },
  {
   "name": "wps_word_insert_page_numbers",
-  "description": "给**某一节**的页眉或页脚插入页码。 注意： - **只影响点名的那一节**；多节文档要逐节调用。 （WPS 的 PageNumbers.StartingNumber 是只读的，写 1 回读仍是 0），所以只能\"从 1 重开\"， 不能\"从第 7 页起\"——请求这种会被明确记进 warnings，不会假装成功。"
+  "description": "给**某一节**的页眉或页脚插入页码。 使用场景： - \"页脚右下角要有页码\" —— 页码是域，页数变化会自动更新 - \"目录那节用罗马数字、技术方案那节从 1 重新开始\" —— numberStyle + restartSection - \"第 X 页 / 共 Y 页\" —— includeTotal 打开后再插一个 NUMPAGES 域 注意： - **只影响点名的那一节**；多节文档要逐节调用。 - numberStyle 支持 arabic / upperRoman / lowerRoman / upperLetter / lowerLetter。 - restartSection=1 表示\"本节从 1 重新开始\"，0 表示\"接着上一节数\"。**起始编号写不进去** （WPS 的 PageNumbers.StartingNumber 是只读的，写 1 回读仍是 0），所以只能\"从 1 重开\"， 不能\"从第 7 页起\"——请求这种会被明确记进 warnings，不会假装成功。"
  },
  {
   "name": "wps_word_get_revisions",
@@ -325,7 +325,7 @@
  },
  {
   "name": "wps_ppt_add_slide",
-  "description": "添加新幻灯片到演示文稿。 支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）： - title: 标题页 - titleContent: 标题+内容（最常用） - twoColumn: 两栏内容 - comparison: 对比布局 - titleOnly: 仅标题 - blank: 空白页 使用场景： - \"新建一页PPT\" - \"添加一个标题页\" - \"在第3页后面插入一页\""
+  "description": "添加新幻灯片到演示文稿。 支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）： - title: 标题页 - titleContent: 标题+内容（最常用） - twoColumn: 两栏内容 - comparison: 对比布局 - titleOnly: 仅标题 - blank: 空白页 写入规则： - content 按换行拆成独立段落（每段沿用模板项目符号） - title 版式的 content 写入副标题；titleContent 等含正文占位符的版式写入正文 使用场景： - \"新建一页PPT\" - \"添加一个标题页\" - \"在第3页后面插入一页\""
  },
  {
   "name": "wps_ppt_get_slide_count",
@@ -337,7 +337,7 @@
  },
  {
   "name": "wps_ppt_add_textbox",
-  "description": "在幻灯片中添加文本框。 坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。 不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。 使用场景： - \"在第1页添加一个文本框\" - \"插入一个写着标题的文本框\" - \"添加文本框并设置字号\""
+  "description": "在幻灯片中添加文本框。 坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox，并关闭 WPS 按文字自动收缩尺寸，请求的宽高会固定保留。 不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。 使用场景： - \"在第1页添加一个文本框\" - \"插入一个写着标题的文本框\" - \"添加文本框并设置字号\""
  },
  {
   "name": "wps_ppt_set_slide_title",
@@ -357,7 +357,7 @@
  },
  {
   "name": "wps_ppt_set_slide_content",
-  "description": "设置幻灯片的正文内容区域。"
+  "description": "设置幻灯片的正文内容区域；换行会拆成独立段落，每段沿用模板项目符号。"
  },
  {
   "name": "wps_ppt_get_shapes",
@@ -369,7 +369,7 @@
  },
  {
   "name": "wps_ppt_export_slide_as_image",
-  "description": "将指定幻灯片导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 - PNG（默认，推荐用于截图与无损展示） 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）…"
+  "description": "将指定幻灯片导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。 调用底层 WPS PowerPoint 原生接口 Slide.Export(FileName, FilterName, ScaleWidth, ScaleHeight)， 实现 1:1 像素级还原，避免通过 PDF 中转再转图片造成的版式/字体/形状失真问题。 支持的 format（FilterName）取值： - PNG（默认，推荐用于截图与无损展示） - JPG / JPEG（自动按 JPG 滤镜处理，体积更小） - GIF（限 256 色，适合简单图形） - BMP（无压缩位图，文件最大） 使用场景： - \"把第3页 PPT 导出成 PNG 给我\" - \"导出整个演示文稿每一页为 1920x1080 的 JPG\" - \"把封面页保存为高清图片用于网页\" 注意： - outputPath 必须是绝对路径 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）"
  },
  {
   "name": "wps_ppt_set_table_format",
@@ -389,14 +389,14 @@
  },
  {
   "name": "wps_convert_format",
-  "description": "将当前文档转换为其他格式。 注意： - 转换时会保留原文档，另存为新格式 输出覆盖保护：目标文件已存在时默认拒绝；确认覆盖才传 overwrite:true。"
+  "description": "将当前文档转换为其他格式。 使用场景： - \"把docx转成doc格式\" - \"保存为旧版Excel格式兼容老系统\" - \"把PPT转成pptx\" - \"导出为RTF格式\" - \"转换成HTML网页格式\" 支持的格式： - Word: doc, docx, rtf, txt, html, xml - Excel: xls, xlsx, xlsm, xlsb, csv, html - PPT: ppt, pptx, pptm, html, png, jpg, gif, bmp 注意： - 转换时会保留原文档，另存为新格式 - 某些格式转换可能会丢失部分效果（如doc不支持的新特性） 输出覆盖保护：目标文件已存在时默认拒绝；确认覆盖才传 overwrite:true。"
  },
  {
   "name": "wps_common_save",
-  "description": "保存当前文档。多应用同时打开时用 appType 指定目标（word/excel/ppt）；不传保持旧的 Excel→Word→PPT 顺序。"
+  "description": "保存当前文档。建议显式传 appType（word/excel/ppt）；不传时若会话只有一个应用绑定就保存该应用，多个绑定会拒绝并要求显式指定，没有绑定时才按桥的 Excel→Word→PPT 顺序。"
  },
  {
   "name": "wps_common_save_as",
-  "description": "将当前文档另存为指定路径和格式。 默认会创建不存在的输出目录（createDirs=true），避免\"目录不存在\"直接失败。 输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。 应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），.html/.pdf 等无法推断的扩展名必须显式传 appType。 - 可自动创建输出目录（createDirs，默认 true）…"
+  "description": "将当前文档另存为指定路径和格式。默认会创建不存在的输出目录（createDirs=true），避免\"目录不存在\"直接失败。 输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。 应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），无法推断（如 .html/.pdf）时若会话只有一个绑定则用该绑定，有多个绑定会拒绝并要求显式传 appType。目标守卫会核对绑定应用的活动对象，避免把另一份文件存到该路径。 使用场景： - \"另存为到桌面\" - \"换个名字保存\" - \"保存一份副本到指定位置\" 特点： - 支持指定完整文件路径 - 可选指定保存格式 - 可自动创建输出目录（createDirs，默认 true） - 结果回报实际保存的应用、输出路径，以及是否覆盖了已有文件（overwritten）"
  }
 ]

@@ -20,6 +20,10 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [Console]::InputEncoding = [System.Text.Encoding]::UTF8
 
+# Capture the real process start before dot-sourcing the 580KB action module: the lease compares
+# this with Process.StartTime, and taking it after a cold parse/AV scan made a healthy host look
+# like a recycled PID (2s tolerance). This must stay above the dot-source.
+$script:StartedUtc = [System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().ToString('o')
 $script:WpsResult = $null
 
 . (Join-Path $Root 'wps-actions.ps1')
@@ -31,10 +35,15 @@ function Write-Frame([string]$text) {
 
 function Send-Response($id, $ok, $result, $ms) {
     $payload = @{ id = $id; ok = [bool]$ok; result = $result; ms = $ms }
+    if ($script:WpsTouched) { $payload['wpsTouched'] = $true }
     $json = $null
-    try { $json = $payload | ConvertTo-Json -Depth 12 -Compress } catch { $json = $null }
+    try { $json = $payload | ConvertTo-Json -Depth 32 -Compress } catch { $json = $null }
     if (-not $json) {
-        $json = '{"id":0,"ok":false,"result":{"success":false,"error":"response serialization failed"},"ms":0}'
+        # Keep the request id: a fallback frame with id 0 is discarded by the client and the call
+        # then waits for the full timeout instead of failing immediately.
+        $escapedId = 0
+        try { $escapedId = [long]$id } catch { $escapedId = 0 }
+        $json = '{"id":' + $escapedId + ',"ok":false,"result":{"success":false,"error":"response serialization failed","errorType":"INTERNAL"},"ms":0}'
     }
     Write-Frame $json
 }
@@ -58,7 +67,6 @@ function Send-Response($id, $ok, $result, $ms) {
 $script:MutexName = if ($env:WPS_OFFICE_MUTEX_NAME) { $env:WPS_OFFICE_MUTEX_NAME } else { 'Local\dsh-plugin-wps-office-next-com-host' }
 $script:StateDir = if ($env:WPS_OFFICE_STATE_DIR) { $env:WPS_OFFICE_STATE_DIR } else { Join-Path $env:USERPROFILE '.wps-office-mcp' }
 $script:StateFile = Join-Path $script:StateDir 'com-host.json'
-$script:StartedUtc = (Get-Date).ToUniversalTime().ToString('o')
 $script:BusySinceUtc = ''
 $script:ClientPid = 0
 if ($env:WPS_OFFICE_CLIENT_PID) { try { $script:ClientPid = [int]$env:WPS_OFFICE_CLIENT_PID } catch { $script:ClientPid = 0 } }
@@ -71,6 +79,7 @@ function Update-HostState([string]$phase, [string]$action = '', [int]$ms = 0) {
         hostPid = $PID
         clientPid = $script:ClientPid
         startedUtc = $script:StartedUtc
+        clientStartedUtc = [string]$env:WPS_OFFICE_CLIENT_STARTED_UTC
         updatedUtc = (Get-Date).ToUniversalTime().ToString('o')
         busySinceUtc = $script:BusySinceUtc
         lastAction = $action
@@ -121,6 +130,9 @@ function Get-StaleOwnerReason {
     if ($null -eq $state) { return 'the lease file is missing or unreadable' }
     if (-not (Test-OwnerAlive $state.hostPid $state.startedUtc)) { return 'the owning host process is gone (or its pid was reused by an unrelated process)' }
     if ([int]$state.clientPid -gt 0 -and -not (Test-ProcessAlive $state.clientPid)) { return 'the DSH/MCP client that owned it is gone' }
+    if ([int]$state.clientPid -gt 0 -and -not (Test-OwnerAlive $state.clientPid ([string]$state.clientStartedUtc))) {
+        return 'the DSH/MCP client pid was reused by an unrelated process (its start time no longer matches)'
+    }
     # A4（改进指南 §9 P0）：**身份核对通过就不再判过期**。
     # 旧行为：心跳超过 $script:StaleHeartbeatSeconds 就把宿主判成过期并杀掉 —— 但心跳只表示
     # "最近有没有业务动作"，空闲的宿主本来就该没有心跳。结果是用户闲置两分钟后新开一个会话，
@@ -170,14 +182,13 @@ if ($null -eq $script:HostMutex) {
     $message = '检测到另一个 DSH 会话或自动化程序正在控制 WPS：本插件同一时间只允许一个宿主，' +
         '以免两个会话交叉操作同一个 WPS 实例（表现为「莫名其妙卡住」）。' +
         '请先关闭那个会话或结束它的 WPS 操作，然后重试。' + $holder +
-        '（FIXES 96：如果确认没有别的会话在用 WPS，删掉 ' + $script:StateFile + ' 再重试即可。）'
+        '（不要只删除租约文件 ' + $script:StateFile + '：命名互斥量仍被占用，删除只会破坏诊断信息且无法取得租约。' +
+        '请先正常关闭占用它的会话；只有确认持有者已不存在时才结束上面的 hostPid，然后重试。）'
     try { Write-Frame ((@{ ready = $false; protocol = 1; error = $message } | ConvertTo-Json -Compress)) } catch { Write-Frame '{"ready":false,"protocol":1,"error":"another COM host is already running"}' }
     exit 1
 }
 Update-HostState 'starting'
 
-# Warm the 265-case dispatch once so the first real request is not charged for JIT parsing.
-try { $null = Invoke-WpsAction -Action '__warmup' -Params '{}' } catch { }
 $script:WpsResult = $null
 
 # The action layer is written against Windows PowerShell 5.1 semantics. Spawning the absolute
@@ -206,6 +217,16 @@ if ($psMajor -ne 5) {
 # host holds the lease, reclaim them - unless the recorded owner is still alive, or a document holds
 # unsaved work. One file probe when there is nothing to reclaim.
 try { $null = Invoke-WpsOrphanReclaim } catch { }
+# A previous host may have been force-killed while alerts were suppressed. Restore the external
+# WPS process defaults now (only for already-running instances; never starts one).
+$alertMarker = Join-Path $script:StateDir 'alerts-suppressed.flag'
+if (Test-Path -LiteralPath $alertMarker) {
+    try {
+        Reset-WpsGlobalAlertDefaults
+        Remove-Item -LiteralPath $alertMarker -Force -ErrorAction SilentlyContinue
+    } catch { }
+}
+$script:WpsTouched = $false
 
 Write-Frame ('{"ready":true,"pid":' + $PID + ',"clientPid":' + $script:ClientPid + ',"protocol":1,"psVersion":"' + $psVersion + '","actions":"wps-actions.ps1"}')
 Update-HostState 'idle'
@@ -213,8 +234,9 @@ Update-HostState 'idle'
 
 # ==================== 会话级目标绑定写前守卫（TARGET_MISMATCH）====================
 # 客户端（mcp/src/client/wps-client.ts）在 open/switch/create/saveAs/convertFormat/close 成功后记录本会话目标，
-# 并在之后每个非 open/switch/create 动作前附带内部参数 __targetApp/__targetName。这里在派发前只读核对
-# “此刻真正活动的对象”是否就是绑定目标；不是就拒绝执行（不碰 WPS 文档、不进入 busy、不经过 Invoke-WpsAction）。
+# 并在之后每个非 open/switch/create 写动作的协议顶层附带 guard={app,name}（不再塞进 params）。
+# 这里在派发前核对“本次真正要操作的对象”是否就是绑定目标：PPT 的 presentationName / close*(name)
+# 只要等于绑定目标就放行，即使它不是当前活动窗口；未指定目标时才核对 Active*。不一致就拒绝执行。
 # 只读查找用 Get-WpsAppRegistered：守卫不能因为要核对就启动一个 WPS 实例，也不能经 Get-WpsExcel 等入口启动实例。
 $script:TargetGuardBypass = @(
     'openWorkbook', 'openDocument', 'openPresentation',
@@ -236,11 +258,11 @@ function Resolve-TargetGuardKind([string]$app) {
     return ''
 }
 
-function Get-TargetGuardMessage([string]$kind, [string]$activeName, [string]$expectedName, [string]$action) {
+function Get-TargetGuardMessage([string]$kind, [string]$activeName, [string]$expectedName, [string]$action, [string]$subject = '当前活动') {
     $info = $script:TargetGuardKinds[$kind]
     if ($null -eq $info) { return '' }
     if ($activeName) {
-        $text = 'TARGET_MISMATCH：当前活动' + $info.noun + '是「' + $activeName + '」，会话锁定目标是「' + $expectedName + '」，本次动作未执行，文件未被修改。' +
+        $text = 'TARGET_MISMATCH：' + $subject + $info.noun + '是「' + $activeName + '」，会话锁定目标是「' + $expectedName + '」，本次动作未执行，文件未被修改。' +
             '（动作：' + $action + '）下一步：用 ' + $info.switchTool + ' 切回「' + $expectedName + '」，或重新打开/关闭绑定目标后再试。'
     } else {
         $text = 'TARGET_MISMATCH：当前没有打开的' + $info.noun + '（' + $info.appLabel + '未运行，或没有活动' + $info.noun + '），会话锁定目标是「' + $expectedName + '」，本次动作未执行。' +
@@ -250,6 +272,20 @@ function Get-TargetGuardMessage([string]$kind, [string]$activeName, [string]$exp
     return (Format-WpsErrorText $text $action)
 }
 
+function Get-TargetBaseName([string]$value) {
+    if ([string]::IsNullOrWhiteSpace($value)) { return '' }
+    try { return [System.IO.Path]::GetFileName($value.Trim()) } catch { return $value.Trim() }
+}
+
+$script:OwnedRecordActions = @(
+    'openWorkbook', 'openDocument', 'openPresentation',
+    'switchWorkbook', 'switchDocument', 'switchPresentation',
+    'createWorkbook', 'createDocument', 'createPresentation',
+    'closeWorkbook', 'closeDocument', 'closePresentation',
+    'save', 'saveAs', 'convertToPDF', 'convertFormat',
+    'importCsv', 'compareDocuments', 'mailMerge', 'createLabelSheet', 'createEnvelope'
+)
+
 while ($true) {
     $line = [Console]::In.ReadLine()
     if ($null -eq $line) { break }
@@ -257,6 +293,9 @@ while ($true) {
     if ($line.Length -eq 0) { continue }
 
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
+    $script:WpsTouched = $false
+    $script:WpsOwnedDirty = $false
+    $script:WpsResult = $null
     $req = $null
     try { $req = $line | ConvertFrom-Json } catch { Send-Response 0 $false @{ success = $false; error = 'invalid request json' } 0; continue }
 
@@ -309,39 +348,66 @@ while ($true) {
         break
     }
 
-    # ---- 会话级目标绑定：先取出内部参数（绝不能进桥键表 / 转给 action）----
+    # ---- 会话级目标绑定：只读协议顶层的 guard，绝不从动作参数袋里读取 ----
     $targetApp = ''
     $targetName = ''
     if ($null -ne $req.params) {
         try {
-            $taProp = $req.params.PSObject.Properties['__targetApp']
-            if ($null -ne $taProp -and $null -ne $taProp.Value) { $targetApp = [string]$taProp.Value }
-            $tnProp = $req.params.PSObject.Properties['__targetName']
-            if ($null -ne $tnProp -and $null -ne $tnProp.Value) { $targetName = [string]$tnProp.Value }
+            $reservedProp = $req.params.PSObject.Properties['__targetApp']
+            $reservedName = $req.params.PSObject.Properties['__targetName']
+            if ($null -ne $reservedProp -or $null -ne $reservedName) {
+                $sw.Stop()
+                Send-Response $id $false @{ success = $false; error = 'params 不能包含内部字段 __targetApp/__targetName；目标守卫只能由会话绑定施加。'; errorType = 'INVALID_PARAMS' } ([int]$sw.ElapsedMilliseconds)
+                continue
+            }
         } catch { }
-        try { $req.params.PSObject.Properties.Remove('__targetApp') } catch { }
-        try { $req.params.PSObject.Properties.Remove('__targetName') } catch { }
+    }
+    if ($null -ne $req.guard) {
+        try {
+            $targetApp = [string]$req.guard.app
+            $targetName = [string]$req.guard.name
+        } catch { }
     }
 
-    # 写前守卫：有绑定期望 + 非 open/switch/create → 只读取活动对象并比较 Name；不一致/取不到活动对象 → 拒绝且不执行。
+    # 写前守卫：有绑定期望 + 非 open/switch/create → 按本次真正要操作的对象核对；不一致 → 拒绝且不执行。
     if ($targetName -and $script:TargetGuardBypass -notcontains $action) {
         $guardKind = Resolve-TargetGuardKind $targetApp
         if ($guardKind) {
-            $guardApp = $null
-            try { $guardApp = Get-WpsAppRegistered $guardKind } catch { $guardApp = $null }
-            $guardActiveName = ''
-            if ($null -ne $guardApp) {
-                try {
-                    $guardActive = $null
-                    if ($guardKind -eq 'excel') { $guardActive = $guardApp.ActiveWorkbook }
-                    elseif ($guardKind -eq 'word') { $guardActive = $guardApp.ActiveDocument }
-                    else { $guardActive = $guardApp.ActivePresentation }
-                    if ($null -ne $guardActive) { $guardActiveName = [string]$guardActive.Name }
-                } catch { $guardActiveName = '' }
+            $explicitTarget = ''
+            $isClose = ($action -match '^close(Workbook|Document|Presentation)$')
+            if ($guardKind -eq 'ppt' -and $null -ne $req.params) {
+                try { if ($null -ne $req.params.presentationName) { $explicitTarget = [string]$req.params.presentationName } } catch { }
+                if (-not $explicitTarget -and $isClose) {
+                    try { if ($null -ne $req.params.name) { $explicitTarget = [string]$req.params.name } } catch { }
+                }
+            } elseif ($isClose -and $null -ne $req.params) {
+                try { if ($null -ne $req.params.name) { $explicitTarget = [string]$req.params.name } } catch { }
             }
-            if ($guardActiveName -ne $targetName) {
+            $guardActiveName = ''
+            $mismatch = $false
+            if ($explicitTarget) {
+                # An explicit target is the actual object the bridge will resolve. It may be a
+                # non-active presentation/workbook; that is safe when it equals the bound target.
+                $guardActiveName = Get-TargetBaseName $explicitTarget
+                if ($guardActiveName -ne $targetName) { $mismatch = $true }
+            } else {
+                $guardApp = $null
+                try { $guardApp = Get-WpsAppRegistered $guardKind } catch { $guardApp = $null }
+                if ($null -ne $guardApp) {
+                    try {
+                        $guardActive = $null
+                        if ($guardKind -eq 'excel') { $guardActive = $guardApp.ActiveWorkbook }
+                        elseif ($guardKind -eq 'word') { $guardActive = $guardApp.ActiveDocument }
+                        else { $guardActive = $guardApp.ActivePresentation }
+                        if ($null -ne $guardActive) { $guardActiveName = [string]$guardActive.Name }
+                    } catch { $guardActiveName = '' }
+                }
+                if ($guardActiveName -ne $targetName) { $mismatch = $true }
+            }
+            if ($mismatch) {
                 $sw.Stop()
-                $guardMsg = Get-TargetGuardMessage $guardKind $guardActiveName $targetName $action
+                $guardSubject = if ($explicitTarget) { '本次指定' } else { '当前活动' }
+                $guardMsg = Get-TargetGuardMessage $guardKind $guardActiveName $targetName $action $guardSubject
                 # 直接回包：不写 $script:WpsResult、不设 BusySince、不经 Invoke-WpsAction（零副作用），
                 # 状态文件保持 idle，后续请求照常执行。
                 $script:BusySinceUtc = ''
@@ -354,7 +420,15 @@ while ($true) {
 
     $paramsJson = '{}'
     if ($null -ne $req.params) {
-        try { $paramsJson = $req.params | ConvertTo-Json -Depth 12 -Compress } catch { $paramsJson = '{}' }
+        try {
+            $paramsJson = $req.params | ConvertTo-Json -Depth 32 -Compress
+        } catch {
+            # Fail closed: running the action with {} after a serialization failure used to turn
+            # e.g. close(name) into close(active). Never dispatch when params could not be encoded.
+            $sw.Stop()
+            Send-Response $id $false @{ success = $false; error = ('params 序列化失败，动作未执行：' + $_.Exception.Message); errorType = 'INVALID_PARAMS' } ([int]$sw.ElapsedMilliseconds)
+            continue
+        }
     }
 
     # Published before the call so a watcher can tell "busy since X" from "idle"; a request that
@@ -362,7 +436,6 @@ while ($true) {
     $script:BusySinceUtc = (Get-Date).ToUniversalTime().ToString('o')
     Update-HostState 'busy' $action 0
 
-    $script:WpsResult = $null
     try {
         $null = Invoke-WpsAction -Action $action -Params $paramsJson
     } catch {
@@ -372,10 +445,12 @@ while ($true) {
     $sw.Stop()
     $script:BusySinceUtc = ''
     Update-HostState 'idle' $action ([int]$sw.ElapsedMilliseconds)
-    # A4（改进指南 §9 P0）：每次动作后刷新「我们启动过的实例」记录。回收时的身份核对要拿最近状态
-    # （打开的文件清单、窗口句柄），不能用"实例刚建好那一刻"的旧快照 —— 否则我们自己刚添加的文档
-    # 都会让身份核对失败，把该回收的实例永远留下。写文件是 best effort，绝不能影响动作结果。
-    try { $null = Save-WpsOwnedApps } catch { }
+    # Refresh the ownership ledger only when this action could change it (or a new owned WPS
+    # instance was created). Doing a full COM document enumeration after every read was costly and
+    # widened the window where a force-kill could corrupt the ledger.
+    if ($script:WpsOwnedDirty -or ($script:WpsTouched -and ($script:OwnedRecordActions -contains $action))) {
+        try { $null = Save-WpsOwnedApps } catch { }
+    }
     $result = $script:WpsResult
     if ($null -eq $result) { $result = @{ success = $false; error = ('action produced no result: ' + $action) } }
     $ok = $true

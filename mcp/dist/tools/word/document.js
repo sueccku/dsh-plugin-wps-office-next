@@ -22,7 +22,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.documentTools = exports.closeDocumentHandler = exports.closeDocumentDefinition = exports.createDocumentHandler = exports.createDocumentDefinition = exports.setLineSpacingHandler = exports.setLineSpacingDefinition = exports.insertSectionBreakHandler = exports.insertSectionBreakDefinition = exports.insertFooterHandler = exports.insertFooterDefinition = exports.insertHeaderHandler = exports.insertHeaderDefinition = exports.getDocumentTextHandler = exports.getDocumentTextDefinition = exports.openDocumentHandler = exports.openDocumentDefinition = exports.switchDocumentHandler = exports.switchDocumentDefinition = exports.getOpenDocumentsHandler = exports.getOpenDocumentsDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -50,7 +49,7 @@ const getOpenDocumentsHandler = async (_args) => {
             const docs = response.data.documents;
             if (!docs || docs.length === 0) {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [{ type: 'text', text: '当前没有打开任何文档' }],
                 };
@@ -59,7 +58,7 @@ const getOpenDocumentsHandler = async (_args) => {
                 .map((doc, i) => `${i + 1}. ${doc.name}${doc.active ? ' (当前活动)' : ''}\n   路径: ${doc.path}`)
                 .join('\n');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -71,7 +70,7 @@ const getOpenDocumentsHandler = async (_args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取文档列表失败: ${response.error}` }],
                 error: response.error,
@@ -81,7 +80,7 @@ const getOpenDocumentsHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取文档列表出错: ${errMsg}` }],
             error: errMsg,
@@ -116,7 +115,7 @@ const switchDocumentHandler = async (args) => {
     const { name } = args;
     if (!name || name.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '文档名称不能为空！' }],
             error: '文档名称为空',
@@ -126,7 +125,7 @@ const switchDocumentHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('switchDocument', { name }, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -138,7 +137,7 @@ const switchDocumentHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `切换文档失败: ${response.error}` }],
                 error: response.error,
@@ -148,7 +147,7 @@ const switchDocumentHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `切换文档出错: ${errMsg}` }],
             error: errMsg,
@@ -187,7 +186,7 @@ const openDocumentHandler = async (args) => {
     const { path, readOnly } = args;
     if (!path || path.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '文件路径不能为空！' }],
             error: '文件路径为空',
@@ -205,7 +204,7 @@ const openDocumentHandler = async (args) => {
                 ? '生效模式：可写（readOnly:false）'
                 : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -217,7 +216,7 @@ const openDocumentHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `打开文档失败: ${response.error}` }],
                 error: response.error,
@@ -227,7 +226,7 @@ const openDocumentHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `打开文档出错: ${errMsg}` }],
             error: errMsg,
@@ -279,7 +278,7 @@ const getDocumentTextHandler = async (args) => {
                 : '';
             const truncInfo = d.truncated ? `\n注意: 只返回前 ${d.length} 字符（全文 ${d.totalLength ?? '?'} 字符），请用 start/end 分页读取。` : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -291,7 +290,7 @@ const getDocumentTextHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取文档文本失败: ${response.error}` }],
                 error: response.error,
@@ -301,7 +300,7 @@ const getDocumentTextHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取文档文本出错: ${errMsg}` }],
             error: errMsg,
@@ -361,14 +360,14 @@ const insertHeaderHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertHeader', params, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: text ? `页眉已设置: "${text}" (第${section}节)` : `页眉已清空 (第${section}节)` }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置页眉失败: ${response.error}` }],
                 error: response.error,
@@ -378,7 +377,7 @@ const insertHeaderHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置页眉出错: ${errMsg}` }],
             error: errMsg,
@@ -443,14 +442,14 @@ const insertFooterHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertFooter', params, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: text ? `页脚已设置: "${text}" (第${section}节)` : `页脚已清空 (第${section}节)` }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置页脚失败: ${response.error}` }],
                 error: response.error,
@@ -460,7 +459,7 @@ const insertFooterHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置页脚出错: ${errMsg}` }],
             error: errMsg,
@@ -497,14 +496,14 @@ const insertSectionBreakHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertSectionBreak', { breakType }, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `分节符已插入（类型: ${breakType}）` }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入分节符失败: ${response.error}` }],
                 error: response.error,
@@ -514,7 +513,7 @@ const insertSectionBreakHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入分节符出错: ${errMsg}` }],
             error: errMsg,
@@ -553,7 +552,7 @@ const setLineSpacingHandler = async (args) => {
     const { lineSpacing, paragraphIndex } = args;
     if (lineSpacing === undefined || lineSpacing <= 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '行距值必须为正数！' }],
             error: '行距值无效',
@@ -567,14 +566,14 @@ const setLineSpacingHandler = async (args) => {
         if (response.success) {
             const target = paragraphIndex !== undefined ? `第${paragraphIndex}段` : '当前段落';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `行距已设置为 ${lineSpacing} 倍（${target}）` }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置行距失败: ${response.error}` }],
                 error: response.error,
@@ -584,7 +583,7 @@ const setLineSpacingHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置行距出错: ${errMsg}` }],
             error: errMsg,
@@ -617,13 +616,13 @@ const createDocumentHandler = async (_args) => {
         if (response.success) {
             const name = response.data?.name;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `已新建空白文档${name ? ': ' + name : ''}` }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `新建文档失败: ${response.error}` }],
             error: response.error,
@@ -631,7 +630,7 @@ const createDocumentHandler = async (_args) => {
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `新建文档出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `新建文档出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.createDocumentHandler = createDocumentHandler;
@@ -665,10 +664,10 @@ const closeDocumentHandler = async (args) => {
             const lines = [`文档已关闭: ${d.closed}（${d.saved ? '已保存' : '未保存'}）`];
             if (d.warning)
                 lines.push('注意: ' + d.warning);
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+            return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `关闭文档失败: ${response.error}` }],
             error: response.error,
@@ -676,7 +675,7 @@ const closeDocumentHandler = async (args) => {
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `关闭文档出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `关闭文档出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.closeDocumentHandler = closeDocumentHandler;

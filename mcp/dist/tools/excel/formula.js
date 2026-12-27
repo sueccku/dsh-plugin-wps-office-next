@@ -15,7 +15,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.formulaTools = exports.setPrintAreaHandler = exports.setPrintAreaDefinition = exports.evaluateFormulaHandler = exports.evaluateFormulaDefinition = exports.diagnoseFormulaHandler = exports.diagnoseFormulaDefinition = exports.generateFormulaHandler = exports.generateFormulaDefinition = exports.setFormulaHandler = exports.setFormulaDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -47,7 +46,7 @@ function describeFormulaValue(data) {
  */
 exports.setFormulaDefinition = {
     name: 'wps_excel_set_formula',
-    description: '在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数。',
+    description: '在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数；range 为多格区域时会向所有格写入同一个公式，不调整相对引用（需要逐行递增时请逐格设置或写入数值）。',
     category: tools_1.ToolCategory.SPREADSHEET,
     inputSchema: {
         type: 'object',
@@ -73,7 +72,7 @@ const setFormulaHandler = async (args) => {
     // 公式必须以=开头
     if (!formula.startsWith('=')) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '公式格式错误：公式必须以=开头，如 =SUM(A1:A10)' }],
             error: '公式格式错误：必须以=开头',
@@ -83,7 +82,7 @@ const setFormulaHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setFormula', { range, formula, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -97,7 +96,7 @@ const setFormulaHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `公式设置失败: ${response.error}` }],
                 error: response.error,
@@ -107,7 +106,7 @@ const setFormulaHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置公式出错: ${errMsg}` }],
             error: errMsg,
@@ -121,15 +120,13 @@ exports.setFormulaHandler = setFormulaHandler;
  */
 exports.generateFormulaDefinition = {
     name: 'wps_excel_generate_formula',
-    description: `根据自然语言描述生成Excel公式。这是解决用户"公式不会写"痛点的核心工具。
+    description: `读取工作表上下文，辅助你自己编写Excel公式（只返回表头/数据范围/当前选区，不生成也不写入公式）。
 
 使用场景：
-- 用户说"帮我写个公式查价格" -> 生成 VLOOKUP/XLOOKUP
-- 用户说"如果大于100就显示达标" -> 生成 IF 公式
-- 用户说"统计每个部门的人数" -> 生成 COUNTIF
-- 用户说"求这列的平均值" -> 生成 AVERAGE
+- 需要先看表头与列名，再自己写 VLOOKUP / IF / COUNTIF / AVERAGE 等公式
+- 不确定目标单元格或数据范围时，先取上下文
 
-调用此工具会返回当前工作表的上下文信息，包括表头、选中区域等，便于生成准确的公式。`,
+拿到上下文后由你自己写公式，再调用 wps_excel_set_formula 写入（本工具不返回公式文本）。`,
     category: tools_1.ToolCategory.SPREADSHEET,
     inputSchema: {
         type: 'object',
@@ -153,7 +150,7 @@ const generateFormulaHandler = async (args) => {
         const contextResponse = await wps_client_1.wpsClient.executeMethod('getContext', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!contextResponse.success || !contextResponse.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [
                     {
@@ -167,7 +164,7 @@ const generateFormulaHandler = async (args) => {
         const context = contextResponse.data;
         // 返回上下文信息，让AI根据这些信息生成公式
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -192,7 +189,7 @@ ${context.headers.map((h) => `  ${h.column}列: ${h.value}`).join('\n')}
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取上下文出错: ${errMsg}` }],
             error: errMsg,
@@ -239,7 +236,7 @@ const diagnoseFormulaHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('diagnoseFormula', { cell }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `诊断失败: ${response.error}` }],
                 error: response.error,
@@ -249,7 +246,7 @@ const diagnoseFormulaHandler = async (args) => {
         // 如果没有错误
         if (!diagnosis.errorType) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -263,7 +260,7 @@ const diagnoseFormulaHandler = async (args) => {
         }
         // 有错误，给出详细诊断
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -286,7 +283,7 @@ const diagnoseFormulaHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `诊断公式出错: ${errMsg}` }],
             error: errMsg,
@@ -319,13 +316,13 @@ const evaluateFormulaHandler = async (args) => {
     // 以前把错误码当 result 塞进 JSON 返回，模型会把 -2146826281 读成"计算结果"。
     if (!response.success) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: "text", text: `计算公式失败: ${response.error ?? '未知原因'}` }],
             error: response.error,
         };
     }
-    return { id: (0, uuid_1.v4)(), success: true, content: [{ type: "text", text: JSON.stringify(response.data ?? {}) }] };
+    return { id: '', success: true, content: [{ type: "text", text: JSON.stringify(response.data ?? {}) }] };
 };
 exports.evaluateFormulaHandler = evaluateFormulaHandler;
 exports.setPrintAreaDefinition = {
@@ -341,14 +338,14 @@ exports.setPrintAreaDefinition = {
             // this at a non-active worksheet was to switch worksheets first.
             sheet: { type: 'string', description: '工作表名或序号；不填则用当前活动工作表' },
         },
-        required: ['range'],
+        required: [],
     },
 };
 const setPrintAreaHandler = async (args) => {
     const response = await wps_client_1.wpsClient.executeMethod('setPrintArea', args, wps_1.WpsAppType.SPREADSHEET);
     // FIXES 94（W6-3）：失败时以前只回一句"设置失败"，没有原因也没有下一步 —— 把桥的原因透出来。
     return {
-        id: (0, uuid_1.v4)(),
+        id: '',
         success: response.success,
         content: [{ type: "text", text: response.success ? "打印区域已设置" : `设置失败: ${response.error ?? '未知原因'}` }],
         ...(response.success ? {} : { error: response.error }),

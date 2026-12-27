@@ -6,7 +6,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.workbookTools = exports.clearRangeHandler = exports.clearRangeDefinition = exports.getCellInfoHandler = exports.getCellInfoDefinition = exports.getFormulaHandler = exports.getFormulaDefinition = exports.setCellValueHandler = exports.setCellValueDefinition = exports.getCellValueHandler = exports.getCellValueDefinition = exports.createWorkbookHandler = exports.createWorkbookDefinition = exports.closeWorkbookHandler = exports.closeWorkbookDefinition = exports.switchWorkbookHandler = exports.switchWorkbookDefinition = exports.getOpenWorkbooksHandler = exports.getOpenWorkbooksDefinition = exports.openWorkbookHandler = exports.openWorkbookDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -41,7 +40,7 @@ const openWorkbookHandler = async (args) => {
     const { path, readOnly, updateLinks } = args;
     if (!path) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '请提供工作簿文件路径' }],
             error: '缺少文件路径',
@@ -61,17 +60,17 @@ const openWorkbookHandler = async (args) => {
             params.updateLinks = updateLinks;
         const response = await wps_client_1.wpsClient.executeMethod('openWorkbook', params, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `打开工作簿失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `打开工作簿失败: ${response.error}` }], error: response.error };
         }
         // 回显实际生效的打开模式：默认只读，写/保存会被桥拒绝；要改原件必须 readOnly:false 重开或 save_as。
         const modeNote = readOnly === false
             ? '生效模式：可写（readOnly:false）'
             : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}\n${modeNote}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}\n${modeNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `打开工作簿出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `打开工作簿出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.openWorkbookHandler = openWorkbookHandler;
@@ -92,7 +91,7 @@ const getOpenWorkbooksHandler = async (_args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getOpenWorkbooks', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取工作簿列表失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取工作簿列表失败: ${response.error}` }], error: response.error };
         }
         // The bridge returns one object per workbook ({name, path, sheets, active}); joining them
         // straight into the text printed "[object Object]" for every open workbook.
@@ -109,11 +108,11 @@ const getOpenWorkbooksHandler = async (_args) => {
                 parts.push('当前活动');
             return parts.join(' | ');
         });
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已打开的工作簿 (${list.length}个):\n${list.join('\n') || '无'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `已打开的工作簿 (${list.length}个):\n${list.join('\n') || '无'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取工作簿列表出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取工作簿列表出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getOpenWorkbooksHandler = getOpenWorkbooksHandler;
@@ -138,18 +137,18 @@ exports.switchWorkbookDefinition = {
 const switchWorkbookHandler = async (args) => {
     const { name } = args;
     if (!name) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '请提供工作簿名称' }], error: '缺少工作簿名称' };
+        return { id: '', success: false, content: [{ type: 'text', text: '请提供工作簿名称' }], error: '缺少工作簿名称' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('switchWorkbook', { name }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `切换工作簿失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `切换工作簿失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已切换到工作簿: ${name}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `已切换到工作簿: ${name}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `切换工作簿出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `切换工作簿出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.switchWorkbookHandler = switchWorkbookHandler;
@@ -180,18 +179,18 @@ const closeWorkbookHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('closeWorkbook', { name, save: save === true }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `关闭工作簿失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `关闭工作簿失败: ${response.error}` }], error: response.error };
         }
         // Report what actually happened, not what was asked for: closing a never-saved workbook
         // with save=true drops the save instead of raising a modal Save As dialog.
         const closed = response.data?.closed ?? name ?? '(当前工作簿)';
         const savedNote = response.data?.saved ? '（已保存）' : '（未保存）';
         const warnNote = response.data?.warning ? `\n注意: ${response.data.warning}` : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `工作簿已关闭: ${closed}${savedNote}${warnNote}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `工作簿已关闭: ${closed}${savedNote}${warnNote}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `关闭工作簿出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `关闭工作簿出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.closeWorkbookHandler = closeWorkbookHandler;
@@ -212,13 +211,13 @@ const createWorkbookHandler = async (_args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('createWorkbook', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `新建工作簿失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `新建工作簿失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '新工作簿已创建' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '新工作簿已创建' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `新建工作簿出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `新建工作簿出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.createWorkbookHandler = createWorkbookHandler;
@@ -244,13 +243,13 @@ const getCellValueHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getCellValue', { sheet, row, col }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取单元格值失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取单元格值失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `单元格值: ${JSON.stringify(response.data?.value)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `单元格值: ${JSON.stringify(response.data?.value)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取单元格值出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取单元格值出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getCellValueHandler = getCellValueHandler;
@@ -277,13 +276,13 @@ const setCellValueHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setCellValue', { sheet, row, col, value }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置单元格值失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置单元格值失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `单元格值已设置: ${sheet}!R${row}C${col} = ${value}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `单元格值已设置: ${sheet}!R${row}C${col} = ${value}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置单元格值出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置单元格值出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setCellValueHandler = setCellValueHandler;
@@ -308,13 +307,13 @@ const getFormulaHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getFormula', { sheet, cell }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取公式失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取公式失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `单元格 ${cell} 的公式: ${response.data?.formula || '无公式'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `单元格 ${cell} 的公式: ${response.data?.formula || '无公式'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取公式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取公式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getFormulaHandler = getFormulaHandler;
@@ -339,13 +338,13 @@ const getCellInfoHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getCellInfo', { sheet, cell }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取单元格信息失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取单元格信息失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `单元格 ${cell} 信息:\n${JSON.stringify(response.data, null, 2)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `单元格 ${cell} 信息:\n${JSON.stringify(response.data, null, 2)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取单元格信息出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取单元格信息出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getCellInfoHandler = getCellInfoHandler;
@@ -375,14 +374,14 @@ const clearRangeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('clearRange', { range, sheet, type: type || 'all' }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `清除范围失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `清除范围失败: ${response.error}` }], error: response.error };
         }
         const typeLabel = type === 'contents' ? '内容' : type === 'formats' ? '格式' : '全部';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `范围 ${range} 的${typeLabel}已清除${(0, impact_1.impactText)(response.data?.impact)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `范围 ${range} 的${typeLabel}已清除${(0, impact_1.impactText)(response.data?.impact)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `清除范围出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `清除范围出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.clearRangeHandler = clearRangeHandler;

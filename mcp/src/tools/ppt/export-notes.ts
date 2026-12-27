@@ -13,7 +13,6 @@
  */
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -23,6 +22,7 @@ import {
 } from '../../types/tools';
 import { wpsClient } from '../../client/wps-client';
 import { WpsAppType } from '../../types/wps';
+import { v4 as uuidv4 } from 'uuid';
 
 /** 允许导出的文本扩展名（大小写不敏感）。 */
 export const EXPORT_NOTES_EXTENSIONS = ['.md', '.txt'] as const;
@@ -220,14 +220,14 @@ export const exportNotesDefinition: ToolDefinition = {
 export const exportNotesHandler: ToolHandler = async (args: Record<string, unknown>): Promise<ToolCallResult> => {
   const { outputPath, format, overwrite } = args as { outputPath?: string; format?: string; overwrite?: boolean };
   if (!outputPath || !outputPath.trim()) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: 'outputPath 不能为空' }], error: '缺少输出路径' };
+    return { id: '', success: false, content: [{ type: 'text', text: 'outputPath 不能为空' }], error: '缺少输出路径' };
   }
   // 只认真正的 true：即使绕过注册层直接传 "false"/1，也按"不覆盖"处理（PowerShell [bool]'false' 为 true）。
   const allowOverwrite = overwrite === true;
   // 路径/扩展名/输出根/覆盖校验必须在调用 WPS 之前：被拒绝的调用不启动宿主、不碰文件。
   const checked = checkExportNotesTarget(outputPath, allowOverwrite);
   if (!checked.ok) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: checked.error }], error: checked.error };
+    return { id: '', success: false, content: [{ type: 'text', text: checked.error }], error: checked.error };
   }
   const target = checked.target;
   try {
@@ -237,7 +237,7 @@ export const exportNotesHandler: ToolHandler = async (args: Record<string, unkno
       slides?: Array<{ slideIndex: number; notes: string; hasNotes: boolean }>;
     }>('getSlideNotes', { all: true }, WpsAppType.PRESENTATION);
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取备注失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `读取备注失败: ${response.error}` }], error: response.error };
     }
     const slides = response.data?.slides || [];
     const isMarkdown = (format || 'markdown') !== 'text';
@@ -252,7 +252,7 @@ export const exportNotesHandler: ToolHandler = async (args: Record<string, unkno
     }
     if (exported === 0) {
       // 没有备注时不建目录、不写文件，也不改动已存在的目标（即使 overwrite:true）。
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: `没有可导出的备注（共 ${slides.length} 页），未写入任何文件` }] };
+      return { id: '', success: true, content: [{ type: 'text', text: `没有可导出的备注（共 ${slides.length} 页），未写入任何文件` }] };
     }
     // 保留自动建目录行为：只有确定要写允许的文本文件时才创建父目录。
     mkdirSync(dirname(target), { recursive: true });
@@ -265,12 +265,12 @@ export const exportNotesHandler: ToolHandler = async (args: Record<string, unkno
       if (!allowOverwrite && (error as NodeJS.ErrnoException).code === 'EEXIST') {
         const raced = checkExportNotesTarget(target, false);
         const message = raced.ok ? `目标文件已存在，默认不覆盖: ${target}` : raced.error;
-        return { id: uuidv4(), success: false, content: [{ type: 'text', text: message }], error: message };
+        return { id: '', success: false, content: [{ type: 'text', text: message }], error: message };
       }
       throw error;
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -283,7 +283,7 @@ export const exportNotesHandler: ToolHandler = async (args: Record<string, unkno
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `导出备注出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `导出备注出错: ${errMsg}` }], error: errMsg };
   }
 };
 

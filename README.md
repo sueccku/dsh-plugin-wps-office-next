@@ -7,7 +7,7 @@
 [![npm](https://img.shields.io/badge/npm-dsh--plugin--wps--office--next-CB3837)](https://www.npmjs.com/package/dsh-plugin-wps-office-next)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/sueccku/dsh-plugin-wps-office-next)
 
-> **版本状态（2026-12-25）**：当前发布版本为 **0.10.0**，npm 包 `dsh-plugin-wps-office-next@0.10.0` 与 GitHub tag `v0.10.0` 对应同一份代码。本版汇总 0.9.0 之后的 P0/P1/P2 能力、默认只读与输出覆盖保护、目标绑定守卫、日志脱敏、结构化结果，以及 DSH 0.4.0-alpha.1 兼容更新；详见 [CHANGELOG.md](CHANGELOG.md)。本版的工具面与现值以 [docs/current-numbers.md](docs/current-numbers.md) 为准。
+> **版本状态（2026-12-27）**：当前发布版本为 **0.11.0**，npm 包 `dsh-plugin-wps-office-next@0.11.0` 与 GitHub tag `v0.11.0` 对应同一份代码。本版聚焦安全契约与生命周期加固：PPT 标题页/多行正文/文本框修复、模型可见错误码与严格参数校验、目标与只读/写入边界、超时取消与孤儿回收，并扩展隔离化真机回归与发布门禁；详见 [CHANGELOG.md](CHANGELOG.md)。本版的工具面与现值以 [docs/current-numbers.md](docs/current-numbers.md) 为准。
 
 让 DSH 替你动手操作 **WPS 表格 / 文字 / 演示**。你用中文把要求说清楚，它去改数据、排格式、画图、导出，最后把文件存好。
 
@@ -98,9 +98,9 @@
 2. 判断我当前正在使用的 DSH profile（把 <profile> 换成它的名字）。
 3. 执行安装：
    dsh plugin --profile <profile> add dsh-plugin-wps-office-next
-   （需要固定版本时写全版本号，如 @0.10.0；刚发版后 minimumReleaseAge 可能让不带版本号的安装落到上一版）
-   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试（当前可用 tag 是 v0.10.0）：
-   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.10.0
+   （需要固定版本时写全版本号，如 @0.11.0；刚发版后 minimumReleaseAge 可能让不带版本号的安装落到上一版）
+   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试（当前可用 tag 是 v0.11.0）：
+   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.0
 4. 确认已装进这个 profile：
    dsh plugin --profile <profile> list
    （应看到 dsh-plugin-wps-office-next。若不是 desktop profile，还可执行
@@ -217,22 +217,22 @@ if ($dshProfile) { $dshProfile } else { 'UNKNOWN — 问用户平时怎么启动
 dsh plugin --profile <profile> add dsh-plugin-wps-office-next
 ```
 
-- **需要固定版本时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），刚发版后不写版本号可能落到上一版。当前 npm 最新是 **0.10.0**，对应 GitHub tag `v0.10.0`。
+- **需要固定版本时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），刚发版后不写版本号可能落到上一版。当前 npm 最新是 **0.11.0**，对应 GitHub tag `v0.11.0`。
 - **首选 npm**（包名 `dsh-plugin-wps-office-next`，发布于 registry.npmjs.org）。`dsh plugin add` 接受纯包名、本地绝对路径、Git 地址和 tarball 四种写法，纯包名走的是 npm registry，不依赖 github.com 的可达性。
 - 包内已经带了预构建产物，**没有任何构建步骤**，正常不需要额外处理，也不会出现「构建脚本被拦截」的问题。
 - 报 `ERR_PNPM_FETCH_404`（包名/版本取不到，或该机器改了 registry）或网络不通时，改用 GitHub 标签重试（标签就是发布版本，内容与 npm 包一致）：
 
   ```powershell
-  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.10.0
+  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.0
   ```
 
-  > 标签必须是**真实存在、且能装上**的那个。当前最新 tag 是 `v0.10.0`（对应已发布的 0.10.0）；下一版发版后再统一替换。历史上这里曾写 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
+  > 标签必须是**真实存在、且能装上**的那个。当前最新 tag 是 `v0.11.0`（对应已发布的 0.11.0）；下一版发版后再统一替换。历史上这里曾写 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
   > 每次发版都要把这两处 tag 改成新版本（见 `docs/release-checklist.md` §6 的"发版动作"，那里把它列成了必做项）。
 
 - 报 `ERR_PNPM_GIT_RESOLVE_FAILED`、`could not connect to server`、连接超时等，是这台机器访问 github.com 不稳定。此时优先回到上面那条 npm 命令；确实要走 GitHub 又连不上时，可用打包地址（已实测可行）：
 
   ```powershell
-  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.10.0
+  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.11.0
   ```
 
 - **注意 dsh 事后那句「构建脚本被拦截 / allowBuilds」提示**：本包没有任何 `prepare` 脚本，也没装 `esbuild` 之类的原生依赖，所以**永远不需要**改 `allowBuilds`。dsh 在 pnpm 失败时会补上这句通用提示，照着改只会白费功夫——**先看真正的错误**：如果是 `ERR_PNPM_GIT_RESOLVE_FAILED` / `Failed to connect to github.com`，用上面的 codeload 地址重试即可（这一条已实测：4.1 秒装好）。
@@ -283,7 +283,7 @@ dsh plugin --profile <profile> list
 | 现象 | 原因 | 怎么办 |
 |---|---|---|
 | `pnpm not found on PATH` | 仅旧式 npm 全局安装的 DSH 会读 PATH 上的 pnpm；DSH Desktop 用自带运行时里的 pnpm | 旧式 DSH：`npm install -g pnpm` 后重试；DSH Desktop：不用装，看下一行 |
-| `Cannot find module ...\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs` | DSH 桌面版运行时载荷缺失/路径不对（不是插件缺陷，任何 `dsh plugin` 都会失败） | 先修复/重装 DSH Desktop 让它恢复 `resources\runtime`；本机开发环境曾用 `npm run env:repair`（仅适用 0.2.2-rc.x，0.3.x / 0.4.x 上官方载荷已恢复，脚本会跳过、不改官方 `dsh.cmd`；详见 FIXES 128/129）。不要靠 `npm install -g pnpm` 修 |
+| `Cannot find module ...\resources\runtime\primary-runtime\dependencies\pnpm\bin\pnpm.mjs` | DSH 桌面版运行时载荷缺失/路径不对（不是插件缺陷，任何 `dsh plugin` 都会失败） | 先修复/重装 DSH Desktop 让它恢复 `resources\runtime`；仅开发机 checkout 保留历史脚本 `node scripts\repair-dsh-runtime.mjs`（适用 0.2.2-rc.x，不随 npm 包发布；0.3.x / 0.4.x 上官方载荷已恢复，不要运行）。详见 FIXES 128/129。不要靠 `npm install -g pnpm` 修 |
 | `dsh --profile desktop --dump-config` 报 `profile "desktop" is managed exclusively by the Electron application` | 0.3.0 起（0.4.0 仍如此）桌面 profile 由 Electron 独占，CLI 禁止 dump/boot 它 | 不要对 `desktop` 用 `--dump-config`；用 `dsh plugin --profile desktop list` 确认安装，重启后调用 `wps_status` |
 | `ERR_PNPM_GIT_RESOLVE_FAILED` / 连不上 github.com | 网络抖动 | **先重试一次**（多数情况一次就好）；仍然失败再改用上面的 codeload 打包地址 |
 | dsh 提示 `allowBuilds` / 「构建脚本被拦截」 | 那是 dsh 在 pnpm 失败后补的通用提示，不是真因 | 看真错误；本包没有构建步骤，别去改 `allowBuilds` |
@@ -441,7 +441,7 @@ node scripts\accept-install.mjs           # 全新 profile 安装验收（装一
 `-Tier smoke|core|full` 的清单唯一来源是 `scripts/lib/regression-tiers.mjs`（`smoke`/`core` 或带 `-Filter` 的子集不写整轮快照与 baseline；`full` 等同整轮）。`-Static` 优先于 tier，直接按 `scripts/lib/static-tests.mjs` 清单跑 WPS-free 静态测试。逐文件跑之前先清掉上面两个环境变量。真实模型调用（`test/skilleval/rounds.mjs`、`probe.mjs`、`e2e.mjs`）会花真钱，先取得用户明确同意（AGENTS.md §1）。
 
 **现值与读数**：
-- 工具数、广告面字节、桥 action、测试文件数、静态测试项数与参数契约口径：一律看 [docs/current-numbers.md](docs/current-numbers.md)（自动生成；`node scripts/gen-numbers.mjs --check` 对账）。
+- 工具数、广告面字节、桥 action、测试文件数与参数契约口径：一律看 [docs/current-numbers.md](docs/current-numbers.md)（自动生成；`node scripts/gen-numbers.mjs --check` 对账）；静态测试项数看 `npm run test:static` 的实际输出（清单见 `scripts/lib/static-tests.mjs`）。
 - 最近一次整轮实际跑到的文件/断言数与逐文件耗时：看本机 `test/summary.json`（**可能过期**；`gen-numbers` 发现它与当前 `test/*.test.mjs` 数量不一致时会 warning，不会把它当目录当前值）。本机 `test/numbers-report.json` 记录 claim 核对结果与该 warning。
 - WPS-free 静态测试清单唯一来源是 `scripts/lib/static-tests.mjs`（含 `benchmark80` 的**结构自检**，不等于行为验证）；直接跑 `npm run test:static` 看实际项数。
 - 参数契约：完整报告 [docs/param-contract.md](docs/param-contract.md)（`node scripts/param-contract.mjs --check` 只读对账）。

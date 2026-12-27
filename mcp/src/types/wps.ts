@@ -50,8 +50,15 @@ export interface WpsApiResponse<T = unknown> {
   data?: T;
   /** 错误信息 */
   error?: string;
-  /** 错误码 */
-  errorCode?: number;
+  /** 稳定字符串错误码（由结果信封统一归类；不是旧的 4 位数字枚举） */
+  errorCode?: string;
+  /** 桥/宿主返回的结构化错误类型（如 TARGET_MISMATCH / INVALID_PARAMS） */
+  errorType?: string;
+  /** 桥侧可直接给出的稳定错误码（若提供则优先于文案映射） */
+  code?: string;
+  retryable?: boolean;
+  stateUnknown?: boolean;
+  partial?: boolean;
   /** 桥侧收集的「尽力而为的失败」提示：第一方 handler 不该自己拼，由注册表统一附回结果（FIXES 73） */
   warnings?: string[];
   /** 桥侧收集的「**要求的事没做到**」（区别于 warnings：那些是「你没要求的坏消息」）；R11 会让 success=false */

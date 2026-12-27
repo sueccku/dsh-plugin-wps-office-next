@@ -5,9 +5,17 @@
 // safety gate (no provenance -> no action). Like the other WPS tests it closes what it can reach.
 // Run: node test/orphan-reclaim.test.mjs
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+
+// DESTRUCTIVE LIVE SCENARIO. This test kills every WPS process it can see and drives real COM to
+// simulate a force-killed session. It is safe only in a dedicated test session/VM with no user
+// documents open, so it is opt-in and never runs from the default smoke/core/full suite.
+if (process.env.WPS_OFFICE_LIVE_ORPHAN_TESTS !== "1") {
+  console.log("PASS orphan reclaim live scenario is gated off (set WPS_OFFICE_LIVE_ORPHAN_TESTS=1 only in a dedicated, document-free test session)");
+  process.exit(0);
+}
 
 // W1-7：宿主脚本直连所需的两个常量（场景 4 用；写法照抄 host-lease.test.mjs）。
 const HOST = resolve("host/wps-com-host.ps1");
@@ -15,7 +23,12 @@ const POWERSHELL = process.env.WPS_OFFICE_POWERSHELL ||
   join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const RECORD = join(homedir(), ".wps-office-mcp", "owned-apps.json");
+// Even in opt-in mode, bookkeeping stays in a throw-away state dir and a private mutex: never read
+// or write the real user's owned-apps.json / com-host.json.
+const STATE_DIR = mkdtempSync(join(tmpdir(), "wps-orphan-reclaim-"));
+process.env.WPS_OFFICE_STATE_DIR = STATE_DIR;
+process.env.WPS_OFFICE_MUTEX_NAME = "Local\\dsh-orphan-reclaim-" + process.pid + "-" + Date.now();
+const RECORD = join(STATE_DIR, "owned-apps.json");
 
 function ps(cmd) { return String(spawnSync("powershell", ["-NoProfile", "-Command", cmd], { encoding: "utf8" }).stdout || "").trim(); }
 function appCount() { return parseInt(ps("Get-Process wps,et,wpp -ErrorAction SilentlyContinue | Measure-Object | ForEach-Object { $_.Count }") || "0", 10) || 0; }

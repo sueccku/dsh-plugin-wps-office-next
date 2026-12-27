@@ -48,7 +48,7 @@
 | [eval/README.md](eval/README.md) | 轻量 smoke 评测：8 个场景的选择、dry-run/离线判定、汇总与授权边界（2026-12-22 新增） | ✅ 现行 | 手工 + 小 JSON 样例 | 只做 dry-run/离线判定；**真实模型轮次未跑**，需用户明确同意（[AGENTS.md](../AGENTS.md) §1） |
 | [../test/skilleval/README.md](../test/skilleval/README.md) | 评测脚手架：15 个固定场景（14 个 ready）、80 场景**目录**、smoke 用法、受控故障注入 | ✅ 脚手架现行 | 手工 | 80 场景目录全部未 ready/无 runner，**不是基准、未执行**；评测前先看授权规则 |
 | [../skills/](../skills/) | 模型侧操作指南：4 个 SKILL.md + 生成的 `reference.md` + references/recipes | ✅ 现行（模型侧） | SKILL 手工；reference 由 `gen-skill-tools.mjs` 生成；共享安全卡由生成器注入 | 不是开发规范；工具/参数以 schema 为准 |
-| [../CHANGELOG.md](../CHANGELOG.md) | 每个发布版本的用户可见变化 | 🧊 历史记录 | 手工 | 按 AGENTS §6 维护；Unreleased 是当时草稿，现行为以当前文档/代码为准 |
+| [../CHANGELOG.md](../CHANGELOG.md) | 每个发布版本的用户可见变化 | 🧊 历史记录 | 手工 | 按 AGENTS §6 维护；原 Unreleased 草稿已落成 `## 0.10.0`，现行为以当前文档/代码为准 |
 | [FIXES.md](FIXES.md) | 修复账本：原因、修法、验证方法、**当时读数** | 🧊 历史记录 | 手工 + 顶部索引生成（`gen-fixes-index.mjs`） | 只按 AGENTS §6 加更正注/修悬空链接/补状态；**不刷新旧数字**；最新编号以顶部索引末尾为准 |
 | [release-records.md](release-records.md) | 逐版发布记录、registry 核对、事故处置 | 🧊 历史记录 | 手工 | 新记录追加在最上面；不改旧读数 |
 | [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md) | 2026-12-19 全面体检报告（含 2026-12-20 追加 §8） | 🧊 历史快照/冻结 | 手工 | 风险清单/读数按当时事实；问题已在后续批次处置；**不作当前能力/数字/流程依据** |
@@ -57,7 +57,7 @@
 | [skill-evaluation.md](skill-evaluation.md) | Skill 评估方法、15 场景标准、D1 实测（2026-10-17/18） | 🟡 方法与场景标准现行；§4 读数为历史（冻结） | 手工 | 真实模型评测停在 D1（12 场景、旧 95 工具面）；80 场景目录未执行；2026-12-22 smoke 见 [eval/README.md](eval/README.md) |
 | [archive/README.md](archive/README.md) | 历史归档总说明 | 🧊 冻结 | 手工 | 默认不再随实现更新；不参与必读路径 |
 | [archive/scenarios/](archive/scenarios/) | S1–S7 真机走查场景卡（输入/判据/步骤） | 🧊 冻结 | 手工 | 仅重跑真机走查时当输入规格；不是当前能力证明 |
-| [archive/scenario-playbook.md](archive/scenario-playbook.md) | 旧「80 个真实任务配方」playbook 原文归档 | 🧊 冻结 | 手工 | 已被现有工具/接口推翻，**勿作为工具能力依据**；原路径保留 stub，能力以 `wps_help` + schema 为准 |
+| [archive/scenario-playbook.md](archive/scenario-playbook.md) | 旧「80 个真实任务配方」playbook 原文归档 | 🧊 冻结 | 手工 | 已被现有工具/接口推翻，**勿作为工具能力依据**；Skill 内的旧 stub 与链接已移除（不再随 npm 包出现缺目标链接），能力以 `wps_help` + schema 为准 |
 | [../baseline/known-defects.md](../baseline/known-defects.md) | 早期基线缺陷清单与状态 | 🧊 历史参考 | 手工 | 状态以 FIXES 为准 |
 | `test/summary.json`（本机，gitignored） | 最近一次**整轮**实际跑到的文件/断言数、逐文件耗时 | 本机读数（可能过期） | 🧪 生成：`run-tests.ps1` 整轮 / `-Tier full` | 与当前测试目录不一致时 `gen-numbers` 会 warning；不入库、CI 不核对 |
 | `test/numbers-report.json`（本机，gitignored） | 本机 claims 核对结果、summary 过期 warning | 本机读数 | 🧪 生成：`gen-numbers.mjs` | 不入库 |
@@ -73,7 +73,7 @@
 - **[skill-evaluation.md](skill-evaluation.md)** —— 评估方法与 15 场景标准仍可参考；但真实模型评测只跑过 D1（2026-10-17/18，12 个共享场景 × 3 轮 × 两臂 + 2 个故障场景，**旧 95 工具面**、样本小、无统计显著性），此后再未跑过模型侧对比。`scenarios-80.mjs` 全部 `ready:false`、没有 runner；`benchmark80.mjs` 只是结构自检。2026-12-22 新增 smoke 评估（8 个确定性场景，见 [eval/README.md](eval/README.md)）只做了 dry-run / 离线判定，**未跑真实模型轮次**，见 [test/skilleval/README.md](../test/skilleval/README.md)。
 - **[tool-catalog.md](tool-catalog.md)** —— 已冻结为 v0.9.0（270/95）快照；当前工具面看生成物。
 - **[archive/](archive/)** —— S1–S7 场景卡与旧 playbook；按需参考，默认冻结。
-- **[FIXES.md](FIXES.md)、[CHANGELOG.md](../CHANGELOG.md)、[release-records.md](release-records.md)** —— 历史记录；维护边界见 [AGENTS.md](../AGENTS.md) §6（**不改结论/读数/日期/版本号**，只加更正注、修悬空链接、补状态）。注意：`CHANGELOG.md` 的 `Unreleased` 草稿仍把 80 场景叫「基准」、并提到旧 `recipes/scenario-playbook.md` 路径；以本页与 [skill-evaluation.md](skill-evaluation.md) 的说明为准——那 80 条只是目录、从未执行，旧 playbook 已归档到 [archive/scenario-playbook.md](archive/scenario-playbook.md)。
+- **[FIXES.md](FIXES.md)、[CHANGELOG.md](../CHANGELOG.md)、[release-records.md](release-records.md)** —— 历史记录；维护边界见 [AGENTS.md](../AGENTS.md) §6（**不改结论/读数/日期/版本号**，只加更正注、修悬空链接、补状态）。注意：`CHANGELOG.md` 的 `0.10.0` 条目（原 `Unreleased` 草稿）仍把 80 场景叫「基准」、并提到旧 `recipes/scenario-playbook.md` 路径（文首已有 2026-12-22 更正注）；以本页与 [skill-evaluation.md](skill-evaluation.md) 的说明为准——那 80 条只是目录、从未执行，旧 playbook 已归档到 [archive/scenario-playbook.md](archive/scenario-playbook.md)。
 
 **遇到冲突时**：现值 → current-numbers / 重新跑命令实测；规则 → AGENTS.md；错误/结果语义 → error-contract.md；参数 → param-contract.md / spec 生成物。历史文档里的旧说法不要拿来当依据；确需更正时，按 AGENTS §6 加更正注并保留原文。
 

@@ -6,7 +6,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.textboxTools = exports.setSlideContentHandler = exports.setSlideContentDefinition = exports.setSlideSubtitleHandler = exports.setSlideSubtitleDefinition = exports.getSlideTitleHandler = exports.getSlideTitleDefinition = exports.setTextboxStyleHandler = exports.setTextboxStyleDefinition = exports.setTextboxTextHandler = exports.setTextboxTextDefinition = exports.getTextboxesHandler = exports.getTextboxesDefinition = exports.deleteTextboxHandler = exports.deleteTextboxDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -32,13 +31,13 @@ const deleteTextboxHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('deleteTextBox', { slideIndex, textboxIndex }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除文本框失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `删除文本框失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第${slideIndex}页的文本框${textboxIndex}已删除${(0, impact_1.impactText)(response.data?.impact)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `第${slideIndex}页的文本框${textboxIndex}已删除${(0, impact_1.impactText)(response.data?.impact)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除文本框出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `删除文本框出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.deleteTextboxHandler = deleteTextboxHandler;
@@ -62,13 +61,13 @@ const getTextboxesHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getTextBoxes', { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取文本框列表失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取文本框列表失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第${slideIndex}页文本框:\n${JSON.stringify(response.data?.textboxes || [], null, 2)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `第${slideIndex}页文本框:\n${JSON.stringify(response.data?.textboxes || [], null, 2)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取文本框列表出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取文本框列表出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getTextboxesHandler = getTextboxesHandler;
@@ -94,13 +93,13 @@ const setTextboxTextHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setTextBoxText', { slideIndex, textboxIndex, text }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置文本框内容失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置文本框内容失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `文本框内容已更新` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `文本框内容已更新` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置文本框内容出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置文本框内容出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setTextboxTextHandler = setTextboxTextHandler;
@@ -129,13 +128,13 @@ const setTextboxStyleHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setTextBoxStyle', { slideIndex, textboxIndex, style }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置文本框样式失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置文本框样式失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `文本框样式已更新` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `文本框样式已更新` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置文本框样式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置文本框样式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setTextboxStyleHandler = setTextboxStyleHandler;
@@ -159,13 +158,13 @@ const getSlideTitleHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getSlideTitle', { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取标题失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取标题失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第${slideIndex}页标题: ${response.data?.title || '无标题'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `第${slideIndex}页标题: ${response.data?.title || '无标题'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取标题出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取标题出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getSlideTitleHandler = getSlideTitleHandler;
@@ -190,13 +189,13 @@ const setSlideSubtitleHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideSubtitle', { slideIndex, subtitle }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置副标题失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置副标题失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第${slideIndex}页副标题已设置` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `第${slideIndex}页副标题已设置` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置副标题出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置副标题出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setSlideSubtitleHandler = setSlideSubtitleHandler;
@@ -205,13 +204,13 @@ exports.setSlideSubtitleHandler = setSlideSubtitleHandler;
  */
 exports.setSlideContentDefinition = {
     name: 'wps_ppt_set_slide_content',
-    description: '设置幻灯片的正文内容区域。',
+    description: '设置幻灯片的正文内容区域；换行会拆成独立段落，每段沿用模板项目符号。',
     category: tools_1.ToolCategory.PRESENTATION,
     inputSchema: {
         type: 'object',
         properties: {
             slideIndex: { type: 'number', description: '幻灯片索引（从1开始）' },
-            content: { type: 'string', description: '正文内容' },
+            content: { type: 'string', description: '正文内容；换行（\\n / \\r\\n）拆成独立段落' },
         },
         required: ['slideIndex', 'content'],
     },
@@ -221,13 +220,13 @@ const setSlideContentHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideContent', { slideIndex, content }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置正文内容失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置正文内容失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `第${slideIndex}页正文内容已设置` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `第${slideIndex}页正文内容已设置` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置正文内容出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置正文内容出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setSlideContentHandler = setSlideContentHandler;

@@ -19,7 +19,15 @@ export interface ToolParameterSchema {
   // 允许数组形式（JSON Schema 合法）：例如 range: ['object','string'] —— 对象坐标或 "all"。
   type: 'string' | 'number' | 'boolean' | 'object' | 'array' | Array<'string' | 'number' | 'boolean' | 'object' | 'array'>;
   description?: string;
-  enum?: string[];
+  enum?: Array<string | number | boolean>;
+  /** Numeric constraints (checked by arg-shape before the handler/bridge). */
+  minimum?: number;
+  maximum?: number;
+  /** Regular expression a string value must match. */
+  pattern?: string;
+  /** Array length constraints. */
+  minItems?: number;
+  maxItems?: number;
   items?: ToolParameterSchema;
   properties?: Record<string, ToolParameterSchema>;
   required?: string[];

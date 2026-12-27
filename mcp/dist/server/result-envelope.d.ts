@@ -106,5 +106,11 @@ export declare function buildFailureEnvelope(message: string, options?: {
 }): ResultEnvelope;
 /** 供 mcp-server / wps_batch 读取一份 ToolCallResult 的稳定错误码（已带 errorCode 则直接用）。 */
 export declare function resultErrorCode(result: Pick<ToolCallResult, 'error' | 'errorCode' | 'content' | 'success' | 'partial' | 'shortfalls'>): string;
+/**
+ * Make the stable code and retry semantics visible in `content`, because DSH shows the model only
+ * `content` (success and failure alike) and discards structuredContent on failure. Plain text gets
+ * a first line; JSON bodies get fields so they stay valid JSON. Never changes `success`.
+ */
+export declare function exposeErrorCodeInContent(result: ToolCallResult, explicitCode?: string): ToolCallResult;
 export default buildResultEnvelope;
 //# sourceMappingURL=result-envelope.d.ts.map

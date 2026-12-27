@@ -4,7 +4,6 @@
  * Pos: Excel 高级数据处理工具实现。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -47,12 +46,12 @@ export const autoFilterHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动筛选失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `自动筛选失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `自动筛选已应用: ${range}${column ? '，列: ' + column : ''}${criteria ? '，条件: ' + criteria : ''}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `自动筛选已应用: ${range}${column ? '，列: ' + column : ''}${criteria ? '，条件: ' + criteria : ''}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `自动筛选出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `自动筛选出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -87,12 +86,12 @@ export const copyRangeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `复制范围失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `复制范围失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已复制 ${source} 到 ${destination}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `已复制 ${source} 到 ${destination}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `复制范围出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `复制范围出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -131,12 +130,12 @@ export const pasteRangeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `粘贴失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `粘贴失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已粘贴到 ${destination}，类型: ${pasteType || 'all'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `已粘贴到 ${destination}，类型: ${pasteType || 'all'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `粘贴出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `粘贴出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -179,12 +178,12 @@ export const fillSeriesHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `填充序列失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `填充序列失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `序列填充完成: ${range}，方向: ${direction || 'down'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `序列填充完成: ${range}，方向: ${direction || 'down'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `填充序列出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `填充序列出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -219,12 +218,12 @@ export const transposeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `转置失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `转置失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `数据已转置: ${source} → ${destination}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `数据已转置: ${source} → ${destination}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `转置出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `转置出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -259,12 +258,12 @@ export const textToColumnsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分列失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `分列失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `分列完成: ${range}，分隔符: "${delimiter || ','}"` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `分列完成: ${range}，分隔符: "${delimiter || ','}"` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分列出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `分列出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -305,12 +304,12 @@ export const subtotalHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分类汇总失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `分类汇总失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `分类汇总完成: 按 ${groupBy} 分组，${func} 汇总 [${columns.join(', ')}]` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `分类汇总完成: 按 ${groupBy} 分组，${func} 汇总 [${columns.join(', ')}]` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分类汇总出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `分类汇总出错: ${errMsg}` }], error: errMsg };
   }
 };
 

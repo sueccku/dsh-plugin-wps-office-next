@@ -32,8 +32,8 @@ await call('wps_excel_create_workbook', {});
 
 // ---- read budget -------------------------------------------------------------------------------------
 const wholeColumn = await call('wps_excel_read_range', { range: 'A:A' });
-check('reading a whole column is refused', wholeColumn.isErr && /范围太大/.test(wholeColumn.text), wholeColumn.ms + 'ms ' + wholeColumn.text.slice(0, 110));
-check('the refusal names the read budget and the action', /50000/.test(wholeColumn.text) && /read_range/.test(wholeColumn.text), wholeColumn.text.slice(0, 130));
+check('reading a whole column now paginates instead of rejecting the whole range', !wholeColumn.isErr && /共 1048576 行/.test(wholeColumn.text) && /第 1-500 行/.test(wholeColumn.text), wholeColumn.ms + 'ms ' + wholeColumn.text.slice(0, 130));
+check('the first page is marked truncated with the next page cursor', /truncated=true nextStartRow=501/.test(wholeColumn.text), wholeColumn.text.slice(0, 160));
 check('it fails fast, not after the 60s timeout', wholeColumn.ms < 20000, wholeColumn.ms + 'ms');
 
 await call('wps_excel_write_range', { range: 'A1:C2', data: [[1, 2, 3], [4, 5, 6]] });

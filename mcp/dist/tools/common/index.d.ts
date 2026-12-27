@@ -23,7 +23,7 @@ import { RegisteredTool } from '../../types/tools';
 export declare const commonTools: RegisteredTool[];
 export { convertTools } from './convert';
 export { generalTools } from './general';
-export { convertToPdfDefinition, convertToPdfHandler, convertFormatDefinition, convertFormatHandler, getAppTypeByExtension, getFormatCode, } from './convert';
+export { convertToPdfDefinition, convertToPdfHandler, convertFormatDefinition, convertFormatHandler, } from './convert';
 export { saveDefinition, saveHandler, saveAsDefinition, saveAsHandler, pingDefinition, pingHandler, wireCheckDefinition, wireCheckHandler, getAppInfoDefinition, getAppInfoHandler, getSelectedTextDefinition, getSelectedTextHandler, setSelectedTextDefinition, setSelectedTextHandler, } from './general';
 export default commonTools;
 //# sourceMappingURL=index.d.ts.map

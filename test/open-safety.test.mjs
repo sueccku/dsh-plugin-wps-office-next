@@ -75,37 +75,10 @@ function Close-Item($app, $item, $save) {
     try { $item.Close($save) } finally { Restore-Alerts $app $previous }
 }
 
-function Clear-Strays {
-    # Whatever earlier runs left behind would otherwise be counted as this run's leak.
-    # ONLY never-saved items (no path on disk) are touched: that is what a test zombie looks like,
-    # and it means a real document someone has open - saved or not - is never closed by this test.
-    $word = $null
-    try { $word = Get-App 'Kwps.Application' 'Documents' } catch { }
-    if ($null -ne $word) {
-        $previous = Set-AlertsOff $word
-        try {
-            for ($i = $word.Documents.Count; $i -ge 1; $i--) {
-                try { $item = $word.Documents.Item($i); if ([string]$item.Path -eq '') { Close-Item $word $item 0 } } catch { }
-            }
-        } finally { Restore-Alerts $word $previous }
-    }
-    $excel = $null
-    try { $excel = Get-App 'Ket.Application' 'Workbooks' } catch { }
-    if ($null -ne $excel) {
-        $previous = Set-AlertsOff $excel
-        try {
-            for ($i = $excel.Workbooks.Count; $i -ge 1; $i--) {
-                try { $item = $excel.Workbooks.Item($i); if ([string]$item.Path -eq '') { Close-Item $excel $item $false } } catch { }
-            }
-        } finally { Restore-Alerts $excel $previous }
-    }
-}
-
 switch ($Mode) {
   'preflight' {
     # Proves the shared instance is usable BEFORE the test blames the plugin for anything: a hollow
     # instance or a pending modal dialog shows up here, once, with a clear message.
-    Clear-Strays
     $word = Get-App 'Kwps.Application' 'Documents'
     $wp = Set-AlertsOff $word
     try {
@@ -269,34 +242,49 @@ async function call(name, args, ms) {
 }
 const viaAction = (method, params, ms) => call('wps_call', { tool: 'wps_execute_method', args: { method, params: params || {} } }, ms || 60000);
 const openCount = async (method) => { const { res } = await viaAction(method); try { return JSON.parse(text(res)).data?.count ?? -1; } catch { return -1; } };
-const closeAll = async (method, closeMethod) => {
+const normPath = (p) => String(p || '').trim().replace(/\//g, '\\').toLowerCase();
+const listItems = async (method, key) => {
   const { res } = await viaAction(method);
-  let names = [];
-  try { const data = JSON.parse(text(res)).data; names = (data.workbooks || data.documents || data.presentations || []).map((item) => item.name); } catch { }
-  for (const name of names) await viaAction(closeMethod, { name, save: false });
+  try { return (JSON.parse(text(res)).data?.[key] || []).map((item) => ({ name: String(item.name || ''), path: normPath(item.path) })); } catch { return []; }
 };
+// Never enumerate-and-close every open file: that destroys the user's unsaved documents. Capture the
+// pre-test snapshot, then close ONLY items whose full path is one of this test's fixtures and that
+// were not present before the test started.
+const baselineDocs = await listItems('getOpenDocuments', 'documents');
+const baselineWbs = await listItems('getOpenWorkbooks', 'workbooks');
+const baselineDocKeys = new Set(baselineDocs.map((item) => item.name + '\u0000' + item.path));
+const baselineWbKeys = new Set(baselineWbs.map((item) => item.name + '\u0000' + item.path));
+async function closeOwned(listMethod, listKey, closeMethod, paths, baselineKeys) {
+  const wanted = new Set(paths.map(normPath));
+  for (const item of await listItems(listMethod, listKey)) {
+    if (!wanted.has(item.path) || baselineKeys.has(item.name + '\u0000' + item.path)) continue;
+    await viaAction(closeMethod, { name: item.name, save: false });
+  }
+}
+const closeOwnedDocs = () => closeOwned('getOpenDocuments', 'documents', 'closeDocument', [normalDoc, lockedDoc, mismatchDoc], baselineDocKeys);
+const closeOwnedWbs = () => closeOwned('getOpenWorkbooks', 'workbooks', 'closeWorkbook', [normalWorkbook, lockedWorkbook], baselineWbKeys);
 
 await req(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'open-safety', version: '1' } });
 send({ jsonrpc: '2.0', method: 'notifications/initialized' });
 
 // Ordinary opens must keep working: the guard must not break the happy path.
-const before = await openCount('getOpenDocuments');
+const before = baselineDocs.length;
 const plain = await call('wps_word_open_document', { path: normalDoc }, 90000);
 check('ordinary .docx opens', ok(plain.res), text(plain.res).replace(/\s+/g, ' ').slice(0, 90));
-await closeAll('getOpenDocuments', 'closeDocument');
+await closeOwnedDocs();
 check('no document left open', (await openCount('getOpenDocuments')) === before, 'documents=' + (await openCount('getOpenDocuments')));
 
-const wbBefore = await openCount('getOpenWorkbooks');
+const wbBefore = baselineWbs.length;
 const plainXls = await call('wps_excel_open_workbook', { path: normalWorkbook }, 90000);
 check('ordinary .xlsx opens', ok(plainXls.res), text(plainXls.res).replace(/\s+/g, ' ').slice(0, 90));
-await closeAll('getOpenWorkbooks', 'closeWorkbook');
+await closeOwnedWbs();
 check('no workbook left open', (await openCount('getOpenWorkbooks')) === wbBefore, 'workbooks=' + (await openCount('getOpenWorkbooks')));
 
 // A text file wearing a .doc extension: the format/extension mismatch used to be the other
 // candidate for a conversion prompt. It must return, not hang.
 const mismatch = await call('wps_word_open_document', { path: mismatchDoc }, 45000);
 check('a mismatched-extension file returns instead of prompting', !!mismatch.res, 'returned in ' + mismatch.elapsed + 'ms, ok=' + ok(mismatch.res));
-await closeAll('getOpenDocuments', 'closeDocument');
+await closeOwnedDocs();
 
 // The regression proper: an encrypted document must fail fast with an actionable Chinese message.
 const lockedWord = await call('wps_word_open_document', { path: lockedDoc }, 30000);
@@ -316,8 +304,8 @@ check('encrypted .xlsx fails inside the timeout budget', lockedExcel.elapsed < 2
 // ---- 独立 oracle：裸 COM 核对“加密失败”之后没有半开着的文档/工作簿 ----
 const rawDocs = String(com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Kwps.Application'); [int]$w.Documents.Count")).trim();
 const rawWbs = String(com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); [int]$w.Workbooks.Count")).trim();
-check('raw COM says no Word document was left half-open by the encrypted failure', /^\d+$/.test(rawDocs) && Number(rawDocs) === 0, 'raw=' + JSON.stringify(rawDocs));
-check('raw COM says no workbook was left half-open by the encrypted failure', /^\d+$/.test(rawWbs) && Number(rawWbs) === 0, 'raw=' + JSON.stringify(rawWbs));
+check('raw COM says no extra Word document was left half-open by the encrypted failure', /^\d+$/.test(rawDocs) && Number(rawDocs) === before, 'raw=' + JSON.stringify(rawDocs) + ' baseline=' + before);
+check('raw COM says no extra workbook was left half-open by the encrypted failure', /^\d+$/.test(rawWbs) && Number(rawWbs) === wbBefore, 'raw=' + JSON.stringify(rawWbs) + ' baseline=' + wbBefore);
 
 // The real proof that nothing is left blocking: the host answers a fresh call afterwards.
 const after = await call('wps_common_ping', {}, 20000);
@@ -333,8 +321,8 @@ const xlsLeak = await openCount('getOpenWorkbooks');
 check('no document leaked by the failed opens', docLeak === before, 'documents=' + docLeak);
 check('no workbook leaked by the failed opens', xlsLeak === wbBefore, 'workbooks=' + xlsLeak);
 // Even when the checks above fail, do not hand the next test a polluted WPS.
-await closeAll('getOpenDocuments', 'closeDocument');
-await closeAll('getOpenWorkbooks', 'closeWorkbook');
+await closeOwnedDocs();
+await closeOwnedWbs();
 
 child.kill();
 const failed = results.filter((r) => !r.ok).length;

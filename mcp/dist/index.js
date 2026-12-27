@@ -10,44 +10,11 @@
  * - 开发模式：npm run dev
  * - 生产模式：npm run build && npm start
  */
-var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    var desc = Object.getOwnPropertyDescriptor(m, k);
-    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
-      desc = { enumerable: true, get: function() { return m[k]; } };
-    }
-    Object.defineProperty(o, k2, desc);
-}) : (function(o, m, k, k2) {
-    if (k2 === undefined) k2 = k;
-    o[k2] = m[k];
-}));
-var __exportStar = (this && this.__exportStar) || function(m, exports) {
-    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
-};
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createChildLogger = exports.logger = exports.log = exports.wpsClient = exports.WpsClient = exports.registerTool = exports.toolRegistry = exports.ToolRegistry = exports.createMcpServer = exports.WpsMcpServer = void 0;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 const mcp_server_1 = require("./server/mcp-server");
 const logger_1 = require("./utils/logger");
-// 导出所有模块，方便外部使用
-var mcp_server_2 = require("./server/mcp-server");
-Object.defineProperty(exports, "WpsMcpServer", { enumerable: true, get: function () { return mcp_server_2.WpsMcpServer; } });
-Object.defineProperty(exports, "createMcpServer", { enumerable: true, get: function () { return mcp_server_2.createMcpServer; } });
-var tool_registry_1 = require("./server/tool-registry");
-Object.defineProperty(exports, "ToolRegistry", { enumerable: true, get: function () { return tool_registry_1.ToolRegistry; } });
-Object.defineProperty(exports, "toolRegistry", { enumerable: true, get: function () { return tool_registry_1.toolRegistry; } });
-Object.defineProperty(exports, "registerTool", { enumerable: true, get: function () { return tool_registry_1.registerTool; } });
-var wps_client_1 = require("./client/wps-client");
-Object.defineProperty(exports, "WpsClient", { enumerable: true, get: function () { return wps_client_1.WpsClient; } });
-Object.defineProperty(exports, "wpsClient", { enumerable: true, get: function () { return wps_client_1.wpsClient; } });
-var logger_2 = require("./utils/logger");
-Object.defineProperty(exports, "log", { enumerable: true, get: function () { return logger_2.log; } });
-Object.defineProperty(exports, "logger", { enumerable: true, get: function () { return logger_2.logger; } });
-Object.defineProperty(exports, "createChildLogger", { enumerable: true, get: function () { return logger_2.createChildLogger; } });
-__exportStar(require("./utils/error"), exports);
-__exportStar(require("./types/tools"), exports);
-__exportStar(require("./types/wps"), exports);
 /**
  * 主函数 - 程序入口
  */
@@ -70,30 +37,58 @@ async function main() {
         version: bundleVersion,
         debug: process.env.DEBUG === 'true',
     });
-    // 优雅关闭处理
-    const gracefulShutdown = async (signal) => {
-        mainLogger.info(`Received ${signal}, shutting down gracefully...`);
-        try {
-            await server.stop();
-            mainLogger.info('Server stopped successfully');
-            process.exit(0);
-        }
-        catch (error) {
-            mainLogger.error('Error during shutdown', error);
-            process.exit(1);
-        }
+    // A stdio MCP client can close the pipe with EOF instead of sending a signal. The transport
+    // does not emit an 'end' handler, and a resident PowerShell child keeps Node's loop alive, so
+    // without these listeners the server and its host would survive as a "living zombie" pair that
+    // still owns the WPS lease. All exits go through one idempotent path.
+    let shuttingDown = null;
+    const gracefulShutdown = (reason, exitCode) => {
+        if (shuttingDown)
+            return shuttingDown;
+        shuttingDown = (async () => {
+            mainLogger.info(`Shutting down (${reason})...`);
+            let forced;
+            try {
+                const timeout = new Promise((resolve) => {
+                    // Do not let a wedged COM thread keep the Node process alive forever. The host is
+                    // asked nicely first; ComHost.stop() itself has a bounded wait and hard-kills after it.
+                    forced = setTimeout(() => {
+                        mainLogger.error('Graceful shutdown timed out; exiting');
+                        resolve();
+                    }, 8000);
+                });
+                await Promise.race([server.stop().catch((error) => {
+                        mainLogger.error('Error during shutdown', error);
+                    }), timeout]);
+                mainLogger.info('Server stopped successfully');
+                process.exitCode = exitCode;
+            }
+            catch (error) {
+                mainLogger.error('Error during shutdown', error);
+                process.exitCode = 1;
+            }
+            finally {
+                if (forced)
+                    clearTimeout(forced);
+                // Flush stderr/stdout before leaving; the MCP transport is closed by server.stop().
+                process.exit(process.exitCode ?? exitCode);
+            }
+        })();
+        return shuttingDown;
     };
-    // 监听进程信号
-    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
-    // 未捕获异常处理
+    // Process signals, stdio EOF and the last-resort uncaught paths all share one shutdown.
+    process.on('SIGINT', () => { void gracefulShutdown('SIGINT', 0); });
+    process.on('SIGTERM', () => { void gracefulShutdown('SIGTERM', 0); });
+    process.on('SIGHUP', () => { void gracefulShutdown('SIGHUP', 0); });
+    process.stdin.on('end', () => { void gracefulShutdown('stdin end', 0); });
+    process.stdin.on('close', () => { void gracefulShutdown('stdin close', 0); });
     process.on('uncaughtException', (error) => {
         mainLogger.error('Uncaught exception', error);
-        process.exit(1);
+        void gracefulShutdown('uncaughtException', 1);
     });
     process.on('unhandledRejection', (reason) => {
         mainLogger.error('Unhandled rejection', reason);
-        process.exit(1);
+        void gracefulShutdown('unhandledRejection', 1);
     });
     try {
         // 启动服务器

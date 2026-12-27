@@ -17,7 +17,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.presentationTools = exports.setSlideThemeHandler = exports.setSlideThemeDefinition = exports.setActiveTargetHandler = exports.setActiveTargetDefinition = exports.insertSlidesFromFileHandler = exports.insertSlidesFromFileDefinition = exports.copySlideHandler = exports.copySlideDefinition = exports.switchPresentationHandler = exports.switchPresentationDefinition = exports.getOpenPresentationsHandler = exports.getOpenPresentationsDefinition = exports.closePresentationHandler = exports.closePresentationDefinition = exports.openPresentationHandler = exports.openPresentationDefinition = exports.createPresentationHandler = exports.createPresentationDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -46,7 +45,7 @@ const createPresentationHandler = async (_args) => {
         // depend on a payload field: it used to print "名称: undefined". Success is what matters.
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -60,7 +59,7 @@ const createPresentationHandler = async (_args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `新建演示文稿失败: ${response.error}` }],
                 error: response.error,
@@ -70,7 +69,7 @@ const createPresentationHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `新建演示文稿出错: ${errMsg}` }],
             error: errMsg,
@@ -116,7 +115,7 @@ const openPresentationHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('openPresentation', { path, readOnly: readOnly === undefined ? true : readOnly }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -131,7 +130,7 @@ const openPresentationHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `打开演示文稿失败: ${response.error}` }],
                 error: response.error,
@@ -141,7 +140,7 @@ const openPresentationHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `打开演示文稿出错: ${errMsg}` }],
             error: errMsg,
@@ -188,7 +187,7 @@ const closePresentationHandler = async (args) => {
             const saveStatus = response.data?.saved ? '已保存' : '未保存';
             const warnNote = response.data?.warning ? `\n注意: ${response.data.warning}` : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -200,7 +199,7 @@ const closePresentationHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `关闭演示文稿失败: ${response.error}` }],
                 error: response.error,
@@ -210,7 +209,7 @@ const closePresentationHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `关闭演示文稿出错: ${errMsg}` }],
             error: errMsg,
@@ -243,7 +242,7 @@ const getOpenPresentationsHandler = async (_args) => {
             const { presentations, count } = response.data;
             if (count === 0) {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [{ type: 'text', text: '当前没有打开的演示文稿。' }],
                 };
@@ -256,14 +255,14 @@ const getOpenPresentationsHandler = async (_args) => {
                 output += `   页数: ${p.slideCount}\n`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取演示文稿列表失败: ${response.error}` }],
                 error: response.error,
@@ -273,7 +272,7 @@ const getOpenPresentationsHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取演示文稿列表出错: ${errMsg}` }],
             error: errMsg,
@@ -310,7 +309,7 @@ const switchPresentationHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('switchPresentation', { name }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -322,7 +321,7 @@ const switchPresentationHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `切换演示文稿失败: ${response.error}` }],
                 error: response.error,
@@ -332,7 +331,7 @@ const switchPresentationHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `切换演示文稿出错: ${errMsg}` }],
             error: errMsg,
@@ -370,7 +369,7 @@ const copySlideHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('duplicateSlide', { slideIndex, targetIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -382,7 +381,7 @@ const copySlideHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `复制幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -392,7 +391,7 @@ const copySlideHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `复制幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -447,7 +446,7 @@ const insertSlidesFromFileHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertSlidesFromFile', { path, afterIndex, slideStart, slideEnd }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -459,7 +458,7 @@ const insertSlidesFromFileHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `导入幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -469,7 +468,7 @@ const insertSlidesFromFileHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `导入幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -513,7 +512,7 @@ const setActiveTargetHandler = async (args) => {
         // 否则写前守卫仍会按旧绑定拦截“当前活动文稿”。
         (0, wps_client_1.setTargetBinding)('ppt', undefined);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [{ type: 'text', text: '已取消目标文稿锁定，后续 PPT 操作使用当前活动文稿。' }],
         };
@@ -530,7 +529,7 @@ const setActiveTargetHandler = async (args) => {
             // FIXES 88（L9）：名字对不上以前也回 success:true（只在正文里挂个 ⚠️），调用方看不见。
             // 锁已经按名字记下了 —— 文件可能稍后才打开 —— 但"没校验通过"这件事必须如实报成失败。
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 error: `没有找到名为「${name}」的已打开演示文稿`,
                 content: [
@@ -544,7 +543,7 @@ const setActiveTargetHandler = async (args) => {
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -560,7 +559,7 @@ const setActiveTargetHandler = async (args) => {
         (0, wps_client_1.setTargetBinding)('ppt', name);
         // FIXES 88（L9）：校验失败不再伪装成成功。锁照记（名字仍会被注入后续调用），但结论是"未校验通过"。
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             error: errMsg,
             content: [
@@ -601,22 +600,22 @@ const setSlideThemeHandler = async (args) => {
     const theme = typeof args.theme === 'string' ? args.theme.trim() : '';
     const presentationName = typeof args.presentationName === 'string' ? args.presentationName : undefined;
     if (!theme) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: 'theme 不能为空：需要一个存在的模板文件路径' }], error: 'theme 为空' };
+        return { id: '', success: false, content: [{ type: 'text', text: 'theme 不能为空：需要一个存在的模板文件路径' }], error: 'theme 为空' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideTheme', { theme, presentationName }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `主题已应用: ${response.data && response.data.applied ? response.data.applied : theme}` }],
             };
         }
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `应用主题失败: ${response.error}` }], error: response.error };
+        return { id: '', success: false, content: [{ type: 'text', text: `应用主题失败: ${response.error}` }], error: response.error };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `应用主题出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `应用主题出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setSlideThemeHandler = setSlideThemeHandler;

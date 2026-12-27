@@ -54,9 +54,18 @@ import { parseWpsVersion, wpsVersionTooOld, wpsCompatibilityWarning } from '../u
 import { McpError } from '../utils/error';
 import { annotationsFor, ToolAnnotations } from '../spec/annotations';
 import { effectForTool, currentCapability } from './capability';
-import { buildResultEnvelope, buildFailureEnvelope, errorCodeForError, resultErrorCode } from './result-envelope';
+import { buildResultEnvelope, buildFailureEnvelope, errorCodeForError, errorMetaFor, resultErrorCode } from './result-envelope';
+import { getRequestContext, runWithRequestContext, withDeadline } from '../utils/request-context';
 
 const logger = createChildLogger('McpServer');
+
+/**
+ * Whole-request budget, strictly below the DSH outer toolCallTimeoutMs (330s).
+ * Invariant: startup 60s + longest action 240s = 300s, plus 10s response/cleanup margin = 310s.
+ * wps_batch uses a tighter 270s budget (see its handler). Startup is counted once because the
+ * resident host is reused; the budget is deliberately generous enough not to cut legitimate work.
+ */
+const REQUEST_BUDGET_MS = 310_000;
 
 /**
  * 工具 → MCP annotations：唯一来源是 operations 拓扑的 effect（经 capability.ts 的只读表与
@@ -123,9 +132,9 @@ const DEFAULT_CONFIG: McpServerConfig = {
  */
 export const EXECUTE_METHOD_APP_TYPE_ACTIONS: ReadonlySet<string> = new Set([
   'save',
-  'saveAs',
-  'convertToPDF',
-  'convertFormat',
+  'saveas',
+  'converttopdf',
+  'convertformat',
 ]);
 
 /** `wps_execute_method` 的 schema 枚举（WPS 系名字）→ 桥 action 真正认的 appType 值。 */
@@ -193,11 +202,17 @@ export function planExecuteMethodCall(args: Record<string, unknown>): ExecuteMet
     };
   }
   const params: Record<string, unknown> = { ...((rawParams as Record<string, unknown> | undefined) || {}) };
+  for (const reserved of ['__targetApp', '__targetName']) {
+    if (Object.prototype.hasOwnProperty.call(params, reserved)) {
+      return {
+        ok: false,
+        error: 'params 不能包含内部字段 "' + reserved + '"：目标守卫由会话绑定自动施加，调用方不能关闭或覆盖。',
+      };
+    }
+  }
   const rawAppType = args.appType;
   let targetAppType: WpsAppType | undefined;
-  if (rawAppType === 'wpp') targetAppType = WpsAppType.PRESENTATION;
-
-  if (EXECUTE_METHOD_APP_TYPE_ACTIONS.has(method) && rawAppType !== undefined && rawAppType !== null) {
+  if (rawAppType !== undefined && rawAppType !== null) {
     if (
       typeof rawAppType !== 'string' ||
       !Object.prototype.hasOwnProperty.call(EXECUTE_METHOD_APP_TYPE_MAP, rawAppType)
@@ -206,11 +221,16 @@ export function planExecuteMethodCall(args: Record<string, unknown>): ExecuteMet
         ok: false,
         error:
           'appType 只接受 wps（文字）/ et（表格）/ wpp（演示），收到 ' + JSON.stringify(rawAppType) +
-          '。想直接传桥值（word/excel/ppt）请放进 params.appType；appType 也仅对 save / saveAs / convertToPDF / convertFormat 生效。',
-      };
-    }
-    if (params.appType === undefined) {
-      params.appType = EXECUTE_METHOD_APP_TYPE_MAP[rawAppType as keyof typeof EXECUTE_METHOD_APP_TYPE_MAP];
+          '。想直接传桥值（word/excel/ppt）请放进 params.appType。',
+        };
+      }
+    const mapped = EXECUTE_METHOD_APP_TYPE_MAP[rawAppType as keyof typeof EXECUTE_METHOD_APP_TYPE_MAP];
+    targetAppType =
+      mapped === 'word' ? WpsAppType.WRITER : mapped === 'excel' ? WpsAppType.SPREADSHEET : WpsAppType.PRESENTATION;
+    // Only these four bridge actions accept an appType key in params. Other actions still use the
+    // third argument for the client-side target guard / PPT injection, but never forward it.
+    if (EXECUTE_METHOD_APP_TYPE_ACTIONS.has(method.toLowerCase()) && params.appType === undefined) {
+      params.appType = mapped;
     }
   }
 
@@ -237,6 +257,7 @@ export class WpsMcpServer {
   private readonly server: Server;
   private readonly registry: ToolRegistry;
   private isRunning: boolean = false;
+  private stopping: Promise<void> | null = null;
 
   constructor(config?: Partial<McpServerConfig>) {
     this.config = { ...DEFAULT_CONFIG, ...config };
@@ -261,6 +282,12 @@ export class WpsMcpServer {
     // 错误处理
     this.server.onerror = (error) => {
       logger.error('MCP Server error', error);
+    };
+    // When the transport closes (including a client that simply closes stdin), release the COM
+    // host. Without this the host keeps Node's event loop alive and continues to hold the lease.
+    this.server.onclose = () => {
+      logger.info('MCP transport closed');
+      void this.stop();
     };
 
     logger.info('MCP Server created', {
@@ -298,7 +325,10 @@ export class WpsMcpServer {
     });
 
     // 处理 tools/call 请求
-    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    this.server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
+      return runWithRequestContext(
+        { signal: extra?.signal, deadlineAt: Date.now() + REQUEST_BUDGET_MS },
+        async () => {
       const { name, arguments: args } = request.params;
 
       logger.debug('Handling tools/call request', { name, args });
@@ -311,7 +341,7 @@ export class WpsMcpServer {
         // 保持 JSON-RPC 协议错误与原文案 "Unknown tool: <name>" 不变；在 error.data 上附稳定
         // code 与 structuredContent（协议级错误没有 result.structuredContent 可挂）。
         // 经 wps_call/wps_batch/wps_help 走的是普通 isError 结果，code 在 structuredContent.error.code。
-        const unknownMessage = `Unknown tool: ${name}`;
+        const unknownMessage = `Unknown tool: ${name}（错误码：UNKNOWN_TOOL；retryable=false）`;
         const unknownEnvelope = buildFailureEnvelope(unknownMessage, { code: 'UNKNOWN_TOOL' });
         throw new SdkMcpError(McpErrorCode.MethodNotFound, unknownMessage, {
           code: 'UNKNOWN_TOOL',
@@ -335,10 +365,14 @@ export class WpsMcpServer {
         logger.error('Tool call failed', error);
 
         if (error instanceof McpError) {
+          const code = errorCodeForError(error);
+          const meta = errorMetaFor(code);
           const message = error.message;
-          const envelope = buildFailureEnvelope(message, { code: errorCodeForError(error) });
+          const visible = message + '\n错误码：' + code + '（retryable=' + String(meta.retryable) +
+            (meta.stateUnknown ? '，stateUnknown=true' : '') + '）';
+          const envelope = buildFailureEnvelope(message, { code });
           return {
-            content: [{ type: 'text', text: message }],
+            content: [{ type: 'text', text: visible }],
             isError: true,
             structuredContent: envelope as unknown as Record<string, unknown>,
           };
@@ -346,9 +380,12 @@ export class WpsMcpServer {
 
         throw new SdkMcpError(
           McpErrorCode.InternalError,
-          error instanceof Error ? error.message : 'Unknown error'
+          (error instanceof Error ? error.message : 'Unknown error') +
+            '（错误码：INTERNAL；retryable=false）'
         );
       }
+        }
+      );
     });
   }
 
@@ -357,7 +394,7 @@ export class WpsMcpServer {
    */
   /**
    * 注册逃生舱工具。原有的 11 个 builtin 已删除（重复/缓存/连接检查），
-   * 只保留 wps_execute_method：覆盖尚未工具化时唯一的自逃生路径，文档里明确不推荐。
+   * 只保留 wps_execute_method：覆盖尚未工具化的 bridge action，是隐藏的自逃生路径，文档里明确不推荐。
    */
   registerBuiltinTools(): void {
     logger.info('Registering the escape-hatch built-in tool');
@@ -365,8 +402,9 @@ export class WpsMcpServer {
     this.registry.register(
       {
         name: 'wps_execute_method',
-        // P5-1 决策：保留为**隐藏**逃生舱（不进广告面）。理由：未工具化 action 台账只剩 7 个刻意的
-        // 重复实现，日常不需要它；但水印与文档属性是实测的 WPS 缺口，没有它就没有任何出路。
+        // P5-1 决策：保留为**隐藏**逃生舱（不进广告面）。当前没有专属工具的 bridge action 只剩
+        // getActivePresentation / getActiveWorkbook 两个只读查询；保留它也为未来新增 action 留出口。
+        // 桥并不支持水印/文档属性（WPS 缺口），不要用旧台账声称它们可经此调用。
         // 描述里把契约说死，免得模型把它当常规手段：
         //   - 它转发的是**桥 action 名**（不是任意 WPS COM 方法名）；
         //   - 内部 __* 控制 action 在工具层就被拒绝；
@@ -378,7 +416,8 @@ export class WpsMcpServer {
           '优先用现成工具（先用 wps_help 或技能参考表找），确认没有对应工具时才用它。' +
           '只接受宿主已注册的 action：内部 __* 控制 action 一律拒绝；已知 action 的 params 键仍由桥严格校验（多传或拼错会报 unknown parameter）；' +
           '返回正文是桥的原始 JSON（成功/失败都是）。' +
-          'appType 仅对 save / saveAs / convertToPDF / convertFormat 生效：wps→word、et→excel、wpp→ppt，映射后合并进 params.appType（不覆盖显式 params.appType）；其他 action 忽略 appType。' +
+          'appType 指定动作属于哪个应用（wps=文字、et=表格、wpp=演示），用于目标守卫与 PPT 目标选择；只有 save / saveAs / convertToPDF / convertFormat 会把映射后的值转成 params.appType（不覆盖显式 params.appType）。' +
+          '跨应用动作（save/saveAs/convert*）在会话已有绑定时必须显式传 appType，否则拒绝执行。' +
           '受能力边界约束：WPS_OFFICE_CAPABILITY=readonly 时只放行能映射到 effect=read 的 action（未知 action 拒绝）；WPS_OFFICE_DISABLE_EXECUTE_METHOD=1 时整体禁用。',
         inputSchema: {
           type: 'object',
@@ -396,7 +435,7 @@ export class WpsMcpServer {
             appType: {
               type: 'string',
               description:
-                '仅对 save / saveAs / convertToPDF / convertFormat 生效：wps（文字）→ word、et（表格）→ excel、wpp（演示）→ ppt，映射后合并进 params.appType（不覆盖显式 params.appType）。其他 action 忽略 appType（close* 等键表不接受它）。',
+                '动作目标应用：wps（文字）、et（表格）、wpp（演示）。写/删/生命周期动作靠它确定守卫目标；跨应用动作在会话已有绑定时必须显式提供。只有 save / saveAs / convertToPDF / convertFormat 会把它映射进 params.appType；close* 等键表不接受该键。',
               enum: ['wps', 'et', 'wpp'],
             },
           },
@@ -577,7 +616,7 @@ export class WpsMcpServer {
         inputSchema: {
           type: 'object',
           properties: {
-            app: { type: 'string', description: '应用：excel / word / ppt / common / convert / builtin；可与 query 组合（只在该应用里搜）' },
+            app: { type: 'string', description: '应用：excel / word / ppt / common / builtin；convert 保留为旧筛选别名（仅列 wps_convert_*）；可与 query 组合（只在该应用里搜）' },
             query: { type: 'string', description: '按名称或描述搜索关键字（支持中文场景词与常见同义词，如 题注/文档比较/母版/保存/限制编辑）；默认前 8 条；可与 app 组合' },
             tool: { type: 'string', description: '工具名，返回完整 inputSchema 与 annotations' },
             offset: { type: 'number', description: '分页起点（从 0 开始），默认 0；配合 nextOffset 翻页' },
@@ -604,7 +643,8 @@ export class WpsMcpServer {
           });
         }
 
-        const app = typeof args.app === 'string' ? args.app.trim().toLowerCase() : '';
+        const requestedApp = typeof args.app === 'string' ? args.app.trim().toLowerCase() : '';
+        const app = requestedApp;
         const query = typeof args.query === 'string' ? args.query.trim().toLowerCase() : '';
         const requestedOffset = typeof args.offset === 'number' ? Math.floor(args.offset) : 0;
         // 显式 limit 才覆盖默认；默认按查询类型分：app 目录 30 / query 搜索 8（2026-12-22 设计评审第 7 项）。
@@ -617,7 +657,8 @@ export class WpsMcpServer {
         const advertisedNames = new Set(selectTools(currentMode(), all).map((tool) => tool.name));
         const appOf = (name: string): string => {
           const match = /^wps_(excel|word|ppt|common|convert)_/.exec(name);
-          return match ? match[1] : 'builtin';
+          if (!match) return 'builtin';
+          return match[1] === 'convert' ? 'common' : match[1];
         };
 
         if (!app && !query) {
@@ -641,7 +682,10 @@ export class WpsMcpServer {
         if (app) {
           // 用分组口径（与概览的 groups 一致）而不是名字前缀：convert / builtin 没有
           // wps_<app>_ 前缀，以前 app:"builtin" 匹配 0 条、app:"convert" 也查不到。
-          pool = pool.filter((tool) => appOf(tool.name) === app);
+          // convert_* now belongs to the common family (so app:"common" finds it), while the
+          // legacy app:"convert" filter still returns only those two tools.
+          if (app === 'convert') pool = pool.filter((tool) => /^wps_convert_/.test(tool.name));
+          else pool = pool.filter((tool) => appOf(tool.name) === app);
         }
         let scored = pool.map((tool) => ({ tool, score: 0 }));
         if (query) {
@@ -690,7 +734,7 @@ export class WpsMcpServer {
               '没有匹配的工具。改试 wps_help {app:"excel"|"word"|"ppt"} 列该应用目录，或 wps_help {tool:"完整工具名"} 取参数 schema。';
           } else {
             empty.hint =
-              '未知应用 ' + JSON.stringify(app) + '：app 可选 excel / word / ppt / common / convert / builtin；也可传 query 搜索或 tool 取 schema。';
+              '未知应用 ' + JSON.stringify(requestedApp) + '：app 可选 excel / word / ppt / common / builtin（convert 是旧筛选别名，仅列 wps_convert_*）；也可传 query 搜索或 tool 取 schema。';
           }
           return text(empty);
         }
@@ -771,6 +815,8 @@ export class WpsMcpServer {
           '按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。' +
           '默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；' +
           '每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；' +
+          '整批有 270000ms 的墙钟预算（并受本次调用剩余时限约束），超时/取消后不再派发后续项，' +
+          '停止原因见 stoppedBy、未执行数量见 notExecuted；' +
           '整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。',
         inputSchema: {
           type: 'object',
@@ -808,11 +854,21 @@ export class WpsMcpServer {
         const stopOnError = args.stopOnError !== false;
         const requestedMax = typeof args.maxResultChars === 'number' ? Math.floor(args.maxResultChars) : 2000;
         const maxResultChars = Number.isFinite(requestedMax) ? Math.min(20000, Math.max(200, requestedMax)) : 2000;
+        const context = getRequestContext();
+        const envBudget = Number(process.env.WPS_OFFICE_BATCH_BUDGET_MS);
+        const batchBudgetMs = Number.isFinite(envBudget) && envBudget > 0 ? Math.min(300_000, Math.max(1_000, envBudget)) : 270_000;
+        const batchDeadline = Math.min(
+          context.deadlineAt ?? Number.POSITIVE_INFINITY,
+          Date.now() + batchBudgetMs
+        );
         const results: Array<Record<string, unknown>> = [];
         let succeeded = 0;
         let failedCount = 0;
         let stoppedAt: number | null = null;
+        let stoppedBy: 'cancelled' | 'timeout' | null = null;
         for (let index = 0; index < raw.length; index++) {
+          if (context.signal?.aborted) { stoppedAt = index; stoppedBy = 'cancelled'; break; }
+          if (Date.now() >= batchDeadline) { stoppedAt = index; stoppedBy = 'timeout'; break; }
           const item = raw[index];
           const entry = (item || {}) as Record<string, unknown>;
           const tool = typeof entry.tool === 'string' ? entry.tool : '';
@@ -824,7 +880,12 @@ export class WpsMcpServer {
             continue;
           }
           const inner = entry.args && typeof entry.args === 'object' ? (entry.args as Record<string, unknown>) : {};
-          const outcome = await this.registry.callTool(ToolRegistry.createRequest(tool, inner));
+          // Each item inherits the batch deadline, so a slow item cannot overrun the batch budget;
+          // its ComHost call uses the tighter of the two deadlines and never dispatches afterwards.
+          const outcome = await runWithRequestContext(
+            withDeadline(batchDeadline),
+            () => this.registry.callTool(ToolRegistry.createRequest(tool, inner))
+          );
           const blocks = Array.isArray(outcome.content) ? outcome.content : [];
           const joined = blocks
             .map((block) => (block && typeof block === 'object' && 'text' in block ? String((block as { text?: string }).text || '') : ''))
@@ -855,7 +916,8 @@ export class WpsMcpServer {
           results.push(record);
         }
         // 整体状态是显式字段，不靠调用方去推理："批处理跑完了吗、全成了吗"必须一眼能答。
-        const status = failedCount === 0 ? 'completed' : succeeded > 0 ? 'partial' : 'failed';
+        const status = failedCount === 0 && stoppedBy === null ? 'completed' : succeeded > 0 ? 'partial' : 'failed';
+        const notExecuted = Math.max(0, raw.length - results.length);
         return text({
           count: results.length,
           requested: raw.length,
@@ -864,6 +926,8 @@ export class WpsMcpServer {
           status,
           stopOnError,
           stoppedAt,
+          stoppedBy,
+          notExecuted,
           results,
         });
       }
@@ -907,20 +971,21 @@ export class WpsMcpServer {
    * 停止服务器
    */
   async stop(): Promise<void> {
-    if (!this.isRunning) {
-      logger.warn('Server is not running');
-      return;
-    }
+    if (this.stopping) return this.stopping;
+    this.stopping = (async () => {
+      if (this.isRunning) {
+        logger.info('Stopping MCP Server...');
+        try { await this.server.close(); } catch (error) { logger.warn('Error closing MCP transport', error); }
+      }
 
-    logger.info('Stopping MCP Server...');
+      // Release the COM host even when the transport never reached "running" (startup failure):
+      // it quits only the WPS instances it started and that hold no unsaved work.
+      try { await comHost.stop(); } catch { /* shutting down anyway */ }
 
-    await this.server.close();
-
-    // Release the COM host; it quits the WPS instances it started (never the user's) before exiting.
-    try { await comHost.stop(); } catch { /* shutting down anyway */ }
-
-    this.isRunning = false;
-    logger.info('MCP Server stopped');
+      this.isRunning = false;
+      logger.info('MCP Server stopped');
+    })();
+    try { await this.stopping; } finally { this.stopping = null; }
   }
 
   /**

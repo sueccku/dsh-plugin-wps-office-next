@@ -190,7 +190,7 @@ const layoutByEnum = await call("wps_ppt_set_slide_layout", { slideIndex: 2, lay
 // 版式断言：新加的页上设同一版式应当成功；已有 blank 页上设会由 WPS 自己拒（工具如实报错，不算假成功）。
 check("set_slide_layout reports success or a clear WPS refusal", ok(layoutByEnum) || /失败|错误|E_FAIL/i.test(text(layoutByEnum)), text(layoutByEnum).replace(/\s+/g, " ").slice(0, 90));
 const layoutByCjk = await call("wps_ppt_set_slide_layout", { slideIndex: 2, layout: "标题和内容" });
-check("set_slide_layout fails clearly for a Chinese layout name", !ok(layoutByCjk) && /可用值/.test(text(layoutByCjk)), text(layoutByCjk).replace(/\s+/g, " ").slice(0, 90));
+  check("set_slide_layout fails clearly for a Chinese layout name", !ok(layoutByCjk) && /INVALID_PARAMS/.test(text(layoutByCjk)) && /参数 layout 的值无效/.test(text(layoutByCjk)) && /应为 title/.test(text(layoutByCjk)), text(layoutByCjk).replace(/\s+/g, " ").slice(0, 130));
 const titleOk = await call("wps_ppt_set_slide_title", { slideIndex: 2, title: "覆盖标题" });
 const titleBack = text(await call("wps_ppt_get_slide_title", { slideIndex: 2 }));
 check("set_slide_title really sets the title once a placeholder exists", ok(titleOk) && titleBack.includes("覆盖标题"), titleBack.replace(/\s+/g, " ").slice(0, 90));

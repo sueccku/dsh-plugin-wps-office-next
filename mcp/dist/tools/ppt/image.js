@@ -15,7 +15,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.imageTools = exports.replacePptImageHandler = exports.replacePptImageDefinition = exports.exportSlideAsImageHandler = exports.exportSlideAsImageDefinition = exports.setImageStyleHandler = exports.setImageStyleDefinition = exports.deletePptImageHandler = exports.deletePptImageDefinition = exports.insertPptImageHandler = exports.insertPptImageDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -83,14 +82,14 @@ const insertPptImageHandler = async (args) => {
             if (response.data?.name)
                 text += `\n形状名称: ${response.data.name}`;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入图片失败: ${response.error}` }],
                 error: response.error,
@@ -100,7 +99,7 @@ const insertPptImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入图片出错: ${errMsg}` }],
             error: errMsg,
@@ -138,7 +137,7 @@ const deletePptImageHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deletePptImage', { slideIndex, imageIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -150,7 +149,7 @@ const deletePptImageHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `删除图片失败: ${response.error}` }],
                 error: response.error,
@@ -160,7 +159,7 @@ const deletePptImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `删除图片出错: ${errMsg}` }],
             error: errMsg,
@@ -239,7 +238,7 @@ const setImageStyleHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setImageStyle', { slideIndex, imageIndex, style }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -251,7 +250,7 @@ const setImageStyleHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置图片样式失败: ${response.error}` }],
                 error: response.error,
@@ -261,7 +260,7 @@ const setImageStyleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置图片样式出错: ${errMsg}` }],
             error: errMsg,
@@ -291,7 +290,6 @@ exports.exportSlideAsImageDefinition = {
 注意：
 - outputPath 必须是绝对路径
 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
-- macOS 上建议输出到 ~/Downloads 或用户可写目录，避免沙箱权限拒绝
 - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）`,
     category: tools_1.ToolCategory.PRESENTATION,
     inputSchema: {
@@ -350,14 +348,14 @@ const exportSlideAsImageHandler = async (args) => {
                 `输出路径: ${outputPath}` +
                 (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `导出幻灯片为图片失败: ${response.error}` }],
                 error: response.error,
@@ -367,7 +365,7 @@ const exportSlideAsImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `导出幻灯片为图片出错: ${errMsg}` }],
             error: errMsg,
@@ -418,7 +416,7 @@ const replacePptImageHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('replacePptImage', { slideIndex, shapeIndex, name, imagePath }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -430,7 +428,7 @@ const replacePptImageHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `替换图片失败: ${response.error}` }],
                 error: response.error,
@@ -440,7 +438,7 @@ const replacePptImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换图片出错: ${errMsg}` }],
             error: errMsg,

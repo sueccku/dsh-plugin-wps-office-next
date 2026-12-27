@@ -13,7 +13,6 @@
  * - wps_ppt_replace_ppt_image: 原位替换图片（保留位置、尺寸、旋转角度）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -107,13 +106,13 @@ export const insertPptImageHandler: ToolHandler = async (
       if (response.data?.name) text += `\n形状名称: ${response.data.name}`;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `插入图片失败: ${response.error}` }],
         error: response.error,
@@ -122,7 +121,7 @@ export const insertPptImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `插入图片出错: ${errMsg}` }],
       error: errMsg,
@@ -177,7 +176,7 @@ export const deletePptImageHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -188,7 +187,7 @@ export const deletePptImageHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `删除图片失败: ${response.error}` }],
         error: response.error,
@@ -197,7 +196,7 @@ export const deletePptImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `删除图片出错: ${errMsg}` }],
       error: errMsg,
@@ -293,7 +292,7 @@ export const setImageStyleHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -304,7 +303,7 @@ export const setImageStyleHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置图片样式失败: ${response.error}` }],
         error: response.error,
@@ -313,7 +312,7 @@ export const setImageStyleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置图片样式出错: ${errMsg}` }],
       error: errMsg,
@@ -344,7 +343,6 @@ export const exportSlideAsImageDefinition: ToolDefinition = {
 注意：
 - outputPath 必须是绝对路径
 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
-- macOS 上建议输出到 ~/Downloads 或用户可写目录，避免沙箱权限拒绝
 - 不指定 width/height 时使用 1280x720（16:9 默认尺寸）`,
   category: ToolCategory.PRESENTATION,
   inputSchema: {
@@ -429,13 +427,13 @@ export const exportSlideAsImageHandler: ToolHandler = async (
         (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `导出幻灯片为图片失败: ${response.error}` }],
         error: response.error,
@@ -444,7 +442,7 @@ export const exportSlideAsImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `导出幻灯片为图片出错: ${errMsg}` }],
       error: errMsg,
@@ -519,7 +517,7 @@ export const replacePptImageHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -530,7 +528,7 @@ export const replacePptImageHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `替换图片失败: ${response.error}` }],
         error: response.error,
@@ -539,7 +537,7 @@ export const replacePptImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `替换图片出错: ${errMsg}` }],
       error: errMsg,

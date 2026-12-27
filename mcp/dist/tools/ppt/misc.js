@@ -18,7 +18,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.miscTools = exports.endSlideShowHandler = exports.endSlideShowDefinition = exports.startSlideShowHandler = exports.startSlideShowDefinition = exports.replacePptTextHandler = exports.replacePptTextDefinition = exports.findPptTextHandler = exports.findPptTextDefinition = exports.removePptHyperlinkHandler = exports.removePptHyperlinkDefinition = exports.addPptHyperlinkHandler = exports.addPptHyperlinkDefinition = exports.addMasterElementHandler = exports.addMasterElementDefinition = exports.setMasterBackgroundHandler = exports.setMasterBackgroundDefinition = exports.getSlideMasterHandler = exports.getSlideMasterDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -54,7 +53,7 @@ const getSlideMasterHandler = async (_args) => {
                 .slice(0, 20)
                 .map((s) => `  ${String(s.name ?? '?')}（类型 ${String(s.type ?? '?')}）@ ${String(s.left ?? '?')},${String(s.top ?? '?')} ${String(s.width ?? '?')}x${String(s.height ?? '?')}`);
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -67,7 +66,7 @@ const getSlideMasterHandler = async (_args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取母版信息失败: ${response.error}` }],
                 error: response.error,
@@ -77,7 +76,7 @@ const getSlideMasterHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取母版信息出错: ${errMsg}` }],
             error: errMsg,
@@ -117,7 +116,7 @@ const setMasterBackgroundHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setMasterBackground', { background }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -129,7 +128,7 @@ const setMasterBackgroundHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置母版背景失败: ${response.error}` }],
                 error: response.error,
@@ -139,7 +138,7 @@ const setMasterBackgroundHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置母版背景出错: ${errMsg}` }],
             error: errMsg,
@@ -179,7 +178,7 @@ const addMasterElementHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addMasterElement', { element }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -191,7 +190,7 @@ const addMasterElementHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `添加母版元素失败: ${response.error}` }],
                 error: response.error,
@@ -201,7 +200,7 @@ const addMasterElementHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `添加母版元素出错: ${errMsg}` }],
             error: errMsg,
@@ -246,7 +245,7 @@ const addPptHyperlinkHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('addPptHyperlink', { slideIndex, shapeIndex, url }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -258,7 +257,7 @@ const addPptHyperlinkHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `添加超链接失败: ${response.error}` }],
                 error: response.error,
@@ -268,7 +267,7 @@ const addPptHyperlinkHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `添加超链接出错: ${errMsg}` }],
             error: errMsg,
@@ -310,7 +309,7 @@ const removePptHyperlinkHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('removePptHyperlink', { slideIndex, shapeIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -322,7 +321,7 @@ const removePptHyperlinkHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `移除超链接失败: ${response.error}` }],
                 error: response.error,
@@ -332,7 +331,7 @@ const removePptHyperlinkHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `移除超链接出错: ${errMsg}` }],
             error: errMsg,
@@ -375,7 +374,7 @@ const findPptTextHandler = async (args) => {
             const result = response.data;
             if (result.count === 0) {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [
                         {
@@ -390,14 +389,14 @@ const findPptTextHandler = async (args) => {
                 output += `${i + 1}. 第 ${r.slideIndex} 页, 形状 ${r.shapeIndex}: "${r.text}"\n`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `搜索文本失败: ${response.error}` }],
                 error: response.error,
@@ -407,7 +406,7 @@ const findPptTextHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `搜索文本出错: ${errMsg}` }],
             error: errMsg,
@@ -451,7 +450,7 @@ const replacePptTextHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('replacePptText', { find, replace }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -463,7 +462,7 @@ const replacePptTextHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `替换文本失败: ${response.error}` }],
                 error: response.error,
@@ -473,7 +472,7 @@ const replacePptTextHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换文本出错: ${errMsg}` }],
             error: errMsg,
@@ -514,7 +513,7 @@ const startSlideShowHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('startSlideShow', { fromSlide: fromSlide || 1 }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -526,7 +525,7 @@ const startSlideShowHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `开始放映失败: ${response.error}` }],
                 error: response.error,
@@ -536,7 +535,7 @@ const startSlideShowHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `开始放映出错: ${errMsg}` }],
             error: errMsg,
@@ -570,13 +569,13 @@ const endSlideShowHandler = async (_args) => {
         const response = await wps_client_1.wpsClient.executeMethod('endSlideShow', {}, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: '幻灯片放映已结束。' }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `结束放映失败: ${response.error}` }],
             error: response.error,
@@ -585,7 +584,7 @@ const endSlideShowHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `结束放映出错: ${errMsg}` }],
             error: errMsg,

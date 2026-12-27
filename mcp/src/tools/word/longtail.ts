@@ -4,7 +4,6 @@
  * Pos: Word 长尾（P3-4，D2 的最后一块）。支持面已用裸 COM 量过（test/.artifacts/e2e/word-probe*.ps1）。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -18,7 +17,7 @@ import { WpsAppType } from '../../types/wps';
 const CONTROL_NAMES: Record<number, string> = { 0: '富文本', 1: '纯文本', 2: '复选框', 3: '组合框', 4: '下拉列表', 5: '日期选择器', 7: '图片' };
 
 function longtailFail(prefix: string, error?: string): ToolCallResult {
-  return { id: uuidv4(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+  return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 
 /** 内容控件（读） */
@@ -38,13 +37,13 @@ export const getContentControlsHandler: ToolHandler = async (_args: Record<strin
     );
     if (!response.success) return longtailFail('读取内容控件失败', response.error);
     const controls = response.data?.controls || [];
-    if (!controls.length) return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个文档里没有内容控件。' }] };
+    if (!controls.length) return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有内容控件。' }] };
     const lines = controls.map((c) => {
       const kind = CONTROL_NAMES[Number(c.type)] || ('类型 ' + String(c.type));
       const label = c.title || c.tag || '';
       return '  ' + String(c.index) + '. ' + kind + (label ? '「' + label + '」' : '') + '：' + String(c.text || '');
     });
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '内容控件（' + controls.length + ' 个）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '内容控件（' + controls.length + ' 个）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('读取内容控件出错', errMsg);
@@ -77,7 +76,7 @@ export const addContentControlHandler: ToolHandler = async (args: Record<string,
     if (!response.success) return longtailFail('插入内容控件失败', response.error);
     const d = response.data || {};
     const kind = CONTROL_NAMES[Number(d.type)] || String(d.type);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入' + kind + '内容控件' + (d.title ? '（标题 ' + d.title + '）' : '') + '，当前内容「' + String(d.text || '') + '」；文档里共 ' + String(d.total ?? 0) + ' 个' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入' + kind + '内容控件' + (d.title ? '（标题 ' + d.title + '）' : '') + '，当前内容「' + String(d.text || '') + '」；文档里共 ' + String(d.total ?? 0) + ' 个' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('插入内容控件出错', errMsg);
@@ -100,7 +99,7 @@ export const addFootnoteHandler: ToolHandler = async (args: Record<string, unkno
       WpsAppType.WRITER
     );
     if (!response.success) return longtailFail('插入脚注失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入脚注「' + String(response.data?.text || '') + '」；文档里共 ' + String(response.data?.total ?? 0) + ' 条' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入脚注「' + String(response.data?.text || '') + '」；文档里共 ' + String(response.data?.total ?? 0) + ' 条' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('插入脚注出错', errMsg);
@@ -122,7 +121,7 @@ export const addEndnoteHandler: ToolHandler = async (args: Record<string, unknow
       WpsAppType.WRITER
     );
     if (!response.success) return longtailFail('插入尾注失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入尾注「' + String(response.data?.text || '') + '」；文档里共 ' + String(response.data?.total ?? 0) + ' 条' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入尾注「' + String(response.data?.text || '') + '」；文档里共 ' + String(response.data?.total ?? 0) + ' 条' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('插入尾注出错', errMsg);
@@ -151,7 +150,7 @@ export const getNotesHandler: ToolHandler = async (_args: Record<string, unknown
     const lines = ['脚注 ' + String(d.footnoteCount ?? footnotes.length) + ' 条，尾注 ' + String(d.endnoteCount ?? endnotes.length) + ' 条'];
     for (const f of footnotes) lines.push('  脚注 ' + String(f.index) + ': ' + String(f.text || ''));
     for (const e of endnotes) lines.push('  尾注 ' + String(e.index) + ': ' + String(e.text || ''));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('读取注释出错', errMsg);
@@ -174,7 +173,7 @@ export const insertIndexHandler: ToolHandler = async (_args: Record<string, unkn
       WpsAppType.WRITER
     );
     if (!response.success) return longtailFail('插入索引失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入索引（文档里共 ' + String(response.data?.indexes ?? 0) + ' 个）。' + String(response.data?.message || '') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入索引（文档里共 ' + String(response.data?.indexes ?? 0) + ' 个）。' + String(response.data?.message || '') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('插入索引出错', errMsg);
@@ -206,7 +205,7 @@ export const insertCrossReferenceHandler: ToolHandler = async (args: Record<stri
     );
     if (!response.success) return longtailFail('插入交叉引用失败', response.error);
     const d = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入交叉引用（类型 ' + String(d.referenceType) + '，内容 ' + String(d.referenceKind) + '，引用 ' + String(d.referenceItem) + '）' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入交叉引用（类型 ' + String(d.referenceType) + '，内容 ' + String(d.referenceKind) + '，引用 ' + String(d.referenceItem) + '）' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return longtailFail('插入交叉引用出错', errMsg);
@@ -268,7 +267,7 @@ export const mailMergeHandler: ToolHandler = async (args: Record<string, unknown
     if (!response.success && !d.mode && failed.length === 0 && !saveFailure) {
       const detail = shortfalls.length ? shortfalls.join('；') : String(response.error || '未知原因');
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `邮件合并失败: ${detail}` }],
         error: String(response.error || detail),
@@ -314,7 +313,7 @@ export const mailMergeHandler: ToolHandler = async (args: Record<string, unknown
       for (const s of shortfalls) lines.push('    - ' + s);
     }
     if (d.preview) lines.push('  开头: ' + String(d.preview).replace(/[\r\n]+/g, ' / '));
-    if (succeeded) return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    if (succeeded) return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     // 行动失败时把桥的 shortfalls（以及行失败/保存失败）一并放进结构化字段；注册表若按 shortfalls 改判，
     // 正文里已经逐条包含这些文本，不会重复追加。
     const structured = [...shortfalls];
@@ -325,7 +324,7 @@ export const mailMergeHandler: ToolHandler = async (args: Record<string, unknown
     if (zeroOutput && structured.length === 0) structured.push('邮件合并零产出');
     const error = response.error || saveFailure || failed[0] || shortfalls[0] || '邮件合并未完成';
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: lines.join('\n') }],
       error: String(error),

@@ -143,7 +143,10 @@ exports.errorUtils = {
             return error;
         }
         if (error instanceof Error) {
-            return new McpError(error.message, ErrorCode.INTERNAL_ERROR, {
+            const message = defaultMessage && defaultMessage !== 'An error occurred'
+                ? defaultMessage + ' :: ' + (error.message || '')
+                : (error.message || defaultMessage);
+            return new McpError(message, ErrorCode.INTERNAL_ERROR, {
                 originalName: error.name,
                 stack: error.stack,
             });
@@ -185,7 +188,7 @@ const formatErrorForUser = (error) => {
     switch (error.code) {
         case ErrorCode.WPS_CONNECTION_FAILED:
         case ErrorCode.WPS_NOT_RUNNING:
-            return '无法连接到WPS Office，请确保WPS已启动并且加载项已安装';
+            return '无法连接到WPS Office，请确保WPS已启动且常驻 COM 宿主可用';
         case ErrorCode.WPS_TIMEOUT:
         case ErrorCode.TIMEOUT:
             return `操作超时，请稍后重试${error.details?.operation ? '（' + error.details.operation + '）' : ''}`;

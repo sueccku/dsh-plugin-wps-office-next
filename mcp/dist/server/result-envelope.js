@@ -8,6 +8,7 @@ exports.dataFromContent = dataFromContent;
 exports.buildResultEnvelope = buildResultEnvelope;
 exports.buildFailureEnvelope = buildFailureEnvelope;
 exports.resultErrorCode = resultErrorCode;
+exports.exposeErrorCodeInContent = exposeErrorCodeInContent;
 /**
  * 文案 → 错误码。**顺序敏感：先特定后通用**，第一个命中的规则生效。
  * 新增规则时：把更具体的放前面，并在 test/runtime-contract.test.mjs 加一条样例。
@@ -21,25 +22,38 @@ exports.ERROR_CODE_RULES = [
     { code: 'SHORTFALL', pattern: /部分未生效|未生效（\d+ 条|未生效\(\d+ 条/ },
     // 输出根白名单（WPS_OFFICE_OUTPUT_ROOTS，log-agent）：覆盖守卫之前先校验路径。
     { code: 'OUTPUT_PATH_DENIED', pattern: /WPS_OFFICE_OUTPUT_ROOTS/ },
+    // Sheet names are not output files: "Sheet already exists" must not be classified as overwrite.
+    { code: 'NAME_CONFLICT', pattern: /Sheet already exists|工作表[^。\n]{0,20}(已存在|已经存在)|already contains a sheet|sheet name already/i },
     // 输出覆盖保护：桥的覆盖守卫 / TS export-notes 的默认不覆盖。
     {
         code: 'OVERWRITE_EXISTS',
-        pattern: /目标文件已存在|目标已存在|输出文件已存在|默认不覆盖|已存在[^。\n]{0,40}overwrite|already exists/i,
+        pattern: /目标文件已存在|目标已存在|输出文件已存在|默认不覆盖|已存在[^。\n]{0,40}overwrite|(?:file|target|output)\b[^.\n]{0,20}already exists/i,
     },
     // 只读打开的目标不能写回（open_* 默认 readOnly:true）。
     {
         code: 'READONLY_TARGET',
         pattern: /只读方式打开|不能写回原文件|只读[^。\n]{0,20}不能写|read[- ]?only[^.\n]{0,40}(cannot|can't|not be written)/i,
     },
+    // A save/convert was attempted on an unsaved object; callers must save_as first (not retry).
+    { code: 'UNSAVED_TARGET', pattern: /还没有保存过|还没有保存到磁盘|尚未保存到磁盘|not saved yet|no disk path|未落盘/i },
     // 写前目标守卫（target agent）：活动对象与会话绑定不一致。
     { code: 'TARGET_MISMATCH', pattern: /TARGET_MISMATCH|会话锁定目标|锁定目标[^。\n]{0,20}(不一致|不匹配)|目标不匹配/ },
-    // 单实例租约：另一个 DSH 会话/宿主正占用 WPS。\blease\b 避免误伤 please/release 这类普通英文词。
-    { code: 'LEASE_BUSY', pattern: /检测到另一个 DSH 会话|同一时间只允许一个宿主|another COM host|\blease\b/i },
+    // 单实例租约：只认插件自己的租约语义。宽泛的 \blease\b 会把 "cannot lease object from
+    // collection" 这类普通 COM 报错误判成租约冲突，并错误地标成 retryable=true。
+    { code: 'LEASE_BUSY', pattern: /检测到另一个 DSH 会话|同一时间只允许一个宿主|another COM host|WPS[^。\n]{0,20}租约|host lease|COM host lease/i },
     // 常驻 COM host 进程退出/不可用/启动失败（不是 WPS 超时）。
     {
         code: 'HOST_EXITED',
         pattern: /COM host (exited|is not available|write failed|process error|stopped|spawn failed|startup timed out)|COM host 启动超时/i,
     },
+    // WPS/COM is busy (call rejected by callee, RPC_E_CALL_REJECTED etc.). Retrying after a short
+    // backoff is appropriate; the write did not start if COM rejected the call.
+    { code: 'COM_BUSY', pattern: /RPC_E_CALL_REJECTED|0x80010001|0x8001010A|RETRYLATER|call was rejected by callee|被呼叫方拒绝|被调用方拒绝|COM[^。\n]{0,20}(busy|繁忙|忙)|拒绝调用/i },
+    { code: 'COM_ERROR', pattern: /COMException|HRESULT|0x800[0-9A-Fa-f]{5}|DISP_E_/i },
+    // A selection-oriented tool was called when there is no usable selection.
+    { code: 'NO_SELECTION', pattern: /\bNo selection\b|(?:PPT|Excel|Word)?\s*selection[^.\n]{0,24}(?:not available|has no text|no text|不可用)|当前没有选中|没有选中任何/i },
+    // Clearly recoverable-by-user state problems (missing template placeholder / directory / protection).
+    { code: 'PRECONDITION_NOT_MET', pattern: /no placeholder found|文档里没有目录|生成目录失败|工作表仍处于保护状态|findInSheet could not resolve|nothing to apply|无法获取[^。\n]{0,20}上下文/i },
     // 超时：状态未知（动作可能已执行，后续非长动作进入 suspect 短超时）。
     { code: 'TIMEOUT', pattern: /操作超时|超过 \d+ms 未返回|timed out|timeout calling|超时[^。\n]{0,20}(未返回|重试)/i },
     // 只说了「状态未知」而没说超时（例如注入/外围包装）。
@@ -50,7 +64,7 @@ exports.ERROR_CODE_RULES = [
         pattern: /No WPS application running|当前没有任何 WPS 应用在运行|WPS (Excel|Word|PPT) not running|WPS (表格|文字|演示)没有在运行|WPS (Excel|Word|PPT) 没有在运行/i,
     },
     // 应用在跑但没有活动文档/工作簿/演示文稿。
-    { code: 'NO_ACTIVE_WORKBOOK', pattern: /No active workbook|当前没有打开的工作簿|当前没有活动工作簿|没有活动工作簿/i },
+    { code: 'NO_ACTIVE_WORKBOOK', pattern: /No active workbook|\bNo workbook\b|当前没有打开的工作簿|当前没有活动工作簿|没有活动工作簿/i },
     { code: 'NO_ACTIVE_DOCUMENT', pattern: /No active document|当前没有打开的文档|当前没有活动文档|没有活动文档/i },
     {
         code: 'NO_ACTIVE_PRESENTATION',
@@ -60,12 +74,13 @@ exports.ERROR_CODE_RULES = [
     { code: 'PARAM_UNKNOWN', pattern: /未知参数|unknown parameter/i },
     {
         code: 'INVALID_PARAMS',
-        pattern: /Missing required parameter|缺少[^。\n]{0,30}参数|参数[^。\n]{0,60}形状不对|形状不对|必须是键值对对象|不能为空|单次批量最多|不是合法的桥 action 名|appType 只接受|params 必须|缺少 tool 参数/i,
+        pattern: /Missing required parameter|Missing\s+[A-Za-z_][A-Za-z0-9_]*|缺少|为空|无效|非法|超出范围|格式错误|未指定|必须以=开头|参数[^。\n]{0,60}形状不对|形状不对|必须是键值对对象|不能为空|必须非空|必须提供|至少[^。\n]{0,20}(一项|一个)|\bneeds\b|\bis required\b|\brequired\b|must be |must not |only .* allowed|at most|at least|no supported .* provided|out of range|no data rows|has a header but no data rows|\binvalid\b|单次批量最多|不是合法的桥 action 名|appType 只接受|params 必须/i,
     },
     // 工具名不存在（MCP 直调 / wps_call / wps_batch / wps_help {tool}）。
     { code: 'UNKNOWN_TOOL', pattern: /Unknown tool|Unknown action|未知工具|未知动作|Tool not found|未找到工具|工具不存在/i },
     // 不支持的操作 / 内部 action / 门面递归。
-    { code: 'UNSUPPORTED', pattern: /不支持|unsupported|not supported|not implemented|未实现|拒绝内部 action|不能通过 wps_call 调用/i },
+    { code: 'UNSUPPORTED', pattern: /不支持|unsupported|not supported|not implemented|未实现|拒绝内部 action|不能通过 wps_call 调用|cannot delete the only sheet|不能删除[^。\n]{0,15}唯一/i },
+    { code: 'NOT_FOUND', pattern: /not found|does not exist|no such|找不到|不存在/i },
 ];
 /**
  * 每个错误码的重试语义（集中表）。
@@ -79,12 +94,18 @@ exports.ERROR_CODE_META = {
     OUTPUT_PATH_DENIED: { retryable: false },
     OVERWRITE_EXISTS: { retryable: false },
     READONLY_TARGET: { retryable: false },
+    UNSAVED_TARGET: { retryable: false },
     TARGET_MISMATCH: { retryable: false },
+    NAME_CONFLICT: { retryable: false },
     LEASE_BUSY: { retryable: true },
-    HOST_EXITED: { retryable: true },
+    HOST_EXITED: { retryable: true, stateUnknown: true },
+    COM_BUSY: { retryable: true },
+    COM_ERROR: { retryable: false },
     TIMEOUT: { retryable: true, stateUnknown: true },
     STATE_UNKNOWN: { retryable: true, stateUnknown: true },
     APP_NOT_RUNNING: { retryable: false },
+    NO_SELECTION: { retryable: false },
+    PRECONDITION_NOT_MET: { retryable: false },
     NO_ACTIVE_WORKBOOK: { retryable: false },
     NO_ACTIVE_DOCUMENT: { retryable: false },
     NO_ACTIVE_PRESENTATION: { retryable: false },
@@ -92,6 +113,7 @@ exports.ERROR_CODE_META = {
     INVALID_PARAMS: { retryable: false },
     UNKNOWN_TOOL: { retryable: false },
     UNSUPPORTED: { retryable: false },
+    NOT_FOUND: { retryable: false },
     INTERNAL: { retryable: false },
 };
 /** 已知错误码全集（测试与文档对账用；顺序 = 上表顺序）。 */
@@ -248,6 +270,50 @@ function resultErrorCode(result) {
         return 'SHORTFALL';
     const content = (result.content ?? []);
     return errorCodeFor(result.error || firstText(content));
+}
+/**
+ * Make the stable code and retry semantics visible in `content`, because DSH shows the model only
+ * `content` (success and failure alike) and discards structuredContent on failure. Plain text gets
+ * a first line; JSON bodies get fields so they stay valid JSON. Never changes `success`.
+ */
+function exposeErrorCodeInContent(result, explicitCode) {
+    if (result.success)
+        return result;
+    const code = (explicitCode || result.errorCode || resultErrorCode(result)).trim() || 'INTERNAL';
+    const meta = errorMetaFor(code);
+    const header = '错误码：' + code + '（retryable=' + String(meta.retryable) +
+        (meta.stateUnknown ? '，stateUnknown=true' : '') + '）';
+    const blocks = Array.isArray(result.content) ? [...result.content] : [];
+    const index = blocks.findIndex((block) => block.type === 'text' && typeof block.text === 'string');
+    if (index < 0) {
+        return { ...result, errorCode: code, content: [{ type: 'text', text: header }, ...blocks] };
+    }
+    const raw = blocks[index].text || '';
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                const obj = parsed;
+                const next = {
+                    ...obj,
+                    errorCode: typeof obj.errorCode === 'string' && obj.errorCode.trim() ? obj.errorCode : code,
+                    retryable: meta.retryable,
+                };
+                if (meta.stateUnknown)
+                    next.stateUnknown = true;
+                blocks[index] = { ...blocks[index], text: JSON.stringify(next) };
+                return { ...result, errorCode: code, content: blocks };
+            }
+        }
+        catch {
+            // Not valid JSON after all: fall back to the text prefix below.
+        }
+    }
+    if (raw.startsWith('错误码：'))
+        return { ...result, errorCode: code };
+    blocks[index] = { ...blocks[index], text: header + '\n' + raw };
+    return { ...result, errorCode: code, content: blocks };
 }
 exports.default = buildResultEnvelope;
 //# sourceMappingURL=result-envelope.js.map

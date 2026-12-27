@@ -6,7 +6,8 @@
  *      advertised subset costs tokens on every request.
  *      D4（2026-10-11）：广告面按真实走查的调用数据从 86 扩到 95（依据写在 STANDARD_TOOLS 的 D4 注释块里）。
  *      2026-12-20 审计修复 B：compactDescription 改为「句/条目」级抽取（先保关键约束句，再补开头语境，
- *      默认最多 300 字符，不再硬砍首句）；wps_help 评分加入工具名精确/前缀权重、首句命中权重、
+ *      默认最多 800 字符（2026-12-26 由 300 上调，FIXES 135：恢复新增规则后的完整工具描述），不再硬砍首句）；
+ *      wps_help 评分加入工具名精确/前缀权重、首句命中权重、
  *      中文→英文词根同义词扩展（只做加分，不对原文失配的工具误报）与更稳定的排序辅助函数。
  *      2026-12-22 设计评审第 7 项：wps_help 默认分页（app 目录 30 / query 搜索 8）与摘要 ≤40 字
  *      （helpSummary：完整描述 >40 字时摘要必带 `…`；匹配/排序仍用完整描述）；跨应用场景改为
@@ -264,10 +265,11 @@ function descriptionUnits(text: string): DescriptionUnit[] {
  *   1. 首句（工具用途）必留；
  *   2. 带硬约束关键词的句子/条目（DESCRIPTION_CONSTRAINT_RE）优先保留（单句过长/放不下才放弃）；
  *   3. 开头段落里其余的短句（用途/上下文）在预算内补回；
- *   4. 超出 max 时在句号处收尾；只有整个单元放不下才硬截断。默认 max 从 110 提到 300：
- *      描述 <= 300 字符的工具原样展示（不再截断），超过的才抽取；standard 面总字节仍须 <= 120,000。
+ *   4. 超出 max 时在句号处收尾；只有整个单元放不下才硬截断。默认 max 历史：110 → 300（2026-12-20 审计）
+ *      → 800（2026-12-26，FIXES 135：300 让 wps_ppt_add_slide 新增写入规则后展平 318 字被抽成 30 字）：
+ *      描述 <= 800 字符的工具原样展示（不再截断），超过的才抽取；standard 面总字节仍须 <= 120,000。
  */
-export function compactDescription(text: string, max = 300): string {
+export function compactDescription(text: string, max = 800): string {
   const original = (text || '').replace(/\r\n?/g, '\n').trim();
   const flat = original.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
@@ -326,14 +328,21 @@ export function helpSummary(text: string, max = HELP_SUMMARY_MAX): string {
   const flat = (text || '').replace(/\r\n?/g, '\n').replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat;
   if (max <= 1) return flat.slice(0, Math.max(0, max));
-  let summary = compactDescription(flat, max);
-  if (summary.length < flat.length && !summary.endsWith('…')) {
-    summary = summary.replace(/[。！？；;，,、\s]+$/u, '');
-    if (summary.length >= max) summary = summary.slice(0, max - 1);
-    summary += '…';
+  // Help summaries are 40-char labels, not summaries of key constraints. Use complete sentences
+  // while they fit, then cut at a punctuation boundary (never mid-phrase when a comma exists).
+  const sentences = flat.match(/[^。！？；]+[。！？；]?/gu) || [flat];
+  let out = '';
+  for (const sentence of sentences) {
+    const candidate = out + sentence;
+    if (candidate.length <= max - 1) out = candidate;
+    else break;
   }
-  if (summary.length > max) summary = summary.slice(0, max - 1) + '…';
-  return summary;
+  if (out.trim()) return out.trim() + '…';
+  const room = max - 1;
+  const window = flat.slice(0, room);
+  const boundary = Math.max(window.lastIndexOf('，'), window.lastIndexOf('；'), window.lastIndexOf('、'), window.lastIndexOf('。'), window.lastIndexOf('！'), window.lastIndexOf('？'));
+  const cut = boundary >= Math.floor(room * 0.4) ? boundary + 1 : room;
+  return flat.slice(0, cut).trimEnd() + '…';
 }
 
 /**
@@ -365,7 +374,11 @@ export function scoreToolHelpMatch(
   tokens: string[]
 ): number {
   const toolName = (name || '').toLowerCase();
-  const toolDescription = (description || '').toLowerCase();
+  // Negated capability mentions ("不可撤销", "无法恢复") must not match a positive search for
+  // 撤销/恢复. Otherwise wps_help {query:"撤销"} ranks delete_sheet first as if it could undo.
+  const toolDescription = (description || '')
+    .toLowerCase()
+    .replace(/(?:不可|无法|不能|不支持|不会|not\s+(?:support|be\s+able\s+to))[^。；;\n]{0,10}(?:撤销|撤回|恢复|undo|revert)/gu, ' ');
   const phrase = (query || '').trim().toLowerCase();
   if (!phrase) return 0;
   // summary = 描述的第一句/第一分句（到 。！？； 为止）。它是工具给自己的一句话定位，

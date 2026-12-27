@@ -11,7 +11,6 @@
  * - wps_ppt_set_ppt_chart_style: 设置图表样式
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -110,7 +109,7 @@ export const insertPptChartHandler: ToolHandler = async (
       };
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -121,7 +120,7 @@ export const insertPptChartHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `插入图表失败: ${response.error}` }],
         error: response.error,
@@ -130,7 +129,7 @@ export const insertPptChartHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `插入图表出错: ${errMsg}` }],
       error: errMsg,
@@ -195,7 +194,7 @@ export const setPptChartDataHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -206,7 +205,7 @@ export const setPptChartDataHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `更新图表数据失败: ${response.error}` }],
         error: response.error,
@@ -215,7 +214,7 @@ export const setPptChartDataHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `更新图表数据出错: ${errMsg}` }],
       error: errMsg,
@@ -288,7 +287,7 @@ export const setPptChartStyleHandler: ToolHandler = async (
     if (response.success) {
       const styleItems = Object.keys(style).join('、');
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -299,7 +298,7 @@ export const setPptChartStyleHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置图表样式失败: ${response.error}` }],
         error: response.error,
@@ -308,7 +307,7 @@ export const setPptChartStyleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置图表样式出错: ${errMsg}` }],
       error: errMsg,

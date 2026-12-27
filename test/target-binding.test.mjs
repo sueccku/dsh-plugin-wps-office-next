@@ -120,12 +120,18 @@ try {
   check('switch_workbook(name=A) succeeds and moves the binding to A', isOk(r) && (await bindings()).excel === NAME_A, short(textOf(r)));
   check('raw COM confirms A is the active workbook', raw(`$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); [string]$w.ActiveWorkbook.Name`) === NAME_A);
 
-  // 关闭“非绑定目标” B（按名字关，活动仍是 A）：守卫按绑定 A 核对通过，绑定保留 A。
+  // 关闭“非绑定目标” B（按名字关，活动仍是 A）：守卫按真实显式目标核对，B≠绑定 A → 拒绝。
   r = await callTool('wps_excel_close_workbook', { name: NAME_B, save: false });
-  check('closing a non-bound workbook (B) by name succeeds while A stays bound', isOk(r) && (await bindings()).excel === NAME_A, short(textOf(r)));
+  check('closing a non-bound workbook (B) by name is refused with TARGET_MISMATCH', !isOk(r) && textOf(r).includes('TARGET_MISMATCH：') && textOf(r).includes('本次指定工作簿是「' + NAME_B + '」'), short(textOf(r), 240));
+  check('the refused non-bound close leaves both workbooks open and A bound', excelCount() === '2' && (await bindings()).excel === NAME_A, JSON.stringify({ count: excelCount(), binding: (await bindings()).excel }));
   r = await callTool('wps_excel_read_range', { range: 'A1' });
-  check('binding is still A after closing B: read still lands on A (A-orig)', isOk(r) && textOf(r).includes('A-orig'), short(textOf(r)));
+  check('binding is still A after the refused close: read still lands on A (A-orig)', isOk(r) && textOf(r).includes('A-orig'), short(textOf(r)));
 
+  // 合法清理：先 switch 到 B（绑定 B），再关闭绑定目标（清除绑定），然后重新打开 B。
+  r = await callTool('wps_excel_switch_workbook', { name: NAME_B });
+  check('switch_workbook to B for legitimate cleanup sets binding=B', isOk(r) && (await bindings()).excel === NAME_B, short(textOf(r)));
+  r = await callTool('wps_excel_close_workbook', { save: false });
+  check('closing the bound B succeeds and clears the excel binding', isOk(r) && (await bindings()).excel === undefined, short(textOf(r)));
   // 重新打开 B（只读默认即可，本段只写 A）：绑定 -> B。
   r = await callTool('wps_excel_open_workbook', { path: FILE_B, readOnly: false });
   check('re-opening B moves the binding to B again', isOk(r) && (await bindings()).excel === NAME_B, short(textOf(r)));
@@ -237,20 +243,26 @@ try {
   check('...and the slide really landed on P2, not on the stale P1 lock (raw COM slide counts)', deck2Name && pptSlides(deck2Name) === '1' && pptSlides(PPT_NAME) === '1', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: deck2Name ? pptSlides(deck2Name) : '?' }));
   check('wps_status.targetBindings.ppt reports P2', (await bindings()).ppt === deck2Name, JSON.stringify(await bindings()));
 
-  // 外部把活动切回 P1（绑定仍是 P2）→ add_slide 被拦，两份文稿页数都不变。
+  // 外部把活动切回 P1（绑定仍是 P2）→ 正常 add_slide 会显式注入 presentationName=P2，
+  // 因此它应精确落到锁定的 P2，而不是被活动窗口抢走；P1 必须保持不变。
   check('raw COM externally activates P1 (binding is still P2)', pptActivate(PPT_NAME) === 'ok' && pptActiveName() === PPT_NAME, 'active=' + pptActiveName());
   r = await callTool('wps_ppt_add_slide', { layout: 'blank' });
-  const pBlocked = textOf(r);
-  check('ppt add_slide while active=P1 but bound=P2 is refused with TARGET_MISMATCH', !isOk(r) && pBlocked.includes('TARGET_MISMATCH：'), short(pBlocked, 240));
-  check('ppt TARGET_MISMATCH names the active deck (P1), the locked P2 and wps_ppt_switch_presentation', pBlocked.includes('当前活动演示文稿是「' + PPT_NAME + '」') && pBlocked.includes('会话锁定目标是「' + deck2Name + '」') && pBlocked.includes('wps_ppt_switch_presentation'), short(pBlocked, 300));
-  check('the refused add_slide did not add a slide to either deck (raw COM)', pptSlides(PPT_NAME) === '1' && pptSlides(deck2Name) === '1', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: pptSlides(deck2Name) }));
+  check('ppt add_slide while active=P1 but bound=P2 targets the bound P2 via explicit presentationName', isOk(r), short(textOf(r), 220));
+  check('...the slide landed on P2 and the active P1 was not touched (raw COM)', pptSlides(PPT_NAME) === '1' && pptSlides(deck2Name) === '2', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: pptSlides(deck2Name) }));
+
+  // 原始调用显式给出与绑定不一致的 presentationName → 宿主按真实显式目标核对并拒绝。
+  const rawMismatch = payload(await callTool('wps_call', { tool: 'wps_execute_method', args: { method: 'addSlide', params: { layout: 'blank', presentationName: PPT_NAME } } }));
+  check('raw addSlide with an explicit target different from the binding is refused',
+    rawMismatch && rawMismatch.success === false && rawMismatch.errorType === 'TARGET_MISMATCH' && String(rawMismatch.error || '').includes('会话锁定目标是「' + deck2Name + '」') && String(rawMismatch.error || '').includes('本次指定演示文稿是「' + PPT_NAME + '」'),
+    JSON.stringify(rawMismatch).slice(0, 240));
+  check('the refused explicit-target call changed neither deck', pptSlides(PPT_NAME) === '1' && pptSlides(deck2Name) === '2', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: pptSlides(deck2Name) }));
 
   // switch 回 P1 → 绑定 P1 → 加页成功（落在 P1）。
   r = await callTool('wps_ppt_switch_presentation', { name: PPT_NAME });
   check('switch_presentation back to P1 sets binding=P1', isOk(r) && (await bindings()).ppt === PPT_NAME, short(textOf(r)));
   r = await callTool('wps_ppt_add_slide', { layout: 'blank' });
   check('after switching to the bound deck the add_slide succeeds', isOk(r), short(textOf(r)));
-  check('raw COM: P1 now has 2 slides and P2 still has 1', pptSlides(PPT_NAME) === '2' && pptSlides(deck2Name) === '1', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: pptSlides(deck2Name) }));
+  check('raw COM: P1 now has 2 slides and P2 has 2', pptSlides(PPT_NAME) === '2' && pptSlides(deck2Name) === '2', JSON.stringify({ P1: pptSlides(PPT_NAME), P2: pptSlides(deck2Name) }));
 
   // 关闭绑定目标 P1（save:false）→ 清除绑定；再按名字关掉 P2。
   r = await callTool('wps_ppt_close_presentation', { save: false });

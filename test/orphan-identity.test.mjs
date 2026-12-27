@@ -12,9 +12,16 @@
 //   ⑤ 纯函数：旧记录（没有 identities）按向后兼容放行；当前身份读不出来则回绝。
 // Run: node test/orphan-identity.test.mjs   (needs WPS)
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+
+// Direct COM ownership tests that may Quit a real WPS instance. Opt-in only: run in a dedicated
+// test session/VM after confirming no user document is open (never in the default suite).
+if (process.env.WPS_OFFICE_LIVE_ORPHAN_TESTS !== '1') {
+  console.log('PASS orphan identity live scenario is gated off (set WPS_OFFICE_LIVE_ORPHAN_TESTS=1 only in a dedicated, document-free test session)');
+  process.exit(0);
+}
 
 const POWERSHELL = process.env.WPS_OFFICE_POWERSHELL ||
   join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
@@ -165,12 +172,15 @@ Write-Output ('PROBE FAILURES ' + $script:Fail)
 `;
 
 const dir = mkdtempSync(join(tmpdir(), 'wps-orphan-identity-'));
+const stateDir = join(dir, 'state');
+mkdirSync(stateDir, { recursive: true });
 const file = join(dir, 'probe.ps1');
 // PowerShell 5.1 只有在 UTF-8 **带 BOM** 时才正确读取中文；不带 BOM 会按 ANSI 解析成乱码。
 writeFileSync(file, '\uFEFF' + script, 'utf8');
 
 const run = spawnSync(POWERSHELL, ['-NoProfile', '-NoLogo', '-NonInteractive', '-STA', '-ExecutionPolicy', 'Bypass', '-File', file], {
   encoding: 'utf8', windowsHide: true, maxBuffer: 32 * 1024 * 1024,
+  env: { ...process.env, WPS_OFFICE_STATE_DIR: stateDir, WPS_OFFICE_MUTEX_NAME: 'Local\\dsh-orphan-identity-' + process.pid + '-' + Date.now() },
 });
 const output = String(run.stdout || '') + String(run.stderr || '');
 rmSync(dir, { recursive: true, force: true });

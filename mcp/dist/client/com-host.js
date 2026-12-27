@@ -49,6 +49,7 @@ const child_process_1 = require("child_process");
 const path = __importStar(require("path"));
 const string_decoder_1 = require("string_decoder");
 const logger_1 = require("../utils/logger");
+const request_context_1 = require("../utils/request-context");
 /** Path to the resident host script; overridable for tests and relocated installs. */
 exports.HOST_SCRIPT = process.env.WPS_OFFICE_HOST_SCRIPT || path.join(__dirname, '../../..', 'host', 'wps-com-host.ps1');
 /**
@@ -71,10 +72,17 @@ exports.LONG_ACTIONS = new Set([
     'insertSlidesFromFile',
     'calculateSheet',
     'saveAs',
+    'exportPdf',
+    'mailMerge',
+    'cleanData',
+    'compressImages',
+    'embedFonts',
 ]);
-const DEFAULT_TIMEOUT_MS = Number(process.env.WPS_OFFICE_TIMEOUT_MS || 60000);
-const LONG_TIMEOUT_MS = Number(process.env.WPS_OFFICE_LONG_TIMEOUT_MS || 300000);
-const STARTUP_TIMEOUT_MS = Number(process.env.WPS_OFFICE_STARTUP_TIMEOUT_MS || 60000);
+const DEFAULT_TIMEOUT_MS = envTimeoutMs('WPS_OFFICE_TIMEOUT_MS', 60000);
+// 240s, not 300s: startup (60s) + action (240s) must stay below the 310s whole-request budget
+// and the 330s DSH outer timeout. A 300s action plus a cold host could never finish there.
+const LONG_TIMEOUT_MS = envTimeoutMs('WPS_OFFICE_LONG_TIMEOUT_MS', 240000);
+const STARTUP_TIMEOUT_MS = envTimeoutMs('WPS_OFFICE_STARTUP_TIMEOUT_MS', 60000);
 /**
  * After a timeout the host is killed but WPS itself is deliberately left alone: it may still be
  * showing a modal dialog, and force-closing it would throw away whatever the user had unsaved.
@@ -85,7 +93,9 @@ const STARTUP_TIMEOUT_MS = Number(process.env.WPS_OFFICE_STARTUP_TIMEOUT_MS || 6
  * before it could finish and report success, leaving the session stuck in suspect mode until some
  * fast tool happens to run. They keep their normal long budget even while WPS is suspect.
  */
-const SUSPECT_TIMEOUT_MS = Number(process.env.WPS_OFFICE_SUSPECT_TIMEOUT_MS || 15000);
+const SUSPECT_TIMEOUT_MS = envTimeoutMs('WPS_OFFICE_SUSPECT_TIMEOUT_MS', 15000);
+/** Approximate process start time recorded in the host lease (lets the host detect a reused client PID). */
+const PROCESS_STARTED_UTC = new Date(Date.now() - process.uptime() * 1000).toISOString();
 /**
  * Absolute path to Windows PowerShell 5.1. The action layer depends on 5.1 COM adapter
  * semantics, so the host is pinned to the in-box interpreter instead of whatever 'powershell'
@@ -98,6 +108,14 @@ function timeoutFor(action, suspect = false) {
     if (exports.LONG_ACTIONS.has(action))
         return LONG_TIMEOUT_MS;
     return suspect ? Math.min(DEFAULT_TIMEOUT_MS, SUSPECT_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
+}
+/** Parse a positive millisecond environment override; invalid/NaN values fall back safely. */
+function envTimeoutMs(name, fallback) {
+    const raw = process.env[name];
+    if (raw === undefined || raw === '')
+        return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 /**
  * 按行切帧的 UTF-8 读取器。
@@ -155,6 +173,8 @@ class ComHost {
      * and clear the flag.
      */
     suspect = false;
+    /** Once stopped, this host is intentionally final: queued/new calls must not respawn WPS work. */
+    stopping = false;
     /**
      * The host killed most recently, kept until its process is really gone. The next spawn waits for
      * that exit, because the host holds a single-instance lease over WPS and a successor that arrives
@@ -170,16 +190,91 @@ class ComHost {
         return this.suspect;
     }
     /** Invoke one WPS action through the resident host. */
-    invoke(action, params = {}) {
-        const run = this.chain.then(() => this.dispatch(action, params));
-        this.chain = run.catch(() => undefined);
-        return run;
+    invoke(action, params = {}, options = {}) {
+        // Callers can pass limits explicitly; otherwise inherit the current tools/call context. That
+        // makes every first-party handler deadline-aware without changing 300+ handler signatures.
+        const ctx = (0, request_context_1.getRequestContext)();
+        const opts = {
+            ...options,
+            signal: options.signal ?? ctx.signal,
+            deadlineAt: options.deadlineAt ?? ctx.deadlineAt,
+        };
+        if (this.stopping)
+            return Promise.reject(new Error('COM host 已停止，不再接受新的操作'));
+        const early = this.limitError(action, opts);
+        if (early)
+            return Promise.reject(early);
+        const run = this.chain.then(async () => {
+            // Queued work can expire/be cancelled while earlier calls are running. Re-check here so it
+            // never reaches WPS after its caller already gave up (the "ghost write" this guards).
+            const queuedError = this.limitError(action, opts);
+            if (queuedError)
+                throw queuedError;
+            return this.dispatch(action, params, opts);
+        });
+        this.chain = run.then(() => undefined, () => undefined);
+        return this.withLimits(run, action, opts);
     }
-    /** Stop the host; the next invoke starts a fresh one. */
+    /** Reject one queued call as soon as its caller's abort/deadline fires, without blocking the chain. */
+    withLimits(work, action, opts) {
+        const signal = opts.signal;
+        const deadlineAt = opts.deadlineAt;
+        if (!signal && deadlineAt === undefined)
+            return work;
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            let timer;
+            const cleanup = () => {
+                if (timer)
+                    clearTimeout(timer);
+                if (signal)
+                    signal.removeEventListener('abort', onAbort);
+            };
+            const finish = (fn, value) => {
+                if (settled)
+                    return;
+                settled = true;
+                cleanup();
+                fn(value);
+            };
+            const onAbort = () => {
+                finish(reject, new Error('操作已取消（调用方在返回前撤销了请求）；已发送给 WPS 的写操作可能仍会完成，状态未知'));
+            };
+            if (signal) {
+                if (signal.aborted) {
+                    onAbort();
+                    return;
+                }
+                signal.addEventListener('abort', onAbort, { once: true });
+            }
+            if (deadlineAt !== undefined) {
+                const wait = Math.max(0, deadlineAt - Date.now());
+                timer = setTimeout(() => {
+                    finish(reject, new Error('操作已超过本次请求的总时限（' + action + '）；本次调用未完成，状态未知'));
+                }, wait);
+            }
+            work.then((value) => finish(resolve, value), (error) => finish(reject, error));
+        });
+    }
+    /** Error if this call is already cancelled or past its whole-request deadline. */
+    limitError(action, opts) {
+        if (opts.signal?.aborted) {
+            return new Error('操作已取消（调用方在派发前撤销了请求）；本次动作未执行');
+        }
+        if (opts.deadlineAt !== undefined && Date.now() >= opts.deadlineAt) {
+            return new Error('操作已超过本次请求的总时限（' + action + '）；本次动作未执行');
+        }
+        return null;
+    }
+    /** Stop the host for good; queued/new calls are rejected instead of respawning a fresh host. */
     async stop() {
+        if (this.stopping)
+            return;
+        this.stopping = true;
         const child = this.child;
         this.child = null;
         this.failInflight(new Error('COM host stopped'));
+        this.failReady(new Error('COM host stopped'));
         if (child && !child.killed) {
             // Ask the host to release the WPS instances it started (only ones it owns and that hold no
             // unsaved work) before the hard kill. A host wedged inside COM will not answer, so this waits
@@ -205,7 +300,7 @@ class ComHost {
             }
         }
     }
-    async dispatch(action, params) {
+    async dispatch(action, params, opts = {}) {
         await this.ensureStarted();
         const id = ++this.sequence;
         return new Promise((resolve, reject) => {
@@ -214,33 +309,84 @@ class ComHost {
                 reject(new Error('COM host is not available'));
                 return;
             }
-            const timeoutMs = timeoutFor(action, this.suspect);
+            const limit = this.limitError(action, opts);
+            if (limit) {
+                reject(limit);
+                return;
+            }
+            const normalTimeoutMs = timeoutFor(action, this.suspect);
+            const remaining = opts.deadlineAt !== undefined ? Math.max(1, opts.deadlineAt - Date.now()) : undefined;
+            const timeoutMs = remaining !== undefined ? Math.min(normalTimeoutMs, remaining) : normalTimeoutMs;
+            const deadlineBound = remaining !== undefined && remaining <= normalTimeoutMs;
+            let settled = false;
+            let abortHandler = null;
+            let rejectOnce = () => undefined;
+            const cleanup = () => {
+                clearTimeout(timer);
+                if (abortHandler && opts.signal)
+                    opts.signal.removeEventListener('abort', abortHandler);
+            };
             const timer = setTimeout(() => {
                 // A timed-out action means the host is stuck inside COM; the process is not reusable.
                 // WPS itself is left running on purpose - see SUSPECT_TIMEOUT_MS.
                 this.suspect = true;
-                logger_1.log.warn('COM host timeout; WPS state unknown, host killed', { action, id, timeoutMs });
+                logger_1.log.warn('COM host timeout; WPS state unknown, host killed', { action, id, timeoutMs, deadlineBound });
                 this.inflight = null;
                 this.killChild(new Error('COM host timeout calling ' + action));
-                reject(new Error('操作超时：' + action + ' 超过 ' + timeoutMs + 'ms 未返回。' +
+                rejectOnce(new Error((deadlineBound ? '已到本次请求的总时限：' : '操作超时：') + action + ' 超过 ' + timeoutMs + 'ms 未返回。' +
                     '状态未知：WPS 可能正被一个对话框阻塞（例如文档密码框），也可能已经无响应；' +
-                    '插件不会自动关闭 WPS，以免丢掉你未保存的内容。' +
+                    '插件不会自动关闭 WPS，以免丢掉你未保存的内容；该动作可能已经写入，重试前先核对文件。' +
                     '下一步：切到 WPS 窗口处理弹出的对话框，然后重试' +
                     '（后续快速调用/非长动作会先用 ' + SUSPECT_TIMEOUT_MS + 'ms 的短超时快速失败，' +
-                    '长动作仍用正常长超时；成功一次即恢复）。'));
+                    '长动作仍用正常长超时；只有一次真正读/写 WPS 成功才恢复）。'));
             }, timeoutMs);
-            this.inflight = { id, resolve, reject, timer };
-            const frame = JSON.stringify({ id, action, params });
+            const resolveOnce = (value) => {
+                if (settled)
+                    return;
+                settled = true;
+                cleanup();
+                resolve(value);
+            };
+            rejectOnce = (error) => {
+                if (settled)
+                    return;
+                settled = true;
+                cleanup();
+                reject(error);
+            };
+            this.inflight = { id, resolve: resolveOnce, reject: rejectOnce, timer };
+            if (opts.signal) {
+                abortHandler = () => {
+                    if (settled)
+                        return;
+                    // COM has no reliable cancellation. Kill the host to stop further dispatch into the
+                    // potentially blocked STA, but do not kill WPS; the action may already be in flight.
+                    this.suspect = true;
+                    logger_1.log.warn('COM call cancelled by caller; host killed, WPS state unknown', { action, id });
+                    if (this.inflight?.id === id)
+                        this.inflight = null;
+                    this.killChild(new Error('COM call cancelled: ' + action));
+                    rejectOnce(new Error('操作已取消：' + action + '。状态未知：请求可能已经写入 WPS；请先核对文件再决定是否重试'));
+                };
+                opts.signal.addEventListener('abort', abortHandler, { once: true });
+                if (opts.signal.aborted) {
+                    abortHandler();
+                    return;
+                }
+            }
+            const frame = JSON.stringify({ id, action, params, ...(opts.guard ? { guard: opts.guard } : {}) });
             child.stdin.write(frame + '\n', (error) => {
                 if (error) {
-                    clearTimeout(timer);
-                    this.inflight = null;
-                    reject(new Error('COM host write failed: ' + error.message));
+                    if (this.inflight?.id === id)
+                        this.inflight = null;
+                    rejectOnce(new Error('COM host write failed: ' + error.message));
                 }
             });
         });
     }
     async ensureStarted() {
+        if (this.stopping)
+            throw new Error('COM host 已停止');
         if (this.isRunning)
             return;
         // A host killed a moment ago may still be tearing down; spawning into that window would look
@@ -276,7 +422,11 @@ class ComHost {
                     stdio: ['pipe', 'pipe', 'pipe'],
                     // The host records this pid in its single-instance lease, so a host left behind by a
                     // dead MCP server can be recognised as stale and taken over instead of blocking WPS.
-                    env: { ...process.env, WPS_OFFICE_CLIENT_PID: String(process.pid) },
+                    env: {
+                        ...process.env,
+                        WPS_OFFICE_CLIENT_PID: String(process.pid),
+                        WPS_OFFICE_CLIENT_STARTED_UTC: PROCESS_STARTED_UTC,
+                    },
                 });
             }
             catch (error) {
@@ -343,8 +493,10 @@ class ComHost {
         }
         clearTimeout(inflight.timer);
         this.inflight = null;
-        // WPS answered, so whatever blocked it before is gone; the normal timeout comes back.
-        this.suspect = false;
+        // Only a successful action that actually reached WPS proves the blocked WPS is responsive
+        // again. ping / local validation / TARGET_MISMATCH / unknown action never clear suspicion.
+        if (frame.wpsTouched === true && frame.result?.success === true)
+            this.suspect = false;
         inflight.resolve(frame.result || { success: false, error: 'COM host returned no result' });
     }
     onStderr(child, chunk) {
@@ -354,7 +506,9 @@ class ComHost {
         const text = this.stderrDecoder.write(chunk).trim();
         if (!text)
             return;
-        this.stderrTail.push(text);
+        // Keep a bounded diagnostic tail: this text is attached to host-exit errors that are shown
+        // to the model, so one bad PowerShell stack must never inject hundreds of KB into context.
+        this.stderrTail.push(text.length > 500 ? text.slice(0, 500) + '…[truncated]' : text);
         if (this.stderrTail.length > 8)
             this.stderrTail.shift();
         logger_1.log.debug('COM host stderr', { text: text.slice(0, 400) });

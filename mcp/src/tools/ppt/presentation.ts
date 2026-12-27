@@ -15,7 +15,6 @@
  * - wps_ppt_set_slide_theme: 套用主题模板（.thmx / .potx / .pptx）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -63,7 +62,7 @@ export const createPresentationHandler: ToolHandler = async (
     // depend on a payload field: it used to print "名称: undefined". Success is what matters.
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -76,7 +75,7 @@ export const createPresentationHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `新建演示文稿失败: ${response.error}` }],
         error: response.error,
@@ -85,7 +84,7 @@ export const createPresentationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `新建演示文稿出错: ${errMsg}` }],
       error: errMsg,
@@ -148,7 +147,7 @@ export const openPresentationHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -163,7 +162,7 @@ export const openPresentationHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `打开演示文稿失败: ${response.error}` }],
         error: response.error,
@@ -172,7 +171,7 @@ export const openPresentationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `打开演示文稿出错: ${errMsg}` }],
       error: errMsg,
@@ -236,7 +235,7 @@ export const closePresentationHandler: ToolHandler = async (
       const saveStatus = response.data?.saved ? '已保存' : '未保存';
       const warnNote = response.data?.warning ? `\n注意: ${response.data.warning}` : '';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -247,7 +246,7 @@ export const closePresentationHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `关闭演示文稿失败: ${response.error}` }],
         error: response.error,
@@ -256,7 +255,7 @@ export const closePresentationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `关闭演示文稿出错: ${errMsg}` }],
       error: errMsg,
@@ -307,7 +306,7 @@ export const getOpenPresentationsHandler: ToolHandler = async (
       const { presentations, count } = response.data;
       if (count === 0) {
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [{ type: 'text', text: '当前没有打开的演示文稿。' }],
         };
@@ -322,13 +321,13 @@ export const getOpenPresentationsHandler: ToolHandler = async (
       });
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取演示文稿列表失败: ${response.error}` }],
         error: response.error,
@@ -337,7 +336,7 @@ export const getOpenPresentationsHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取演示文稿列表出错: ${errMsg}` }],
       error: errMsg,
@@ -389,7 +388,7 @@ export const switchPresentationHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -400,7 +399,7 @@ export const switchPresentationHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `切换演示文稿失败: ${response.error}` }],
         error: response.error,
@@ -409,7 +408,7 @@ export const switchPresentationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `切换演示文稿出错: ${errMsg}` }],
       error: errMsg,
@@ -462,7 +461,7 @@ export const copySlideHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -473,7 +472,7 @@ export const copySlideHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `复制幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -482,7 +481,7 @@ export const copySlideHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `复制幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -560,7 +559,7 @@ export const insertSlidesFromFileHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -571,7 +570,7 @@ export const insertSlidesFromFileHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `导入幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -580,7 +579,7 @@ export const insertSlidesFromFileHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `导入幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -628,7 +627,7 @@ export const setActiveTargetHandler: ToolHandler = async (
     // 否则写前守卫仍会按旧绑定拦截“当前活动文稿”。
     setTargetBinding('ppt', undefined);
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [{ type: 'text', text: '已取消目标文稿锁定，后续 PPT 操作使用当前活动文稿。' }],
     };
@@ -649,7 +648,7 @@ export const setActiveTargetHandler: ToolHandler = async (
       // FIXES 88（L9）：名字对不上以前也回 success:true（只在正文里挂个 ⚠️），调用方看不见。
       // 锁已经按名字记下了 —— 文件可能稍后才打开 —— 但"没校验通过"这件事必须如实报成失败。
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         error: `没有找到名为「${name}」的已打开演示文稿`,
         content: [
@@ -664,7 +663,7 @@ export const setActiveTargetHandler: ToolHandler = async (
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -679,7 +678,7 @@ export const setActiveTargetHandler: ToolHandler = async (
     setTargetBinding('ppt', name);
     // FIXES 88（L9）：校验失败不再伪装成成功。锁照记（名字仍会被注入后续调用），但结论是"未校验通过"。
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       error: errMsg,
       content: [
@@ -724,7 +723,7 @@ export const setSlideThemeHandler: ToolHandler = async (
   const theme = typeof args.theme === 'string' ? args.theme.trim() : '';
   const presentationName = typeof args.presentationName === 'string' ? args.presentationName : undefined;
   if (!theme) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: 'theme 不能为空：需要一个存在的模板文件路径' }], error: 'theme 为空' };
+    return { id: '', success: false, content: [{ type: 'text', text: 'theme 不能为空：需要一个存在的模板文件路径' }], error: 'theme 为空' };
   }
   try {
     const response = await wpsClient.executeMethod<{ applied?: string }>(
@@ -734,15 +733,15 @@ export const setSlideThemeHandler: ToolHandler = async (
     );
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: `主题已应用: ${response.data && response.data.applied ? response.data.applied : theme}` }],
       };
     }
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `应用主题失败: ${response.error}` }], error: response.error };
+    return { id: '', success: false, content: [{ type: 'text', text: `应用主题失败: ${response.error}` }], error: response.error };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `应用主题出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `应用主题出错: ${errMsg}` }], error: errMsg };
   }
 };
 

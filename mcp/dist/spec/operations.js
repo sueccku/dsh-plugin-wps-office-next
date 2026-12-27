@@ -203,7 +203,7 @@ exports.operations = [
     (0, types_1.op)({ tool: 'wps_ppt_remove_slide_transition', action: 'removeSlideTransition', app: 'ppt', effect: 'delete' }),
     (0, types_1.op)({ tool: 'wps_ppt_replace_ppt_image', action: 'replacePptImage', app: 'ppt', effect: 'write' }),
     (0, types_1.op)({ tool: 'wps_ppt_replace_ppt_text', action: 'replacePptText', app: 'ppt', effect: 'write' }),
-    (0, types_1.op)({ tool: 'wps_ppt_set_active_target', action: 'getOpenPresentations', app: 'ppt', effect: 'write', localParams: ['name', 'clear'] }),
+    (0, types_1.op)({ tool: 'wps_ppt_set_active_target', action: 'getOpenPresentations', app: 'ppt', effect: 'write', engine: 'local', localParams: ['name', 'clear'] }),
     (0, types_1.op)({ tool: 'wps_ppt_set_animation_order', action: 'setAnimationOrder', app: 'ppt', effect: 'write' }),
     (0, types_1.op)({ tool: 'wps_ppt_set_background_color', action: 'setBackgroundColor', app: 'ppt', effect: 'write' }),
     (0, types_1.op)({ tool: 'wps_ppt_set_background_gradient', action: 'setBackgroundGradient', app: 'ppt', effect: 'write', containers: ['gradient'] }),

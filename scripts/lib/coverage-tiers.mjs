@@ -2,8 +2,9 @@
  * 覆盖率分层的唯一实现。scripts/smoke-tools.mjs（打印与 --check）与 test/spec-reproduction.test.mjs
  * （CI 棘轮）共用同一份口径，避免两处各算一遍然后慢慢漂移（FIXES 74）。
  *
- * 三层口径，从强到弱：
- *   bespoke   —— 至少有一条**非矩阵条目**的代码点到它（矩阵文件里真正的断言代码也算）
+ * 三层口径，从强到弱（注意：bespoke 只是“非矩阵测试代码里出现了这个工具名字符串”，
+ * 并不证明有行为断言；真正的行为覆盖另行补测）：
+ *   bespoke   —— 至少有一条**非矩阵条目**的代码提到它（矩阵文件里真正的断言代码也算）
  *   matrixOk  —— 只出现在矩阵条目里，期望 ok / error（至少断言了成功或明确失败）
  *   matrixAny —— 只出现在矩阵条目里，期望 any（只断言「没挂住」，最弱的一层）
  *   notDriven —— 哪里都没点到（注释里的名字不算）
@@ -24,8 +25,8 @@ export const MATRIX_FILES = ['ppt-coverage.test.mjs', 'excel-coverage.test.mjs',
 //   ① 旧值 { bespoke: 168, matrixAny: 77 } 停在 FIXES 74 当时的口径，已给 72 个工具的余量（棘轮不再咬着），
 //      而且 matrixOk 当时**不受任何约束**；
 //   ② 同日 P3 给 20 个"只断言调用成功"的工具补了真值/落盘断言（240/28/0 → 260/8/0），据此收紧。
-// 剩下的 8 个 matrixOk 是刻意的账本余量以外**待办**：它们在覆盖率报告里看得见，涨一个就红。
-export const TIER_LEDGER = { bespoke: 260, matrixOk: 8, matrixAny: 0 };
+// 2026-12-27 按实测刷新：bespoke=303，matrixOk=7，matrixAny=0（不再是旧的 260/8/0）。
+export const TIER_LEDGER = { bespoke: 303, matrixOk: 7, matrixAny: 0 };
 
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');

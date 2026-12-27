@@ -161,7 +161,7 @@
 | wps_ppt_set_textbox_style | wps_call | 设置文本框样式（字体大小、颜色、粗体等）。 |
 | wps_ppt_get_slide_title | wps_call | 获取指定幻灯片的标题。 |
 | wps_ppt_set_slide_subtitle | wps_call | 设置幻灯片的副标题。 |
-| wps_ppt_set_slide_content | 直达 | 设置幻灯片的正文内容区域。 |
+| wps_ppt_set_slide_content | 直达 | 设置幻灯片的正文内容区域；换行会拆成独立段落，每段沿用模板项目符号。 |
 | wps_ppt_set_slide_footer | wps_call | 一次设置演示文稿的页脚三件套：幻灯片编号、页脚文字、日期时间，以及日期的显示格式。 |
 | wps_ppt_set_slide_background | wps_call | 设置幻灯片背景，支持多种背景类型。 |
 | wps_ppt_set_background_color | wps_call | 设置幻灯片背景为指定颜色。 |

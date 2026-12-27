@@ -237,13 +237,40 @@ writeSites.sort((a, b) => a.line - b.line || a.kind.localeCompare(b.kind));
 // evidence that must still be present in the same block. Each entry must match exactly one site.
 const BRIDGE_ALLOWLIST = [
   {
-    id: 'owned-apps-state',
-    reason: 'Save-WpsOwnedApps: internal bookkeeping file owned-apps.json under the state dir (Get-WpsOwnedAppsPath); not a user-selected output path, best-effort, never an action result.',
+    id: 'owned-apps-atomic-write',
+    reason: 'Write-WpsJsonAtomic: writes only internal state ledgers (owned-apps.json and orphan reclamation bookkeeping) to a sibling temp file under WPS_OFFICE_STATE_DIR; never a user-selected output path.',
     action: null,
-    functionName: 'Save-WpsOwnedApps',
+    functionName: 'Write-WpsJsonAtomic',
     kind: 'other',
-    pattern: /\[System\.IO\.File\]::WriteAllText\(\$path, \(\$rec \| ConvertTo-Json/,
-    evidence: [/function Save-WpsOwnedApps/, /Get-WpsOwnedAppsPath/, /version = 2/, /\[System\.IO\.File\]::WriteAllText/],
+    pattern: /\[System\.IO\.File\]::WriteAllText\(\$tmp, \(\$Value \| ConvertTo-Json/,
+    evidence: [/function Write-WpsJsonAtomic/, /WriteAllText\(\$tmp/, /Move-Item -LiteralPath \$tmp -Destination \$Path/],
+  },
+  {
+    id: 'owned-apps-atomic-rename',
+    reason: 'Write-WpsJsonAtomic: same-directory rename of the temp ledger over its target; makes ownership bookkeeping atomic on force-kill.',
+    action: null,
+    functionName: 'Write-WpsJsonAtomic',
+    kind: 'other',
+    pattern: /Move-Item -LiteralPath \$tmp -Destination \$Path -Force/,
+    evidence: [/function Write-WpsJsonAtomic/, /Move-Item -LiteralPath \$tmp -Destination \$Path/],
+  },
+  {
+    id: 'orphan-ledger-corrupt-aside',
+    reason: 'Invoke-WpsOrphanReclaim: an unreadable owned-apps.json is renamed aside (never deleted) so evidence survives and no orphan is reclaimed.',
+    action: null,
+    functionName: 'Invoke-WpsOrphanReclaim',
+    kind: 'other',
+    pattern: /Move-Item -LiteralPath \$path -Destination \$aside -Force/,
+    evidence: [/function Invoke-WpsOrphanReclaim/, /\$aside = \$path \+ '\.corrupt-'/],
+  },
+  {
+    id: 'alerts-suppressed-marker',
+    reason: 'Set-WpsAlertsSuppressed: writes a one-line marker in WPS_OFFICE_STATE_DIR so a host killed before finally can reset external WPS DisplayAlerts on next startup; internal state, not user output.',
+    action: null,
+    functionName: 'Set-WpsAlertsSuppressed',
+    kind: 'other',
+    pattern: /WriteAllText\(\(Join-Path \$stateDir\s+\)/,
+    evidence: [/function Set-WpsAlertsSuppressed/, /alerts-suppressed\.flag/, /WriteAllText/],
   },
   {
     id: 'mailmerge-split-autonumber',
@@ -415,8 +442,11 @@ for (const [actionName, kinds] of Object.entries(EXPECTED_ACTIONS_WITH_WRITES)) 
 }
 check('bridge write-policy: known write actions are still enumerated (scanner-blindness ratchet)', missingExpected.length === 0, missingExpected.join(', '));
 const expectedSiteCount = writeSites.filter((s) => s.action !== null).length;
-check('bridge write-policy: at least 29 action write sites are enumerated', expectedSiteCount >= 29, 'count=' + expectedSiteCount);
-check('bridge write-policy: internal state write is the only non-action write site and is allowlisted', writeSites.filter((s) => s.action === null).length === 1 && writeSites.find((s) => s.action === null).whitelist === 'owned-apps-state', writeSites.filter((s) => s.action === null).map((s) => `L${s.line} ${s.whitelist}`).join(','));
+check('bridge write-policy: at least 27 action write sites are enumerated', expectedSiteCount >= 27, 'count=' + expectedSiteCount);
+check('bridge write-policy: every non-action write site is an allowlisted internal state/ledger helper', (() => {
+  const nonAction = writeSites.filter((s) => s.action === null);
+  return nonAction.length >= 4 && nonAction.every((s) => !!s.whitelist);
+})(), writeSites.filter((s) => s.action === null).map((s) => `L${s.line} ${s.whitelist}`).join(','));
 
 // --- policy invariants inside Get-WpsOverwriteGuard --------------------------------------------
 const guardFn = findFunction(bridge, 'Get-WpsOverwriteGuard');

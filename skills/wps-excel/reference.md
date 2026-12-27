@@ -171,7 +171,7 @@
 | 工具 | 在 standard 档 | 说明 |
 |---|---|---|
 | wps_excel_set_formula | 直达 | 在指定单元格设置Excel公式。 |
-| wps_excel_generate_formula | wps_call | 根据自然语言描述生成Excel公式。 |
+| wps_excel_generate_formula | wps_call | 读取工作表上下文，辅助你自己编写Excel公式（只返回表头/数据范围/当前选区，不生成也不写入公式）。 |
 | wps_excel_diagnose_formula | wps_call | 诊断公式错误，分析原因并提供修复建议。 |
 | wps_excel_evaluate_formula | 直达 | 计算并返回公式结果（由 Excel 求值，不写入任何单元格）。 |
 | wps_excel_set_print_area | wps_call | 设置打印区域（range 省略时清除）。 |

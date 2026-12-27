@@ -36,7 +36,7 @@ const RISKY = [
 export const ALERTS_ACTION_EXCEPTIONS = [];
 
 function functionBody(lines, name) {
-  const start = lines.findIndex((l) => new RegExp('^function ' + name + '\\(').test(l));
+  const start = lines.findIndex((l) => new RegExp('^function ' + name + '(?:\\s*\\(|\\s*\\{)').test(l));
   if (start < 0) return null;
   let depth = 0;
   for (let i = start; i < lines.length; i++) {
@@ -72,8 +72,13 @@ export function collectAlertsViolations(text, file = BRIDGE_PATH) {
     }
   });
 
-  // 三：DisplayAlerts 的直接读写只属于两个共用助手；注释行不算。
-  const allowed = [functionBody(lines, 'Set-WpsAlertsSuppressed'), functionBody(lines, 'Restore-WpsAlerts')].filter(Boolean);
+  // 三：DisplayAlerts 的直接读写只属于共用助手；注释行不算。Reset-WpsGlobalAlertDefaults
+  // 是宿主重启后恢复被强杀污染告警开关的唯一安全助手，也只写固定默认值。
+  const allowed = [
+    functionBody(lines, 'Set-WpsAlertsSuppressed'),
+    functionBody(lines, 'Restore-WpsAlerts'),
+    functionBody(lines, 'Reset-WpsGlobalAlertDefaults'),
+  ].filter(Boolean);
   const inHelper = (i) => allowed.some((r) => i >= r.start && i <= r.end);
   lines.forEach((line, i) => {
     if (!/\.DisplayAlerts/.test(line)) return;

@@ -16,7 +16,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.slideTools = exports.setFontColorHandler = exports.setFontColorDefinition = exports.unifyFontHandler = exports.unifyFontDefinition = exports.beautifyHandler = exports.beautifyDefinition = exports.addSlideHandler = exports.addSlideDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -35,6 +34,10 @@ exports.addSlideDefinition = {
 - comparison: 对比布局
 - titleOnly: 仅标题
 - blank: 空白页
+
+写入规则：
+- content 按换行拆成独立段落（每段沿用模板项目符号）
+- title 版式的 content 写入副标题；titleContent 等含正文占位符的版式写入正文
 
 使用场景：
 - "新建一页PPT"
@@ -59,7 +62,7 @@ exports.addSlideDefinition = {
             },
             content: {
                 type: 'string',
-                description: '幻灯片内容（针对有内容区域的布局）',
+                description: '幻灯片正文要点：titleContent 等写入正文占位符，title 版式写入副标题；换行（\\n）拆成独立段落，每段沿用模板项目符号',
             },
         },
         required: [],
@@ -89,7 +92,7 @@ const addSlideHandler = async (args) => {
             };
             const layoutName = layoutNames[response.data.layout] || response.data.layout;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -101,7 +104,7 @@ const addSlideHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `添加幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -111,7 +114,7 @@ const addSlideHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `添加幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -213,14 +216,14 @@ const beautifyHandler = async (args) => {
                 output += `- ${opName}: 处理了 ${op.count} 个元素\n`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `美化幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -230,7 +233,7 @@ const beautifyHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `美化幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -292,7 +295,7 @@ const unifyFontHandler = async (args) => {
         if (response.success && response.data) {
             const result = response.data;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -304,7 +307,7 @@ const unifyFontHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `统一字体失败: ${response.error}` }],
                 error: response.error,
@@ -314,7 +317,7 @@ const unifyFontHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `统一字体出错: ${errMsg}` }],
             error: errMsg,
@@ -360,7 +363,7 @@ const setFontColorHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setFontColor', { slideIndex, shapeIndex, color }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -372,7 +375,7 @@ const setFontColorHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置文字颜色失败: ${response.error}` }],
                 error: response.error,
@@ -382,7 +385,7 @@ const setFontColorHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置文字颜色出错: ${errMsg}` }],
             error: errMsg,

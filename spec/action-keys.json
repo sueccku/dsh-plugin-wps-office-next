@@ -1,6 +1,8 @@
 {
  "getAppInfo": [],
- "getSelectedText": [],
+ "getSelectedText": [
+  "appType"
+ ],
  "ping": [],
  "save": [
   "appType"
@@ -13,6 +15,7 @@
   "overwrite"
  ],
  "setSelectedText": [
+  "appType",
   "text"
  ],
  "wireCheck": [],

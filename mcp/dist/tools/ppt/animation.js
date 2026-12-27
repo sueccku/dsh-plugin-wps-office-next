@@ -17,7 +17,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.animationTools = exports.setAnimationHandler = exports.setAnimationDefinition = exports.applyTransitionToAllHandler = exports.applyTransitionToAllDefinition = exports.removeSlideTransitionHandler = exports.removeSlideTransitionDefinition = exports.setSlideTransitionHandler = exports.setSlideTransitionDefinition = exports.setAnimationOrderHandler = exports.setAnimationOrderDefinition = exports.getAnimationsHandler = exports.getAnimationsDefinition = exports.removeAnimationHandler = exports.removeAnimationDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -57,7 +56,7 @@ const removeAnimationHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('removeAnimation', { slideIndex, index }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -69,7 +68,7 @@ const removeAnimationHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `移除动画失败: ${response.error}` }],
                 error: response.error,
@@ -79,7 +78,7 @@ const removeAnimationHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `移除动画出错: ${errMsg}` }],
             error: errMsg,
@@ -119,7 +118,7 @@ const getAnimationsHandler = async (args) => {
             const animations = response.data.animations;
             if (!animations || animations.length === 0) {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [
                         {
@@ -139,14 +138,14 @@ const getAnimationsHandler = async (args) => {
                 output += `  ${anim.index}. [${anim.shapeName}] ${anim.effect} - ${triggerName[anim.trigger] || anim.trigger}\n`;
             });
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取动画列表失败: ${response.error}` }],
                 error: response.error,
@@ -156,7 +155,7 @@ const getAnimationsHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取动画列表出错: ${errMsg}` }],
             error: errMsg,
@@ -202,7 +201,7 @@ const setAnimationOrderHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setAnimationOrder', { slideIndex, from, to }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -214,7 +213,7 @@ const setAnimationOrderHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `调整动画顺序失败: ${response.error}` }],
                 error: response.error,
@@ -224,7 +223,7 @@ const setAnimationOrderHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `调整动画顺序出错: ${errMsg}` }],
             error: errMsg,
@@ -296,14 +295,14 @@ const setSlideTransitionHandler = async (args) => {
                 output += `\n声音: ${sound}`;
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置切换效果失败: ${response.error}` }],
                 error: response.error,
@@ -313,7 +312,7 @@ const setSlideTransitionHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置切换效果出错: ${errMsg}` }],
             error: errMsg,
@@ -351,7 +350,7 @@ const removeSlideTransitionHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('removeSlideTransition', { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -363,7 +362,7 @@ const removeSlideTransitionHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `移除切换效果失败: ${response.error}` }],
                 error: response.error,
@@ -373,7 +372,7 @@ const removeSlideTransitionHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `移除切换效果出错: ${errMsg}` }],
             error: errMsg,
@@ -419,7 +418,7 @@ const applyTransitionToAllHandler = async (args) => {
         }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -431,7 +430,7 @@ const applyTransitionToAllHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `应用切换效果失败: ${response.error}` }],
                 error: response.error,
@@ -441,7 +440,7 @@ const applyTransitionToAllHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `应用切换效果出错: ${errMsg}` }],
             error: errMsg,
@@ -481,7 +480,7 @@ const setAnimationHandler = async (args) => {
             duration: args.duration, delayIncrement: args.delayIncrement,
         }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '添加动画失败: ' + response.error }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: '添加动画失败: ' + response.error }], error: response.error };
         }
         const d = response.data || {};
         const lines = ['动画已添加（' + (d.mode === 'preset' ? '整页预设' : d.mode === 'emphasis' ? '强调' : '入场/退场') + '）'];
@@ -489,11 +488,11 @@ const setAnimationHandler = async (args) => {
             lines.push('  预设: ' + String(d.preset) + '；作用形状数: ' + String(d.animatedShapes ?? 0));
         else
             lines.push('  形状: ' + String(d.shape) + '；效果: ' + String(d.effect));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '添加动画出错: ' + errMsg }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: '添加动画出错: ' + errMsg }], error: errMsg };
     }
 };
 exports.setAnimationHandler = setAnimationHandler;

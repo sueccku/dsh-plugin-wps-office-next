@@ -26,7 +26,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.slideOpsTools = exports.setShapeFillHandler = exports.setShapeFillDefinition = exports.setSlideSizeHandler = exports.setSlideSizeDefinition = exports.setShapeTextHandler = exports.setShapeTextDefinition = exports.setSlideTitleHandler = exports.setSlideTitleDefinition = exports.addTextboxHandler = exports.addTextboxDefinition = exports.setShapeStyleHandler = exports.setShapeStyleDefinition = exports.addShapeHandler = exports.addShapeDefinition = exports.setSlideNotesHandler = exports.setSlideNotesDefinition = exports.getSlideNotesHandler = exports.getSlideNotesDefinition = exports.setSlideLayoutHandler = exports.setSlideLayoutDefinition = exports.switchSlideHandler = exports.switchSlideDefinition = exports.getSlideInfoHandler = exports.getSlideInfoDefinition = exports.getSlideCountHandler = exports.getSlideCountDefinition = exports.moveSlideHandler = exports.moveSlideDefinition = exports.deleteSlideHandler = exports.deleteSlideDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -60,7 +59,7 @@ const deleteSlideHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deleteSlide', { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -72,7 +71,7 @@ const deleteSlideHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `删除幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -82,7 +81,7 @@ const deleteSlideHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `删除幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -123,7 +122,7 @@ const moveSlideHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('moveSlide', { fromIndex, toIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -135,7 +134,7 @@ const moveSlideHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `移动幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -145,7 +144,7 @@ const moveSlideHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `移动幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -176,7 +175,7 @@ const getSlideCountHandler = async (_args) => {
         const response = await wps_client_1.wpsClient.executeMethod('getSlideCount', {}, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -188,7 +187,7 @@ const getSlideCountHandler = async (_args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取幻灯片总数失败: ${response.error}` }],
                 error: response.error,
@@ -198,7 +197,7 @@ const getSlideCountHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取幻灯片总数出错: ${errMsg}` }],
             error: errMsg,
@@ -263,14 +262,14 @@ const getSlideInfoHandler = async (args) => {
                 });
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取幻灯片信息失败: ${response.error}` }],
                 error: response.error,
@@ -280,7 +279,7 @@ const getSlideInfoHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取幻灯片信息出错: ${errMsg}` }],
             error: errMsg,
@@ -317,7 +316,7 @@ const switchSlideHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('switchSlide', { slideIndex }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -329,7 +328,7 @@ const switchSlideHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `切换幻灯片失败: ${response.error}` }],
                 error: response.error,
@@ -339,7 +338,7 @@ const switchSlideHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `切换幻灯片出错: ${errMsg}` }],
             error: errMsg,
@@ -400,7 +399,7 @@ const setSlideLayoutHandler = async (args) => {
                 title_only: '仅标题',
             };
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -412,7 +411,7 @@ const setSlideLayoutHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置幻灯片布局失败: ${response.error}` }],
                 error: response.error,
@@ -422,7 +421,7 @@ const setSlideLayoutHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置幻灯片布局出错: ${errMsg}` }],
             error: errMsg,
@@ -466,7 +465,7 @@ const getSlideNotesHandler = async (args) => {
             if (all) {
                 const d = response.data;
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [{
                             type: 'text',
@@ -476,7 +475,7 @@ const getSlideNotesHandler = async (args) => {
             }
             const notes = response.data.notes || '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -490,7 +489,7 @@ const getSlideNotesHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取幻灯片备注失败: ${response.error}` }],
                 error: response.error,
@@ -500,7 +499,7 @@ const getSlideNotesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取幻灯片备注出错: ${errMsg}` }],
             error: errMsg,
@@ -541,7 +540,7 @@ const setSlideNotesHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideNotes', { slideIndex, notes }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -553,7 +552,7 @@ const setSlideNotesHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置幻灯片备注失败: ${response.error}` }],
                 error: response.error,
@@ -563,7 +562,7 @@ const setSlideNotesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置幻灯片备注出错: ${errMsg}` }],
             error: errMsg,
@@ -659,7 +658,7 @@ const addShapeHandler = async (args) => {
             };
             const typeName = shapeNameMap[type || 'rectangle'] || type;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -671,7 +670,7 @@ const addShapeHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `添加形状失败: ${response.error}` }],
                 error: response.error,
@@ -681,7 +680,7 @@ const addShapeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `添加形状出错: ${errMsg}` }],
             error: errMsg,
@@ -763,14 +762,14 @@ const setShapeStyleHandler = async (args) => {
                 output += `\n实际圆角半径: ${response.data.roundness}`;
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置形状样式失败: ${response.error}` }],
                 error: response.error,
@@ -780,7 +779,7 @@ const setShapeStyleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置形状样式出错: ${errMsg}` }],
             error: errMsg,
@@ -795,7 +794,7 @@ exports.addTextboxDefinition = {
     name: 'wps_ppt_add_textbox',
     description: `在幻灯片中添加文本框。
 
-坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。
+坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox，并关闭 WPS 按文字自动收缩尺寸，请求的宽高会固定保留。
 不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。
 
 使用场景：
@@ -861,7 +860,7 @@ const addTextboxHandler = async (args) => {
             const targetSlide = response.data?.slideIndex ?? slideIndex ?? 1;
             const shapeName = response.data?.name ? `\n名称: ${response.data.name}` : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -873,7 +872,7 @@ const addTextboxHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `添加文本框失败: ${response.error}` }],
                 error: response.error,
@@ -883,7 +882,7 @@ const addTextboxHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `添加文本框出错: ${errMsg}` }],
             error: errMsg,
@@ -927,7 +926,7 @@ const setSlideTitleHandler = async (args) => {
         }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -939,7 +938,7 @@ const setSlideTitleHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置幻灯片标题失败: ${response.error}` }],
                 error: response.error,
@@ -949,7 +948,7 @@ const setSlideTitleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置幻灯片标题出错: ${errMsg}` }],
             error: errMsg,
@@ -984,14 +983,14 @@ const setShapeTextHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setShapeText', { slideIndex, shapeIndex, text }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: `形状文字设置成功！\n形状: ${response.data.name}\n文字: "${text}"` }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置形状文字失败: ${response.error}` }],
                 error: response.error,
@@ -1001,7 +1000,7 @@ const setShapeTextHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置形状文字出错: ${errMsg}` }],
             error: errMsg,
@@ -1055,7 +1054,7 @@ const setSlideSizeHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setSlideSize', { width, height, scaleContent }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -1067,7 +1066,7 @@ const setSlideSizeHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置幻灯片尺寸失败: ${response.error}` }],
                 error: response.error,
@@ -1077,7 +1076,7 @@ const setSlideSizeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置幻灯片尺寸出错: ${errMsg}` }],
             error: errMsg,
@@ -1113,7 +1112,7 @@ const setShapeFillHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setShapeFill', { slideIndex, shapeIndex, color }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -1125,7 +1124,7 @@ const setShapeFillHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置形状填充失败: ${response.error}` }],
                 error: response.error,
@@ -1135,7 +1134,7 @@ const setShapeFillHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置形状填充出错: ${errMsg}` }],
             error: errMsg,

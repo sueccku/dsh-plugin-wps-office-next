@@ -16,7 +16,6 @@
  * - wps_ppt_end_slide_show: 结束放映
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -73,7 +72,7 @@ export const getSlideMasterHandler: ToolHandler = async (
         .slice(0, 20)
         .map((s) => `  ${String(s.name ?? '?')}（类型 ${String(s.type ?? '?')}）@ ${String(s.left ?? '?')},${String(s.top ?? '?')} ${String(s.width ?? '?')}x${String(s.height ?? '?')}`);
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -86,7 +85,7 @@ export const getSlideMasterHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取母版信息失败: ${response.error}` }],
         error: response.error,
@@ -95,7 +94,7 @@ export const getSlideMasterHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取母版信息出错: ${errMsg}` }],
       error: errMsg,
@@ -149,7 +148,7 @@ export const setMasterBackgroundHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -160,7 +159,7 @@ export const setMasterBackgroundHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置母版背景失败: ${response.error}` }],
         error: response.error,
@@ -169,7 +168,7 @@ export const setMasterBackgroundHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置母版背景出错: ${errMsg}` }],
       error: errMsg,
@@ -224,7 +223,7 @@ export const addMasterElementHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -235,7 +234,7 @@ export const addMasterElementHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `添加母版元素失败: ${response.error}` }],
         error: response.error,
@@ -244,7 +243,7 @@ export const addMasterElementHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `添加母版元素出错: ${errMsg}` }],
       error: errMsg,
@@ -306,7 +305,7 @@ export const addPptHyperlinkHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -317,7 +316,7 @@ export const addPptHyperlinkHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `添加超链接失败: ${response.error}` }],
         error: response.error,
@@ -326,7 +325,7 @@ export const addPptHyperlinkHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `添加超链接出错: ${errMsg}` }],
       error: errMsg,
@@ -383,7 +382,7 @@ export const removePptHyperlinkHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -394,7 +393,7 @@ export const removePptHyperlinkHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `移除超链接失败: ${response.error}` }],
         error: response.error,
@@ -403,7 +402,7 @@ export const removePptHyperlinkHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `移除超链接出错: ${errMsg}` }],
       error: errMsg,
@@ -467,7 +466,7 @@ export const findPptTextHandler: ToolHandler = async (
       const result = response.data;
       if (result.count === 0) {
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [
             {
@@ -484,13 +483,13 @@ export const findPptTextHandler: ToolHandler = async (
       });
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `搜索文本失败: ${response.error}` }],
         error: response.error,
@@ -499,7 +498,7 @@ export const findPptTextHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `搜索文本出错: ${errMsg}` }],
       error: errMsg,
@@ -559,7 +558,7 @@ export const replacePptTextHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -570,7 +569,7 @@ export const replacePptTextHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `替换文本失败: ${response.error}` }],
         error: response.error,
@@ -579,7 +578,7 @@ export const replacePptTextHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `替换文本出错: ${errMsg}` }],
       error: errMsg,
@@ -635,7 +634,7 @@ export const startSlideShowHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -646,7 +645,7 @@ export const startSlideShowHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `开始放映失败: ${response.error}` }],
         error: response.error,
@@ -655,7 +654,7 @@ export const startSlideShowHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `开始放映出错: ${errMsg}` }],
       error: errMsg,
@@ -700,13 +699,13 @@ export const endSlideShowHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: '幻灯片放映已结束。' }],
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `结束放映失败: ${response.error}` }],
       error: response.error,
@@ -714,7 +713,7 @@ export const endSlideShowHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `结束放映出错: ${errMsg}` }],
       error: errMsg,

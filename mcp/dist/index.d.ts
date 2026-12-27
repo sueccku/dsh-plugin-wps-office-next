@@ -9,13 +9,6 @@
  * - 开发模式：npm run dev
  * - 生产模式：npm run build && npm start
  */
-export { WpsMcpServer, createMcpServer } from './server/mcp-server';
-export { ToolRegistry, toolRegistry, registerTool } from './server/tool-registry';
-export { WpsClient, wpsClient } from './client/wps-client';
-export { log, logger, createChildLogger } from './utils/logger';
-export * from './utils/error';
-export * from './types/tools';
-export * from './types/wps';
 /**
  * 主函数 - 程序入口
  */

@@ -15,6 +15,8 @@
 >
 > **2026-10-18 历史文件整理（R18）**：`docs/tool-roadmap.md` 已删除（判据/方法见 `docs/HANDOFF.md` §8.5）；
 > `docs/scenarios/` 移到 `docs/archive/scenarios/`，下方历史条目里的场景卡链接已重指向。
+>
+> **2026-12-27 编号现状说明**：本文件正文是历史原貌，编号 92–113 段存在物理倒序；**95 号未形成独立条目**（相关 W1-4 原则见引用它的测试与提交 `0dfde17`），不伪造当时读数。索引生成器已改为识别 `##` 条目标题、排除条目内部的 `### N.` 小节并拒绝重复编号；缺失编号不会被补造。
 
 <!-- FIXES-INDEX:BEGIN（由 scripts/gen-fixes-index.mjs 生成，勿手改） -->
 ## 索引（编号 + 标题）
@@ -154,8 +156,6 @@
 | 129 | 全面体检（2026-12-19）：AI 规则/文档时效、`host-lease` 状态隔离、`repair` 护栏；DSH 0.3.0-rc.4 静态核验 |
 | 130 | 代码安全修复（2026-12-20）：输出覆盖保护、只读保存拒绝、严格布尔、逃生舱边界、超时/协议/检索/工具面 |
 | 131 | 设计评审落地（2026-12-22）：契约单一事实源、目标绑定/写前守卫、日志脱敏、运行时安全/结构化、门禁与文档收敛 |
-| 132 | D1 字节预算 80,000 → 120,000（2026-12-25，用户决定） |
-| 133 | DSH 0.4.0-alpha.1 兼容性更新 + MCP 行加载竞态与 Node 候选顺序修复（2026-12-25） |
 <!-- FIXES-INDEX:END -->
 
 ## 已修复
@@ -2706,6 +2706,8 @@ powershell … -File C:\Users\qwer\.dsh\profiles\desktop\node_modules\dsh-plugin
 **为什么值得单记一条**：这与 FIXES 84（文件清单 ≠ 执行入口）、85（直接跑 ≠ 经 npm 跑）是同一条线的第三次：
 **「你以为你在测的东西」和「实际被测的东西」根本不是一回事**。三次都发生在发布/自动化边界上。
 
+> **2026-12-27 更正（原文保留）**：上面“PowerShell 缓存旧脚本、改内容长度可绕过”的归因已被 FIXES 92 P8 的实测推翻。真正根因是 Windows PowerShell 5.1 把**无 UTF-8 BOM 的中文 `.ps1`** 按 ANSI/GBK 读取，乱码吞掉了下一条语句；改长度只是碰巧改变字节对齐。现行修法是所有会被直接执行、含非 ASCII 的 `.ps1` 都带 UTF-8 BOM（`npm run lint` 全仓检查），不要再按“脚本缓存”去改文件长度。
+
 **验收**：修前 `word-common-coverage` 因旧宿主红 1–3 条；修后 `run-tests.ps1 -Filter "word-*"` 六个文件
 **141 项全绿**，其中新回归文件 31 项由 runner 驱动通过。
 
@@ -5106,3 +5108,69 @@ Error: Cannot find module '<app>\resources\runtime\primary-runtime\dependencies\
 - **测试**：`test/plugin.test.mjs` 的 ctx 桩加 `provide`，断言服务与路径；`test/mcp-node.test.mjs` 断言补丁 inject / 服务表达式、不再读 env、候选顺序；`test/install-selfcheck.test.mjs` 把“plugin 行在前”改为“MCP 行 inject 运行时服务”，并断言 doctor 打出新的 `mcp wiring` 行；`scripts/doctor.mjs` 增加该接线自检（缺 inject 或 command 不读服务即 ERROR）。
 - **验证**：三个相关静态测试通过（`plugin.test.mjs` 45/45、`mcp-node.test.mjs` 22/22、`install-selfcheck.test.mjs` 7/7）；用 0.4.0-alpha.1 真实 Cordis+Loader 探针：skills 服务未提供时消费行不 apply；提供后 `plugin.js` 注册 4 个技能并给出 `wpsOfficeNextRuntime`，MCP 形状的消费行才读到服务配置，`!!js` 全部解析为存在的绝对路径（`command`、`args[0]`、`cwd`、`WPS_OFFICE_HOST_SCRIPT`）；`npm run gates:quick` 全绿（8 步、静态测试 29/29 文件，约 38.5 s）。未跑真机整轮 / 真实模型轮次 / `accept-install` / `e2e`。
 - **文档**：README（环境要求 DSH/Node 行、Desktop Node 解析顺序、doctor 示例）与 HANDOFF §8/§9 更新到 `0.4.0-alpha.1` 的静态+探针状态；历史审计快照与 FIXES 129 旧读数保留。
+
+### 134. PPT 界面比对修复（2026-12-26）：标题页 content 丢失、多行正文仅首行项目符号、文本框高度被自动收缩
+
+- **来源**：已安装插件的界面截图比对（CUA）发现三处“用户看到的效果与插件回报/意图不一致”。旧行为实测：`wps_ppt_add_slide {layout:"title", content:"..."}` 回报成功但副标题仍是“单击此处添加副标题”；正文传 `要点一\n要点二\n要点三` 后界面只有第一行带项目符号；`wps_ppt_add_textbox {height:56, fontSize:24, text:"..."}` 读回实际高度 `36.25pt`。
+- **根因**：`addSlide` 只给占位符类型 2（正文）写 `content`，`title` 版式的副标题是类型 4；`addSlide` / `setSlideContent` 把 LF 原样赋给 `TextRange.Text`，COM 将其当作段内软换行（PPTX 仍为 1 个段落）；`addTextBox` 没有关闭 WPS 的文字自动适配，设置字号/字体后按文字自动收缩高度（裸 COM 探针：默认 `AutoSize=1`，设 24pt 微软雅黑后 `56 → 36.25`；先设 `TextFrame.AutoSize=0` 后保持 56）。
+- **修复（`mcp/scripts/wps-com.ps1`，同步重建 `host/wps-actions.ps1`）**：
+  - `addSlide` 的 `content` 同时匹配正文占位符(2)与副标题占位符(4)，写入首个可用占位符；没有任何可写占位符时用 `Add-WpsWarning` 明说未写入并给出下一步，不再静默丢弃。
+  - 新增 `ConvertTo-PptParagraphText`：CRLF/LF 统一为 CR 后赋给 `TextRange.Text`，`addSlide` 与 `setSlideContent` 共用，使每个换行成为独立段落并继承项目符号。
+  - `addTextBox` 在写文字前设置 `TextFrame.AutoSize = 0`（ppAutoSizeNone），保留调用方请求的宽高（内部失败会记 warning）。
+- **工具描述与技能**：`wps_ppt_add_slide` / `wps_ppt_set_slide_content` 写明多行分段与 `title` 版式写副标题；`wps_ppt_add_textbox` 写明请求宽高固定保留；`skills/wps-ppt/SKILL.md` 与 `recipes/create-deck.md` 同步用法。
+- **测试**：`test/ppt-contract-fixes.test.mjs` 新增 3 组真机回归（标题页 content 落入类型 4 副标题占位符；`add_slide` 三行→3 段、`set_slide_content` 两行→2 段；24pt 字体文本框保持 `520×56pt`），并用 `python-pptx` 读落盘 PPTX 独立核对。修复前运行出现 4 条 FAIL（标题占位符空、段落数 1/1、高度 36.25），修复后 **PPT CONTRACT FIX TESTS OK (71)**；独立运行本机需将 `WPS_OFFICE_HOST_SCRIPT` 指向仓库 `host/wps-com-host.ps1`（以免命中已安装旧副本）。
+- **2026-12-26 补记**：新增写入规则后 `wps_ppt_add_slide` 展平 318 字，超过当时 `compactDescription` 的 300 字默认上限，standard 档描述被抽成 `添加新幻灯片到演示文稿。 - titleOnly: 仅标题…`（30 字），布局列表与新写入规则对模型不可见；已在 FIXES 135 将默认上限改为 800 并重新生成 spec。
+
+### 135. compactDescription 默认上限 300→800（2026-12-26）：恢复 `wps_ppt_add_slide` 标准档完整描述 + 文档口径同步
+
+- **来源**：FIXES 134 给 `wps_ppt_add_slide` 增加「写入规则」后，完整描述展平 318 字，超过 `compactDescription` 的 300 字默认上限；压缩逻辑只挑中 `- titleOnly: 仅标题` 这条命中约束关键词的条目，standard 档模型可见描述从完整 226 字退化为 `添加新幻灯片到演示文稿。 - titleOnly: 仅标题…`（30 字），布局列表与新增写入规则对模型不可见。
+- **修复**：`mcp/src/server/toolset.ts` 的 `compactDescription` 默认 `max` 300→800（注释同步历史 110→300→800），≤800 字原样返回、超长才按句/条目抽取；`mcp/dist` 经 tsc 重建，`spec/advertised-descriptions.json`、`docs/current-numbers.md` 重新生成。standard 档 `wps_ppt_add_slide` 恢复 318 字完整描述；广告面 schema 77,169→83,040 字节（≈22,048→23,726 tokens，仍低于 120,000 上限），minimal 档 3,264→3,820 字节（门面工具描述不再被截），full 档 215,088→214,916 字节（删两处过时 macOS 建议）。
+- **测试**：`test/runtime-contract.test.mjs` 新增 2 条断言（默认上限对 575 字描述原样返回、显式 300 仍截短；`wps_ppt_add_slide` 默认描述保留布局列表与写入规则），随 `gates:code` 的 `test:static` 执行。
+- **文档**：HANDOFF 核实时间/工作区/§8 当前待办/构建脚本行、README 与 AGENTS 的静态测试项数指路（改为看 `npm run test:static` 实际输出）、docs/README 的 Unreleased 表述、PPT Skill（`SKILL.md` + `references/layout-and-shapes.md` 补 `add_textbox` 关闭自动收缩、请求宽高固定保留）一并修订；FIXES 134 追加补记。
+- **附随清理**：上限提高后完整描述对模型可见，顺带删掉 `wps_excel_export_chart_as_image` 与 `wps_ppt_export_slide_as_image` 描述里的过时 macOS 输出建议（本插件仅支持 Windows）。
+- **验证**：`npm run gates:code` 15 步全绿（42.4 s）；spec 复现 33 项、参数契约 A–D 各类静默失效为 0、`advertised-descriptions` 100 条与 standard `tools/list` 一致；`test:static` 29/29 文件全绿（其中 `runtime-contract.test.mjs` 186/186）。未跑真机整轮 / e2e / 真实模型轮次。
+
+### 136. 设计审查核验与系统性修复（2026-12-27）：测试隔离、生命周期、目标守卫、模型可见契约与参数语义
+
+- **来源**：对 `.tmp-review/design-review-2026-12-26.md`（2026-12-26 项目整体设计只读审查）逐条复核后，修复其中已确认的硬缺陷；不以“只写建议”代替落地。
+- **测试与真实状态隔离**：`open-safety`/`target-identity` 不再枚举并关闭全部文档（改为只关闭本测试按完整路径创建的文件，并保留用户原有文档数基线）；`target-ambiguity` 发现已有工作簿/演示文稿会在创建前拒绝运行，只清理自己命名的对象；`orphan-reclaim`/`orphan-identity` 默认跳过，只有专用无文档会话显式设 `WPS_OFFICE_LIVE_ORPHAN_TESTS=1` 才运行并使用临时 stateDir/私有互斥量；`run-static-tests.mjs` 用临时 HOME/USERPROFILE/LOG_DIR/STATE_DIR、固定工具面和用户开关清除、单文件超时与 finally 清理；`harness.mjs` 的 initialize 纳入超时/退出监听并保留 stderr 尾部；`logging-safety` 显式清除 `WPS_OFFICE_LOG_DIR` 以继续验证默认 HOME 路径。AGENTS/HANDOFF 增加 live 测试安全前提。
+- **生命周期与台账**：MCP server 统一处理 SIGINT/SIGTERM/SIGHUP/stdin end/close/server.onclose/uncaught/rejection，幂等关闭并释放 COM host；`ComHost.stop()` 后拒绝队列新任务且不再重启宿主；超时/suspect 只在真实触达 WPS 的成功响应后清除（宿主在帧顶层报告 `wpsTouched`）；外部 WPS 的 `DisplayAlerts` 被强杀污染时按 stateDir 标记在下一宿主恢复，正常启动不碰用户 WPS；孤儿记录改为原子写、区分 v1 无 identities 与 v2 身份为 null、安全跳过时保留未处理项、坏 JSON 改名留存；lease/台账补充 client/host 启动时间核对，`StartedUtc` 在 dot-source 前取样；拒绝文案不再教用户删除租约文件。
+- **目标守卫与只读边界**：写前守卫从动作参数袋移到请求帧顶层 `guard:{app,name}`，params 中的 `__target*` 直接拒绝；纯读 action 不再被写前守卫拦截；`wps_execute_method` 的 appType 大小写/全 action 推导、跨应用动作按显式 appType→saveAs 扩展名→唯一绑定推断，多绑定无法唯一确定时 fail-closed；守卫核对显式 `presentationName`/`close(name)` 是否等于绑定目标，不再只比较 Active*；`openWorkbook`/`openPresentation` 成功后激活并提示失败；PPT 白名单补 `setThemeColors` 并加扫描测试。`set_active_target` 标为 `engine:'local'`，`getOpenPresentations` 恢复为纯读；只读动作不再通过 `Get-WpsApp` 启动 WPS，`getOpen*` 未运行返回 count 0；`save` 改用已注册实例且不再先拉起 Excel；`getSelectedText`/`setSelectedText` 以显式/唯一 appType 解析、绝不默认改 Word 选区；`evaluateFormula` 删除写右下角单元格的兜底；`setCellFormat` 全部格式参数先校验后写入（严格布尔、颜色、字号、对齐），失败不留下半套格式；`mailMerge.splitDir` 在创建目录/文件前执行输出根校验；`clean_data` 预算乘操作数并关闭 ScreenUpdating；`createSheet`/`createWorkbook` 失败回滚；`write_range` 支持布尔单元格并透传错误；`set_print_area` 不再要求 range；列增删 `count:0` 不再默认 1；`read_range` 按子区间真分页。
+- **模型可见结果**：错误结果在 `content` 首行附加“错误码 + retryable + stateUnknown”（JSON 正文改为补充字段而仍保持合法 JSON），因为 DSH 只把 content 文本交给模型；补齐/修正 `NAME_CONFLICT`、`UNSAVED_TARGET`、`COM_BUSY`、`COM_ERROR`、`HOST_EXITED.stateUnknown` 与 `INVALID_PARAMS`/枚举/范围/默认值校验；annotations 对覆盖式 write、close_*、delete 标 destructive，对 add/insert/create/duplicate 保持 additive；`wps_help` 摘要按句子/标点边界截断、否定语境“不可撤销”不再命中撤销，convert_* 归 common 且保留 `app=convert` 旧筛选。
+- **超时/取消/预算**：`CallTool` 透传 `extra.signal` 与整请求 310s deadline，`ComHost` 入队与出队均检查取消/截止时间；排队期间按截止时间快速拒绝，执行中取消会杀宿主并明确状态未知；`wps_batch` 270s 墙钟预算、超时/取消后不再派发后续项并返回 stoppedBy/notExecuted；长动作 240s，补齐 exportPdf/mailMerge/cleanData/compressImages/embedFonts；环境超时非数字回退默认值；stderr 单条截断；宿主兜底帧保留请求 id，params 序列化失败不再以空对象派发，JSON 深度 32。
+- **打包、门禁与文档**：包只发布运行时需要的 `scripts/doctor.mjs` 与 `scripts/lib/mcp-node.mjs`（不再发整个 scripts 目录/上游 mcp/scripts）；`mcp/package.json` 去掉 jest/ts-jest/ts-node/rimraf 等未使用 devDependencies 并更新锁文件；verify-package 用临时 HOME/LOG/STATE，真实 import 包内 plugin.js 并 apply()（验证四项技能与服务路径）、校验包内链接/PS1 BOM、从包自身 toolset 推导期望广告集；lint 用 js-yaml 真解析全部 YAML、统一检查所有可执行 PS1 的 BOM；`suggest-regression` 不再把 live 测试当静态测试，域测试不再被 tier 静默丢弃；run-tests 把非零崩溃计入 fail；FIXES 索引排除条目内小节并拒绝重复编号；HANDOFF 的“PowerShell 缓存”误诊改为 BOM/编码根因并加 FIXES 87 更正注；Skill 移除包内不存在的 archive 链接、隐藏工具示例改为 wps_call、修正内容控件/二维数组/形状填充参数；880 次工具 handler 内 UUID 生成被移除（id 统一由注册表覆盖）。
+- **验证**：本轮只运行不触碰 WPS/真实用户状态的门禁与静态测试。`npm run gates:quick` 8 步全绿（lint 0 违规、verify --static 23 项、参数契约 A–D 静默失效 0、spec 复现 33 项、静态测试 **30/30 文件**全绿、其中新增 `review-fixes-static.test.mjs` 33 项）；`npm run verify:package` 30 项全绿（真实加载包内 plugin.js/apply、四项技能注册、包内 PS1 BOM、包自洽广告集、MCP 握手）；错误码分类复算中，桥字面量错误落入 INTERNAL 从 76/142 降到 9/152（5.9%），handler 单引号错误从 51/52 降到 7/50（14.0%），其余仍由文案规则兜底。未运行真机 WPS 回归、`e2e`、`accept-install` 或真实模型轮次（按 AGENTS §1/§2 需用户明确授权）；因此 DisplayAlerts 复位、COM 取消、真实创建/关闭/导出、mailMerge 根校验和 read_range 真分页的实机行为仍需在隔离测试机验证。
+
+> **2026-12-27 后续**：136 留下的真机待验证项已在下方 FIXES 137 中实测；上面这条验证记录仍是当时的只读状态。
+
+### 137. 真机验收（2026-12-27）：DisplayAlerts 复位、取消/超时、真实打开/关闭/导出、splitDir 根校验、read_range 真分页与 setCellFormat COM 行为
+
+- **机器空闲前提**：开始前在 Windows PowerShell 5.1 的 STA 会话中查询 COM ROT，Excel/Word/PPT 均未注册；没有带窗口的用户文档；仅有 WPS 后台加载项宿主 `wps.exe`（PID 12760，`aspcenter.dll --host`），旧租约里的 host/client PID 都已不存在，也没有测试进程。因此本轮在隔离临时 HOME/STATE/LOG 目录中使用了真实 WPS，且只用测试自建文档。
+- **新增真机验收**：
+  - `test/review-live-data.test.mjs`（**56 项通过**）：在无任何既有文档的前提检查后，真实打开/创建/保存/按名字关闭/只读重开 Excel、Word、PPT；真实 `convert_to_pdf` 产出 `%PDF`，无 `overwrite` 时既有文件字节不变；`write_range` 写入 boolean/number/string 并读回；真实 `read_range` 对整表 `A1:B1048576` 取第 1001–1002 行、首页 `A1:B3`、全列 `A:A` 的页面内容正确且不吞表头；`setCellFormat` 的合法格式（含 `justify`）落到真实 COM，无效颜色整体拒绝且不留下部分 bold，raw `wrapText:"false"` 正确为 `false`；`mailMerge splitDir` 在 `WPS_OFFICE_OUTPUT_ROOTS` 外拒绝且目标目录不创建，在允许根内真实生成 2 份按 `fileNameField` 命名的 `.docx`。
+  - `test/review-live-lifecycle.test.mjs`（**28 项通过**）：测试启动前要求没有任何已注册 WPS 应用实例。用 PowerShell 5.1 直接启动插件之外的外部 Excel 并保留已打开工作簿：写 `alerts-suppressed.flag` 并把外部 Excel 的 `DisplayAlerts` 置为 `false` 后启动 MCP/宿主，新的宿主把外部 Excel 的 `DisplayAlerts` 复位为 `true` 并删除 marker，宿主停止后外部 Excel 仍存活；不写 marker 时启动宿主不擅自改变外部 Excel 已设为 `false` 的 `DisplayAlerts`。外部 Excel 填充 20,000 格后，在 `TIMEOUT=2000ms / LONG=3000ms / SUSPECT=1000ms` 下执行慢速 `cleanData`，真实超时后报状态未知且 `isSuspect=true`；随后 `ping` 成功但不解除 suspect，循环调用真实 `getAppInfo` 直到成功后 suspect 清除。填充 8,000 格后执行 `cleanData` 并在 350ms 调用 `AbortController.abort()`，收到“取消 + 状态未知”且 `isSuspect=true`；`ping` 不清除，下一次真实 WPS 调用成功后恢复。测试结束调用外部 Excel 的清理路径并关闭它。
+  - 其余现有真机测试逐个通过：`range-limits` 15/15、`cell-format` 25/25、`word-longtail` 48/48、`open-safety` 23/23、`close-safety` 36/36、`output-safety` 28/28、`target-identity` 26/26、`target-ambiguity` 20/20、`file-ops` 14/14、`honest-reporting` 21/21、`excel-range` 16/16、`word-common-coverage` 59/59、`error-contract` 21/21、`target-binding` 76/76；随后 `scripts\run-tests.ps1 -Tier smoke` 选中 8 文件，**308 PASS / 0 FAIL，ORPHANS_LEFT=0**。每个 runner 批次都按 PID 基线回收了本轮新建的 WPS 进程，未使用全量强杀。
+- **真机暴露并修复的问题**：
+  - `test/open-safety.test.mjs` 中残留一个孤立的 `};`，导致首次真机运行直接 `SyntaxError: Unexpected token '}'`；删除后 23/23 通过。这是上一轮修改测试时留下的真错误，静态清单当时没有覆盖到该语法位置。
+  - `mcp/src/client/wps-client.ts` 的 `saveAs` 推断会在 `outputPath` 为 `.html` 等模糊扩展名时，从唯一会话绑定猜出 appType 并执行，和 `save_as` 必须由调用方显式传 appType 的契约冲突。`output-safety` 真机因此有 4 项失败。现已改为：`saveAs` 只按扩展名推断；模糊扩展名不再从绑定猜，直接交给桥返回“无法仅凭扩展名判断”的拒绝（`saveAs` 之外的动作仍按显式 appType / 扩展名 / 唯一绑定推断）。`output-safety` 恢复为 28/28。
+  - `test/target-binding.test.mjs` 仍有 FIXES 136 之前的断言：认为按名字关闭非绑定工作簿 B 应成功，以及活动 P1 而绑定 P2 时 `add_slide` 必须以 `TARGET_MISMATCH` 拒绝。实际实现现在按真实显式目标核对：按名字关 B（B≠绑定 A）会拒绝并提示先 switch，普通 `add_slide` 会注入 `presentationName=P2` 从而把页加到绑定的 P2 而不动活动的 P1，只有显式传入与绑定不一致的 `presentationName` 才拒绝。测试已更新为这一契约，并保留 raw COM 页数/单元格校验；`target-binding` 76/76、smoke 308/308。这是测试与已声明行为的对齐，不是产品行为改动。
+  - 两条新增 live 测试最初把 `USERPROFILE`/`HOME` 指向只有空目录的临时 home，Windows PowerShell 5.1 因找不到 `AppData\Local`，把 `Microsoft\Windows\PowerShell\ModuleAnalysisCache` 写到了当前目录（仓库根出现未跟踪的 `Microsoft/`）。现已在两条测试的临时 home 下创建 `AppData\Local` 与 `AppData\Roaming`；复跑 `review-live-data` 56/56、`review-live-lifecycle` 28/28，仓库根不再生成该缓存目录，原有的本次测试缓存已删除，未改动其他未跟踪文件。
+- **验证边界**：本轮没有运行 `-Tier full` 整轮（当前 `testFiles=80`）、e2e、accept-install 或真实模型调用（按 AGENTS §1/§2 需用户明确授权）；没有运行需要显式 `WPS_OFFICE_LIVE_ORPHAN_TESTS=1` 的孤儿重启用例。上述真机测试确认的是无用户文档隔离会话中的行为，不等同于桌面 UI 交互验收。测试结束后应再做一次 ROT/进程核对，确认只回到初始后台 WPS 宿主。
+
+### 138. 扩展验收（2026-12-27）：`-Tier full` 整轮、孤儿重启用例、accept-install、e2e 与模型凭据边界
+
+- **授权与前置**：用户明确要求执行 137 列出的未运行项。开始时机器仍无注册 WPS 文档应用、无用户文档（仅有初始后台 `wps.exe` PID 12760）；没有使用 `-AllWps` 或 `reap-wps -All`，常规测试继续按 PID 基线/临时 stateDir/私有互斥量运行。孤儿用例按设计会强杀所有 WPS 进程，执行后初始 PID 12760 也被清除；最终无 WPS 进程、ROT 无实例。
+- **`-Tier full` 首轮（暴露 5 个失败）**：`scripts\run-tests.ps1 -Tier full` 选中 **80 文件**，首轮 **3034 PASS / 5 FAIL**、`ORPHANS_LEFT=0`，坏文件为 `confirm-dialog`、`excel-page-setup`、`ppt-coverage`、`ppt-slimming`。
+  - `excel-page-setup.test.mjs`（2 项失败）：未知 `paperSize` 与未知 `visible` 现在在进入桥之前就由 schema 枚举校验拒绝，返回 `INVALID_PARAMS` 并提示“参数 paperSize/visible 的值无效”及允许值；测试仍断言旧的桥文案 `unknown paperSize` / `unknown visible`。
+  - `ppt-slimming.test.mjs`（1 项失败）：`borderStyle: 'wavy'` 同样被 schema 枚举拒绝，测试仍断言旧桥文案 `unknown borderStyle`。
+  - `ppt-coverage.test.mjs`（1 项失败）：中文 `layout` 被 schema 枚举拒绝，提示参数与允许值；测试仍检查旧的“可用值”措辞。
+  - `confirm-dialog.test.mjs`（1 项失败）：它的 `excel-page-setup` 子场景继承了上述 2 项失败；修正后 7/7。
+  - 处理：这批是 FIXES 136 将枚举/范围校验前移到 schema 后的过期断言，不是产品回归。四个测试改为验证真实契约：`!ok`、错误码 `INVALID_PARAMS`、`参数 <name> 的值无效` 以及允许值/参数名；非法值仍被拒绝。其余行为断言（真实 COM 读回、保存后的 openpyxl 校验等）未放宽。
+- **孤儿重启用例（显式开启）**：设置 `WPS_OFFICE_LIVE_ORPHAN_TESTS=1` 后以 `run-tests.ps1 -Filter 'orphan-*.test.mjs'` 运行。
+  - `orphan-identity.test.mjs` **22/22 通过**。
+  - `orphan-reclaim.test.mjs` 首跑 **17/18**，失败项为 `FIXES 102: the reclaim is already done when ready arrives`（`recordAtReady=true`）。根因是 `Invoke-WpsOrphanReclaim` 把 `GetActiveObject` 抛出的 `MK_E_UNAVAILABLE (0x800401E3)`（该 ProgID 当前根本没有运行实例）也当作一般 COM 异常加入 `remaining`，于是孤儿的应用已经退出，台账却仍被写回，宿主发出 `ready` 时记录尚未清除。现已在 `mcp/scripts/wps-com.ps1` 把查找调用单独捕获：明确无实例（内层 HResult `-2147221021` 或消息含 `0x800401E3`/`MK_E_UNAVAILABLE`）时从台账移除该类别；其他查找失败、身份不符、未保存内容仍保留台账。已用 `scripts\build-host-actions.ps1` 重建 `host/wps-actions.ps1`；重跑 `orphan-reclaim` **18/18**，最终代码上重跑 `orphan-identity` **22/22**。
+- **`accept-install`**：`node scripts\accept-install.mjs` **14/14 通过**。在全新 `wps-acceptance` profile 中 `dsh plugin add` 本仓库、`dump-config` 识别插件与 MCP entry、安装副本自带预构建产物、从副本运行 `doctor` 报 `DOCTOR OK (1 warning)`、随后卸载并删除一次性 profile；DSH CLI 0.4.0-rc.1。
+- **`e2e`（因缺模型凭据未能通过）**：用全新 `wps-e2e-acceptance-20261227` profile 实际执行 `node scripts\e2e.mjs --profile wps-e2e-acceptance-20261227 --setup --timeout 90`。DSH headless profile 从默认模板创建并安装本仓库成功，fixture 工作簿生成、独立 COM 验证与新鲜宿主回收记录均成功；但 headless 任务 2 秒 `exit=1`，`run.stderr.txt` 为 `dsh: MISSING_CREDENTIAL: llm-deepseek: no API key for provider route "deepseek-official"; ... export DEEPSEEK_API_KEY in the launching environment`，故只产生 **18/29** 项通过，0 次工具调用、0 次技能加载，11 项失败全部源于模型会话未启动，不是插件失败。运行目录：`test/.artifacts/e2e/2026-12-27T09-20-52-31480`。已删除本次创建的 profile，并回收该次启动的新 WPS 进程。
+- **真实模型轮次（阻塞）**：当前环境未设置 `DEEPSEEK_API_KEY`。`test/skilleval/rounds.mjs` 与 `test/skilleval/probe.mjs` 均在发起任何模型请求前以缺 `DEEPSEEK_API_KEY` 退出（exit 2）；本轮没有发出真实模型请求、没有产生模型费用，也没有伪造模型轮次结果。需要用户在自己的启动环境里提供 `DEEPSEEK_API_KEY`（不要写入仓库或回显）后，再准备安装本包的 headless profile，运行 `e2e`、`probe` 或 `rounds`。
+- **最终整轮（修复后）**：再次运行 `scripts\run-tests.ps1 -Tier full`，**80 文件、3039 PASS / 0 FAIL、ORPHANS_LEFT=0**，`ALL TEST FILES GREEN`；`test/summary.json` 记录 `files=80 / assertions=3039 / fail=0`，`test/baseline.json` 自动抬升为 `minFiles=80 / minAssertions=3039`。
+- **收尾门禁与状态**：`npm run gates:bridge` **17/17 步全绿**（tsc/dist、桥重建、参数契约、spec 复现 33、lint 0 违规、静态测试 30/30、数字对账 `testFiles=80 / assertions=3039`）；`npm run verify:package` **30/30**；`git diff --check` 通过。自动抬升 `test/baseline.json` 时 `run-tests.ps1` 曾漏写末尾换行导致 lint `final-newline`，已让基线写回追加 CRLF，并恢复 `scripts/run-tests.ps1` 的 UTF-8 BOM 与当前基线的末尾 CRLF。最终没有 WPS 进程、COM ROT 无注册应用，一次性 `wps-acceptance`、`wps-e2e-acceptance-20261227` profile 均已删除；工作区未 commit/push。

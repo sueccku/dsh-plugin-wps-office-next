@@ -5,7 +5,6 @@
  *      打印与打印预览刻意不做成工具：前者是物理副作用，后者会开模态窗口卡住常驻宿主。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -89,14 +88,14 @@ function describeSettings(s: SheetSettings): string {
 }
 
 function settingsFail(prefix: string, error?: string): ToolCallResult {
-  return { id: uuidv4(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+  return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 
 /** 一次返回“已应用 + 回读快照”给调用方，避免工具只说成功不说结果 */
 function settingsResult(prefix: string, data: SettingsResponse | undefined): ToolCallResult {
   const applied = data?.applied || [];
   const head = applied.length ? prefix + '（已应用 ' + applied.join(', ') + '）' : prefix;
-  return { id: uuidv4(), success: true, content: [{ type: 'text', text: head + '\n' + describeSettings(data?.settings || {}) }] };
+  return { id: '', success: true, content: [{ type: 'text', text: head + '\n' + describeSettings(data?.settings || {}) }] };
 }
 
 const sheetParam = { type: 'string' as const, description: '工作表名或序号；不填则用当前活动工作表' };
@@ -116,7 +115,7 @@ export const getSheetSettingsHandler: ToolHandler = async (args: Record<string, 
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return settingsFail('读取页面设置失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: describeSettings(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: describeSettings(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return settingsFail('读取页面设置出错', errMsg);
@@ -298,7 +297,7 @@ export const setOutlineLevelsHandler: ToolHandler = async (args: Record<string, 
     const applied = d.applied || [];
     const head = applied.length ? '分级显示已更新（' + applied.join(', ') + '）' : '分级显示未变化';
     const where = (d.summaryRow === 0 ? '上' : '下') + ' / ' + (d.summaryColumn === -1 ? '左' : '右');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: head + '；汇总行/列位置: ' + where }] };
+    return { id: '', success: true, content: [{ type: 'text', text: head + '；汇总行/列位置: ' + where }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return settingsFail('设置分级显示出错', errMsg);
@@ -321,7 +320,7 @@ export const resetPageBreaksHandler: ToolHandler = async (args: Record<string, u
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return settingsFail('清除分页符失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (response.data?.message || '手动分页符已清除') + '；剩余手动分页符 ' + String(response.data?.hPageBreaks ?? 0) + ' 条' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (response.data?.message || '手动分页符已清除') + '；剩余手动分页符 ' + String(response.data?.hPageBreaks ?? 0) + ' 条' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return settingsFail('清除分页符出错', errMsg);
@@ -365,7 +364,7 @@ export const getFormulaAuditHandler: ToolHandler = async (args: Record<string, u
     lines.push('  引用来源（precedents）: ' + String(d.precedents ?? 0) + ' 处' + (d.precedentAddress ? ' → ' + d.precedentAddress : ''));
     lines.push('  直接引用: ' + String(d.directPrecedents ?? 0) + ' 处');
     lines.push('  被引用（dependents）: ' + String(d.dependents ?? 0) + ' 处' + (d.dependentAddress ? ' → ' + d.dependentAddress : ''));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return settingsFail('公式审计出错', errMsg);

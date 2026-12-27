@@ -1,7 +1,7 @@
 [
  {
   "name": "wps_batch",
-  "description": "按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。",
+  "description": "按顺序批量执行多个 WPS 工具调用，用于跨应用的连续操作；单次最多 50 项。默认遇到第一个失败就停止（stopOnError=true），整体返回 status: completed/partial/failed 与逐项结果；每项带 code（成功 OK，失败为稳定错误码如 OVERWRITE_EXISTS/TARGET_MISMATCH）；整批有 270000ms 的墙钟预算（并受本次调用剩余时限约束），超时/取消后不再派发后续项，停止原因见 stoppedBy、未执行数量见 notExecuted；整体 success 只表示「批处理本身跑完了」，每一项是否生效看 results[].success。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -78,10 +78,20 @@
  },
  {
   "name": "wps_common_get_selected_text",
-  "description": "获取当前文档中选中的文本内容。\n\n使用场景：\n- \"读取我选中的内容\"\n- \"获取当前选区的文字\"\n- \"看看我选了什么\"\n\n特点：\n- 返回当前选区的纯文本内容\n- 适用于Word、Excel、PPT",
+  "description": "获取当前文档中选中的文本内容。\n\n使用场景：\n- \"读取我选中的内容\"\n- \"获取当前选区的文字\"\n- \"看看我选了什么\"\n\n特点：\n- 返回当前选区的纯文本内容\n- 适用于Word、Excel、PPT；多个 WPS 应用同时运行时请用 appType 指定目标，否则会拒绝而不是猜",
   "inputSchema": {
    "type": "object",
-   "properties": {},
+   "properties": {
+    "appType": {
+     "type": "string",
+     "enum": [
+      "word",
+      "excel",
+      "ppt"
+     ],
+     "description": "选择哪个 WPS 应用（word/excel/ppt）。只运行一个 WPS 应用时可省略；多个同时运行或应用未运行时会明确报错，不会自动启动或改错应用。"
+    }
+   },
    "required": []
   },
   "annotations": {
@@ -91,7 +101,7 @@
  },
  {
   "name": "wps_common_ping",
-  "description": "检测WPS应用连接状态。\n\n使用场景：\n- \"WPS连上了吗\"\n- \"检查一下WPS是否在线\"\n- \"测试WPS连接\"\n\n特点：\n- 快速检测WPS加载项是否可达\n- 返回连接状态信息",
+  "description": "检测 MCP 服务到常驻 COM 宿主的通信（只测宿主往返，不读写 WPS，也不启动 WPS）。\n\n使用场景：\n- \"MCP 宿主还在吗\"\n- \"测试桥接往返是否正常\"\n\n特点：\n- 快速、无副作用；不证明 WPS 已启动或能响应（那需要 wps_status 或 get_app_info）",
   "inputSchema": {
    "type": "object",
    "properties": {},
@@ -104,7 +114,7 @@
  },
  {
   "name": "wps_common_save",
-  "description": "保存当前文档。多应用同时打开时用 appType 指定目标（word/excel/ppt）；不传保持旧的 Excel→Word→PPT 顺序。",
+  "description": "保存当前文档。建议显式传 appType（word/excel/ppt）；不传时若会话只有一个应用绑定就保存该应用，多个绑定会拒绝并要求显式指定，没有绑定时才按桥的 Excel→Word→PPT 顺序。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -115,7 +125,7 @@
       "excel",
       "ppt"
      ],
-     "description": "指定保存哪个应用；不填按 Excel→Word→PPT 顺序找活动对象"
+     "description": "指定保存哪个应用；多应用或已有多个绑定时必填，避免存错活动对象"
     }
    },
    "required": []
@@ -126,7 +136,7 @@
  },
  {
   "name": "wps_common_save_as",
-  "description": "将当前文档另存为指定路径和格式。默认会创建不存在的输出目录（createDirs=true），避免\"目录不存在\"直接失败。\n\n输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。\n应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），.html/.pdf 等无法推断的扩展名必须显式传 appType。\n\n使用场景：\n- \"另存为到桌面\"\n- \"换个名字保存\"\n- \"保存一份副本到指定位置\"\n\n特点：\n- 支持指定完整文件路径\n- 可选指定保存格式\n- 可自动创建输出目录（createDirs，默认 true）\n- 结果回报实际保存的应用、输出路径，以及是否覆盖了已有文件（overwritten）",
+  "description": "将当前文档另存为指定路径和格式。默认会创建不存在的输出目录（createDirs=true），避免\"目录不存在\"直接失败。\n\n输出覆盖保护：目标文件已存在时默认拒绝（不会替换已有文件）；确认要覆盖才传 overwrite:true。\n应用选择：传 appType（word/excel/ppt）指定保存哪个应用；不传时按 outputPath 扩展名推断（常见 Office 扩展名），无法推断（如 .html/.pdf）时若会话只有一个绑定则用该绑定，有多个绑定会拒绝并要求显式传 appType。目标守卫会核对绑定应用的活动对象，避免把另一份文件存到该路径。\n\n使用场景：\n- \"另存为到桌面\"\n- \"换个名字保存\"\n- \"保存一份副本到指定位置\"\n\n特点：\n- 支持指定完整文件路径\n- 可选指定保存格式\n- 可自动创建输出目录（createDirs，默认 true）\n- 结果回报实际保存的应用、输出路径，以及是否覆盖了已有文件（overwritten）",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -149,7 +159,7 @@
       "excel",
       "ppt"
      ],
-     "description": "指定保存哪个应用（word/excel/ppt）；不传则按 outputPath 扩展名推断，.html/.pdf 等无法推断的扩展名必须显式指定"
+     "description": "指定保存哪个应用（word/excel/ppt）；不传则按 outputPath 扩展名推断，无法推断且存在多个绑定时必须显式指定"
     },
     "overwrite": {
      "type": "boolean",
@@ -166,13 +176,22 @@
  },
  {
   "name": "wps_common_set_selected_text",
-  "description": "替换当前文档中选中的文本内容。\n\n使用场景：\n- \"把选中的内容替换成xxx\"\n- \"修改选区的文字\"\n- \"用新内容替换选中部分\"\n\n特点：\n- 将当前选区的文本替换为指定内容\n- 适用于Word、Excel、PPT",
+  "description": "替换当前文档中选中的文本内容。\n\n使用场景：\n- \"把选中的内容替换成xxx\"\n- \"修改选区的文字\"\n- \"用新内容替换选中部分\"\n\n特点：\n- 将当前选区的文本替换为指定内容\n- 适用于Word、Excel、PPT；多个 WPS 应用同时运行时必须用 appType 指定目标，绝不会猜错应用",
   "inputSchema": {
    "type": "object",
    "properties": {
     "text": {
      "type": "string",
      "description": "要替换为的新文本内容"
+    },
+    "appType": {
+     "type": "string",
+     "enum": [
+      "word",
+      "excel",
+      "ppt"
+     ],
+     "description": "选择要替换选区的 WPS 应用（word/excel/ppt）。只运行一个 WPS 应用时可省略；多个同时运行或应用未运行时会明确报错，不会自动启动或改错应用。"
     }
    },
    "required": [
@@ -180,12 +199,12 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_common_wire_check",
-  "description": "检查与WPS加载项之间的通信线路状态。\n\n使用场景：\n- \"检查通信状态\"\n- \"诊断连接问题\"\n- \"通信线路是否正常\"\n\n特点：\n- 比ping更详细的通信诊断\n- 返回线路延迟、协议状态等信息",
+  "description": "检查 MCP 服务与常驻 COM 宿主的桥接往返（不读写 WPS，不启动 WPS）。\n\n使用场景：\n- \"检查 MCP 宿主往返\"\n- \"诊断桥接通信问题\"\n\n特点：\n- 返回桥接固定响应；不检查 WPS 文档是否可操作",
   "inputSchema": {
    "type": "object",
    "properties": {},
@@ -268,7 +287,7 @@
  },
  {
   "name": "wps_execute_method",
-  "description": "最后手段：按桥 action 名转发（不是任意 WPS COM 方法；如 save / getDocumentText / replaceRange），不是常规路径。优先用现成工具（先用 wps_help 或技能参考表找），确认没有对应工具时才用它。只接受宿主已注册的 action：内部 __* 控制 action 一律拒绝；已知 action 的 params 键仍由桥严格校验（多传或拼错会报 unknown parameter）；返回正文是桥的原始 JSON（成功/失败都是）。appType 仅对 save / saveAs / convertToPDF / convertFormat 生效：wps→word、et→excel、wpp→ppt，映射后合并进 params.appType（不覆盖显式 params.appType）；其他 action 忽略 appType。受能力边界约束：WPS_OFFICE_CAPABILITY=readonly 时只放行能映射到 effect=read 的 action（未知 action 拒绝）；WPS_OFFICE_DISABLE_EXECUTE_METHOD=1 时整体禁用。",
+  "description": "最后手段：按桥 action 名转发（不是任意 WPS COM 方法；如 save / getDocumentText / replaceRange），不是常规路径。优先用现成工具（先用 wps_help 或技能参考表找），确认没有对应工具时才用它。只接受宿主已注册的 action：内部 __* 控制 action 一律拒绝；已知 action 的 params 键仍由桥严格校验（多传或拼错会报 unknown parameter）；返回正文是桥的原始 JSON（成功/失败都是）。appType 指定动作属于哪个应用（wps=文字、et=表格、wpp=演示），用于目标守卫与 PPT 目标选择；只有 save / saveAs / convertToPDF / convertFormat 会把映射后的值转成 params.appType（不覆盖显式 params.appType）。跨应用动作（save/saveAs/convert*）在会话已有绑定时必须显式传 appType，否则拒绝执行。受能力边界约束：WPS_OFFICE_CAPABILITY=readonly 时只放行能映射到 effect=read 的 action（未知 action 拒绝）；WPS_OFFICE_DISABLE_EXECUTE_METHOD=1 时整体禁用。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -282,7 +301,7 @@
     },
     "appType": {
      "type": "string",
-     "description": "仅对 save / saveAs / convertToPDF / convertFormat 生效：wps（文字）→ word、et（表格）→ excel、wpp（演示）→ ppt，映射后合并进 params.appType（不覆盖显式 params.appType）。其他 action 忽略 appType（close* 等键表不接受它）。",
+     "description": "动作目标应用：wps（文字）、et（表格）、wpp（演示）。写/删/生命周期动作靠它确定守卫目标；跨应用动作在会话已有绑定时必须显式提供。只有 save / saveAs / convertToPDF / convertFormat 会把它映射进 params.appType；close* 等键表不接受该键。",
      "enum": [
       "wps",
       "et",
@@ -306,7 +325,7 @@
    "properties": {
     "app": {
      "type": "string",
-     "description": "应用：excel / word / ppt / common / convert / builtin；可与 query 组合（只在该应用里搜）"
+     "description": "应用：excel / word / ppt / common / builtin；convert 保留为旧筛选别名（仅列 wps_convert_*）；可与 query 组合（只在该应用里搜）"
     },
     "query": {
      "type": "string",
@@ -463,7 +482,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -483,7 +502,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -507,7 +526,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -531,7 +550,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -555,7 +574,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -575,7 +594,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -612,7 +631,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -734,7 +753,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -788,7 +807,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -816,7 +835,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -844,7 +863,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -871,7 +890,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1155,7 +1174,7 @@
     },
     "count": {
      "type": "number",
-     "description": "删除列数，默认1"
+     "description": "删除列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）"
     },
     "sheet": {
      "type": "string",
@@ -1307,7 +1326,7 @@
  },
  {
   "name": "wps_excel_export_chart_as_image",
-  "description": "将工作表中指定的图表导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。\n\n调用底层 WPS Excel 原生接口 Chart.Export(FileName, FilterName)，最简单可靠，\n实现 1:1 像素级还原，避免通过 PDF + pdf2image 中转造成的版式/字体/坐标轴失真。\n\n支持的 format（FilterName）取值：\n- PNG（默认，推荐用于截图与无损展示）\n- JPG / JPEG（自动按 JPG 滤镜处理，体积更小）\n- GIF（限 256 色，适合简单图形）\n- BMP（无压缩位图，文件最大）\n\n使用场景：\n- \"把 Sheet1 上的 Chart 1 导出成 PNG\"\n- \"导出销售分析柱状图给我\"\n- \"把图表保存为高清图片用于报告\"\n\n注意：\n- outputPath 必须是绝对路径\n- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true\n- chartName 可以给**名字**（\"Chart 1\"、\"图表 1\"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略**\n- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可\n- macOS 上建议输出到 ~/Downloads 等用户可写目录，避免沙箱权限拒绝",
+  "description": "将工作表中指定的图表导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。\n\n调用底层 WPS Excel 原生接口 Chart.Export(FileName, FilterName)，最简单可靠，\n实现 1:1 像素级还原，避免通过 PDF + pdf2image 中转造成的版式/字体/坐标轴失真。\n\n支持的 format（FilterName）取值：\n- PNG（默认，推荐用于截图与无损展示）\n- JPG / JPEG（自动按 JPG 滤镜处理，体积更小）\n- GIF（限 256 色，适合简单图形）\n- BMP（无压缩位图，文件最大）\n\n使用场景：\n- \"把 Sheet1 上的 Chart 1 导出成 PNG\"\n- \"导出销售分析柱状图给我\"\n- \"把图表保存为高清图片用于报告\"\n\n注意：\n- outputPath 必须是绝对路径\n- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true\n- chartName 可以给**名字**（\"Chart 1\"、\"图表 1\"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略**\n- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -1444,7 +1463,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1516,7 +1535,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1540,12 +1559,12 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_excel_generate_formula",
-  "description": "根据自然语言描述生成Excel公式。这是解决用户\"公式不会写\"痛点的核心工具。\n\n使用场景：\n- 用户说\"帮我写个公式查价格\" -> 生成 VLOOKUP/XLOOKUP\n- 用户说\"如果大于100就显示达标\" -> 生成 IF 公式\n- 用户说\"统计每个部门的人数\" -> 生成 COUNTIF\n- 用户说\"求这列的平均值\" -> 生成 AVERAGE\n\n调用此工具会返回当前工作表的上下文信息，包括表头、选中区域等，便于生成准确的公式。",
+  "description": "读取工作表上下文，辅助你自己编写Excel公式（只返回表头/数据范围/当前选区，不生成也不写入公式）。\n\n使用场景：\n- 需要先看表头与列名，再自己写 VLOOKUP / IF / COUNTIF / AVERAGE 等公式\n- 不确定目标单元格或数据范围时，先取上下文\n\n拿到上下文后由你自己写公式，再调用 wps_excel_set_formula 写入（本工具不返回公式文本）。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -1900,7 +1919,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1928,7 +1947,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1956,7 +1975,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -1985,7 +2004,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2026,7 +2045,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2041,7 +2060,7 @@
     },
     "count": {
      "type": "number",
-     "description": "插入列数，默认1"
+     "description": "插入列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）"
     },
     "sheet": {
      "type": "string",
@@ -2143,7 +2162,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2166,7 +2185,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2190,7 +2209,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2250,7 +2269,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2271,7 +2290,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2295,12 +2314,12 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_excel_read_range",
-  "description": "读取Excel指定范围的单元格数据。用 startRow/maxRows 分页，避免一次把大表全部读进上下文；返回的是格式化文本（不是 JSON 二维数组）。",
+  "description": "读取Excel指定范围的单元格数据。startRow/maxRows 只读取并返回请求的子区间（真正的分页，预算按子区间计算）；返回格式化文本（不是 JSON 数组）。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -2314,7 +2333,7 @@
     },
     "include_header": {
      "type": "boolean",
-     "description": "是否将返回的第一行作为表头返回，默认false"
+     "description": "是否把范围的第一行作为表头输出（仅 startRow=1 时；分页到后续行时不会吞掉该页第一行数据），默认false"
     },
     "startRow": {
      "type": "number",
@@ -2342,7 +2361,7 @@
    "properties": {}
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2353,7 +2372,7 @@
    "properties": {}
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2373,7 +2392,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2481,7 +2500,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2525,7 +2544,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2553,7 +2572,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2606,7 +2625,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2621,7 +2640,7 @@
     },
     "format": {
      "type": "object",
-     "description": "格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)",
+     "description": "格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right/justify)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)",
      "properties": {
       "bold": {
        "type": "boolean",
@@ -2661,7 +2680,8 @@
        "enum": [
         "left",
         "center",
-        "right"
+        "right",
+        "justify"
        ]
       },
       "verticalAlignment": {
@@ -2721,7 +2741,8 @@
      "enum": [
       "left",
       "center",
-      "right"
+      "right",
+      "justify"
      ]
     },
     "verticalAlignment": {
@@ -2751,7 +2772,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2828,7 +2849,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2862,7 +2883,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2894,7 +2915,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2922,7 +2943,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -2978,7 +2999,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3039,12 +3060,12 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_excel_set_formula",
-  "description": "在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数。",
+  "description": "在指定单元格设置Excel公式。公式必须以=开头，支持所有Excel内置函数；range 为多格区域时会向所有格写入同一个公式，不调整相对引用（需要逐行递增时请逐格设置或写入数值）。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -3067,7 +3088,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3099,7 +3120,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3145,7 +3166,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3169,7 +3190,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3197,7 +3218,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3237,7 +3258,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3255,12 +3276,10 @@
      "description": "工作表名或序号；不填则用当前活动工作表"
     }
    },
-   "required": [
-    "range"
-   ]
+   "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3288,7 +3307,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3317,7 +3336,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3357,7 +3376,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3446,7 +3465,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3470,7 +3489,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3497,7 +3516,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3516,7 +3535,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3544,7 +3563,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3581,7 +3600,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3644,7 +3663,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3692,7 +3711,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3757,7 +3776,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3785,7 +3804,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3848,7 +3867,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3922,7 +3941,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -3961,7 +3980,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4091,12 +4110,12 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_excel_write_range",
-  "description": "向Excel指定范围写入数据。数据格式为二维数组，从指定单元格开始向右下方填充。",
+  "description": "向Excel指定范围写入数据。data 为二维数组，从指定单元格向右下方填充；单元格值可为字符串、数字或布尔值。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -4110,7 +4129,11 @@
      "items": {
       "type": "array",
       "items": {
-       "type": "string"
+       "type": [
+        "string",
+        "number",
+        "boolean"
+       ]
       }
      }
     },
@@ -4125,7 +4148,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4303,7 +4326,7 @@
  },
  {
   "name": "wps_ppt_add_slide",
-  "description": "添加新幻灯片到演示文稿。\n\n支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）：\n- title: 标题页\n- titleContent: 标题+内容（最常用）\n- twoColumn: 两栏内容\n- comparison: 对比布局\n- titleOnly: 仅标题\n- blank: 空白页\n\n使用场景：\n- \"新建一页PPT\"\n- \"添加一个标题页\"\n- \"在第3页后面插入一页\"",
+  "description": "添加新幻灯片到演示文稿。\n\n支持的布局类型（canonical 为 camelCase；宿主也兼容旧的 snake_case，但新调用请用下列键名）：\n- title: 标题页\n- titleContent: 标题+内容（最常用）\n- twoColumn: 两栏内容\n- comparison: 对比布局\n- titleOnly: 仅标题\n- blank: 空白页\n\n写入规则：\n- content 按换行拆成独立段落（每段沿用模板项目符号）\n- title 版式的 content 写入副标题；titleContent 等含正文占位符的版式写入正文\n\n使用场景：\n- \"新建一页PPT\"\n- \"添加一个标题页\"\n- \"在第3页后面插入一页\"",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -4329,7 +4352,7 @@
     },
     "content": {
      "type": "string",
-     "description": "幻灯片内容（针对有内容区域的布局）"
+     "description": "幻灯片正文要点：titleContent 等写入正文占位符，title 版式写入副标题；换行（\\n）拆成独立段落，每段沿用模板项目符号"
     }
    },
    "required": []
@@ -4340,7 +4363,7 @@
  },
  {
   "name": "wps_ppt_add_textbox",
-  "description": "在幻灯片中添加文本框。\n\n坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。\n不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。\n\n使用场景：\n- \"在第1页添加一个文本框\"\n- \"插入一个写着标题的文本框\"\n- \"添加文本框并设置字号\"",
+  "description": "在幻灯片中添加文本框。\n\n坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox，并关闭 WPS 按文字自动收缩尺寸，请求的宽高会固定保留。\n不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。\n\n使用场景：\n- \"在第1页添加一个文本框\"\n- \"插入一个写着标题的文本框\"\n- \"添加文本框并设置字号\"",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -4419,7 +4442,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4442,7 +4465,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4477,7 +4500,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4498,7 +4521,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4521,7 +4544,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4660,7 +4683,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -4696,12 +4719,12 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_ppt_export_slide_as_image",
-  "description": "将指定幻灯片导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。\n\n调用底层 WPS PowerPoint 原生接口 Slide.Export(FileName, FilterName, ScaleWidth, ScaleHeight)，\n实现 1:1 像素级还原，避免通过 PDF 中转再转图片造成的版式/字体/形状失真问题。\n\n支持的 format（FilterName）取值：\n- PNG（默认，推荐用于截图与无损展示）\n- JPG / JPEG（自动按 JPG 滤镜处理，体积更小）\n- GIF（限 256 色，适合简单图形）\n- BMP（无压缩位图，文件最大）\n\n使用场景：\n- \"把第3页 PPT 导出成 PNG 给我\"\n- \"导出整个演示文稿每一页为 1920x1080 的 JPG\"\n- \"把封面页保存为高清图片用于网页\"\n\n注意：\n- outputPath 必须是绝对路径\n- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true\n- macOS 上建议输出到 ~/Downloads 或用户可写目录，避免沙箱权限拒绝\n- 不指定 width/height 时使用 1280x720（16:9 默认尺寸）",
+  "description": "将指定幻灯片导出为位图图片（PNG/JPG/JPEG/GIF/BMP）。\n\n调用底层 WPS PowerPoint 原生接口 Slide.Export(FileName, FilterName, ScaleWidth, ScaleHeight)，\n实现 1:1 像素级还原，避免通过 PDF 中转再转图片造成的版式/字体/形状失真问题。\n\n支持的 format（FilterName）取值：\n- PNG（默认，推荐用于截图与无损展示）\n- JPG / JPEG（自动按 JPG 滤镜处理，体积更小）\n- GIF（限 256 色，适合简单图形）\n- BMP（无压缩位图，文件最大）\n\n使用场景：\n- \"把第3页 PPT 导出成 PNG 给我\"\n- \"导出整个演示文稿每一页为 1920x1080 的 JPG\"\n- \"把封面页保存为高清图片用于网页\"\n\n注意：\n- outputPath 必须是绝对路径\n- 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true\n- 不指定 width/height 时使用 1280x720（16:9 默认尺寸）",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -4986,7 +5009,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5166,7 +5189,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5288,7 +5311,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5312,7 +5335,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5333,7 +5356,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5362,7 +5385,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5393,7 +5416,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5424,7 +5447,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5448,7 +5471,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5477,7 +5500,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5576,7 +5599,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5595,7 +5618,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5624,7 +5647,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5653,7 +5676,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5740,7 +5763,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5769,7 +5792,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5814,7 +5837,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5855,7 +5878,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5884,7 +5907,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5919,7 +5942,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -5950,12 +5973,12 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
   "name": "wps_ppt_set_slide_content",
-  "description": "设置幻灯片的正文内容区域。",
+  "description": "设置幻灯片的正文内容区域；换行会拆成独立段落，每段沿用模板项目符号。",
   "inputSchema": {
    "type": "object",
    "properties": {
@@ -5965,7 +5988,7 @@
     },
     "content": {
      "type": "string",
-     "description": "正文内容"
+     "description": "正文内容；换行（\\n / \\r\\n）拆成独立段落"
     }
    },
    "required": [
@@ -5974,7 +5997,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6014,7 +6037,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6046,7 +6069,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6070,7 +6093,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6098,7 +6121,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6122,7 +6145,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6145,7 +6168,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6168,7 +6191,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6200,7 +6223,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6239,7 +6262,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6307,7 +6330,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6336,7 +6359,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6365,7 +6388,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6382,7 +6405,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6451,7 +6474,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6467,7 +6490,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6617,7 +6640,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6637,7 +6660,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6732,7 +6755,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6803,7 +6826,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -6840,7 +6863,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7452,7 +7475,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7490,7 +7513,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7553,7 +7576,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7577,7 +7600,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7610,7 +7633,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7638,7 +7661,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7696,7 +7719,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7719,7 +7742,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7787,7 +7810,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7840,7 +7863,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7873,7 +7896,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7913,7 +7936,7 @@
    }
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7932,7 +7955,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -7967,7 +7990,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8003,7 +8026,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8052,7 +8075,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8076,7 +8099,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8107,7 +8130,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8143,7 +8166,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8205,7 +8228,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8303,7 +8326,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8322,7 +8345,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8346,7 +8369,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8405,7 +8428,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8456,7 +8479,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8507,7 +8530,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8571,7 +8594,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8598,7 +8621,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8659,7 +8682,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8680,7 +8703,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8816,7 +8839,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8893,7 +8916,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -8926,7 +8949,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -9019,7 +9042,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -9080,7 +9103,7 @@
    "required": []
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  },
  {
@@ -9138,7 +9161,7 @@
    ]
   },
   "annotations": {
-   "destructiveHint": false
+   "destructiveHint": true
   }
  }
 ]

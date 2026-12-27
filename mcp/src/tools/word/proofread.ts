@@ -12,7 +12,6 @@
  * - wps_word_proofread_basic: 基础文本校对（正则检测错别字/语病）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -64,7 +63,7 @@ export const enableTrackChangesHandler: ToolHandler = async (
       const status = response.data.active ? '已开启' : '已关闭';
       const hint = response.data.active ? '所有后续修改将被跟踪记录。' : '后续修改将不再被跟踪。';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -75,7 +74,7 @@ export const enableTrackChangesHandler: ToolHandler = async (
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置修订模式失败: ${response.error}` }],
       error: response.error,
@@ -83,7 +82,7 @@ export const enableTrackChangesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置修订模式出错: ${errMsg}` }],
       error: errMsg,
@@ -123,7 +122,7 @@ export const getTrackChangesStatusHandler: ToolHandler = async (
       const d = response.data;
       const status = d.trackChanges ? '已开启' : '已关闭';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -134,7 +133,7 @@ export const getTrackChangesStatusHandler: ToolHandler = async (
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取修订状态失败: ${response.error}` }],
       error: response.error,
@@ -142,7 +141,7 @@ export const getTrackChangesStatusHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取修订状态出错: ${errMsg}` }],
       error: errMsg,
@@ -200,7 +199,7 @@ export const replaceRangeHandler: ToolHandler = async (
 
   if (startPos === undefined || endPos === undefined) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '必须指定起始和结束位置！' }],
       error: '缺少位置参数',
@@ -209,7 +208,7 @@ export const replaceRangeHandler: ToolHandler = async (
 
   if (typeof startPos !== 'number' || typeof endPos !== 'number' || !Number.isInteger(startPos) || !Number.isInteger(endPos)) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '起始和结束位置必须是整数！' }],
       error: '位置参数类型错误',
@@ -218,7 +217,7 @@ export const replaceRangeHandler: ToolHandler = async (
 
   if (startPos < 0 || endPos < 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '位置参数不能为负数！' }],
       error: '位置参数为负数',
@@ -227,7 +226,7 @@ export const replaceRangeHandler: ToolHandler = async (
 
   if (startPos >= endPos) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '起始位置必须小于结束位置！' }],
       error: '位置范围无效',
@@ -236,7 +235,7 @@ export const replaceRangeHandler: ToolHandler = async (
 
   if (text == null) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '替换文本不能为 null！' }],
       error: '替换文本为 null',
@@ -271,13 +270,13 @@ export const replaceRangeHandler: ToolHandler = async (
         lines.push(`已确认的批量删除: ${d.deletedParagraphs} 个段落标记`);
       }
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: lines.join('\n') }],
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `替换失败: ${response.error}` }],
       error: response.error,
@@ -285,7 +284,7 @@ export const replaceRangeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `替换出错: ${errMsg}` }],
       error: errMsg,
@@ -742,7 +741,7 @@ export const proofreadBasicHandler: ToolHandler = async (
 
   if (!text || text.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '文本内容不能为空！' }],
       error: '文本内容为空',
@@ -751,7 +750,7 @@ export const proofreadBasicHandler: ToolHandler = async (
 
   if (text.length > 50000) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '文本过长（超过50000字符），请分批处理，每批不超过50000字符。' }],
       error: '文本过长',
@@ -764,7 +763,7 @@ export const proofreadBasicHandler: ToolHandler = async (
 
     if (issues.length === 0) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -784,7 +783,7 @@ export const proofreadBasicHandler: ToolHandler = async (
     );
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -796,7 +795,7 @@ export const proofreadBasicHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `基础校对出错: ${errMsg}` }],
       error: errMsg,

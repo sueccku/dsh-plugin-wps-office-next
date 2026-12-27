@@ -18,7 +18,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.rowColumnTools = exports.groupRowsHandler = exports.groupRowsDefinition = exports.showColumnsHandler = exports.showColumnsDefinition = exports.showRowsHandler = exports.showRowsDefinition = exports.hideRowsHandler = exports.hideRowsDefinition = exports.deleteColumnsHandler = exports.deleteColumnsDefinition = exports.deleteRowsHandler = exports.deleteRowsDefinition = exports.insertColumnsHandler = exports.insertColumnsDefinition = exports.insertRowsHandler = exports.insertRowsDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -47,13 +46,13 @@ const insertRowsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertRows', { row, count: insertCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入行失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `插入行失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `插入行完成！在第${row}行前插入了${insertCount}行` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `插入行完成！在第${row}行前插入了${insertCount}行` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入行出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入行出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertRowsHandler = insertRowsHandler;
@@ -68,7 +67,7 @@ exports.insertColumnsDefinition = {
         type: 'object',
         properties: {
             column: { type: 'string', description: '在哪一列前插入，如 A、B、C' },
-            count: { type: 'number', description: '插入列数，默认1' },
+            count: { type: 'number', description: '插入列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
             sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
         },
         required: ['column'],
@@ -76,17 +75,17 @@ exports.insertColumnsDefinition = {
 };
 const insertColumnsHandler = async (args) => {
     const { column, count, sheet } = args;
-    const insertCount = count || 1;
+    const insertCount = count === undefined ? 1 : count;
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertColumns', { column, count: insertCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入列失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `插入列失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `插入列完成！在${column}列前插入了${insertCount}列` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `插入列完成！在${column}列前插入了${insertCount}列` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入列出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入列出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertColumnsHandler = insertColumnsHandler;
@@ -115,14 +114,14 @@ const deleteRowsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('deleteRows', { startRow, row, count: deleteCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除行失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `删除行失败: ${response.error}` }], error: response.error };
         }
         const fromRow = startRow ?? row;
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `删除行完成！从第${fromRow}行开始删除了${deleteCount}行${(0, impact_1.impactText)(response.data?.impact)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `删除行完成！从第${fromRow}行开始删除了${deleteCount}行${(0, impact_1.impactText)(response.data?.impact)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除行出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `删除行出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.deleteRowsHandler = deleteRowsHandler;
@@ -137,7 +136,7 @@ exports.deleteColumnsDefinition = {
         type: 'object',
         properties: {
             column: { type: 'string', description: '起始列字母，如 A、B、C' },
-            count: { type: 'number', description: '删除列数，默认1' },
+            count: { type: 'number', description: '删除列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
             sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
         },
         required: ['column'],
@@ -145,17 +144,17 @@ exports.deleteColumnsDefinition = {
 };
 const deleteColumnsHandler = async (args) => {
     const { column, count, sheet } = args;
-    const deleteCount = count || 1;
+    const deleteCount = count === undefined ? 1 : count;
     try {
         const response = await wps_client_1.wpsClient.executeMethod('deleteColumns', { column, count: deleteCount, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除列失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `删除列失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `删除列完成！从${column}列开始删除了${deleteCount}列${(0, impact_1.impactText)(response.data?.impact)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `删除列完成！从${column}列开始删除了${deleteCount}列${(0, impact_1.impactText)(response.data?.impact)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除列出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `删除列出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.deleteColumnsHandler = deleteColumnsHandler;
@@ -185,13 +184,13 @@ const hideRowsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('hideRows', { startRow, endRow, row, rows, count, hide, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `隐藏行失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `隐藏行失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `隐藏行完成！已隐藏第${startRow}行到第${endRow}行` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `隐藏行完成！已隐藏第${startRow}行到第${endRow}行` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `隐藏行出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `隐藏行出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.hideRowsHandler = hideRowsHandler;
@@ -220,13 +219,13 @@ const showRowsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('showRows', { startRow, endRow, row, rows, count, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `显示行失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `显示行失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `显示行完成！已显示第${startRow}行到第${endRow}行` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `显示行完成！已显示第${startRow}行到第${endRow}行` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `显示行出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `显示行出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.showRowsHandler = showRowsHandler;
@@ -252,13 +251,13 @@ const showColumnsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('showColumns', { startColumn, endColumn, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `显示列失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `显示列失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `显示列完成！已显示${startColumn}列到${endColumn}列` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `显示列完成！已显示${startColumn}列到${endColumn}列` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `显示列出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `显示列出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.showColumnsHandler = showColumnsHandler;
@@ -284,13 +283,13 @@ const groupRowsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('groupRows', { startRow, endRow, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分组行失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `分组行失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `分组行完成！已将第${startRow}行到第${endRow}行分组` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `分组行完成！已将第${startRow}行到第${endRow}行分组` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分组行出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `分组行出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.groupRowsHandler = groupRowsHandler;

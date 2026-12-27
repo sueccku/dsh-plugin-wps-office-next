@@ -7,15 +7,15 @@
 | 项 | 值 | 来源 |
 | --- | --- | --- |
 | 广告面工具 | **100 / 310** | spec/advertised.json + spec/tool-definitions.json |
-| 广告面 schema 字节 | **77,225（≈22,064 tokens）** | 真实 tools/list 载荷 |
-| minimal 档 | **4 工具 / 3,264 字节** | 同上 |
-| full 档 | **310 工具 / 214,602 字节** | 同上 |
+| 广告面 schema 字节 | **83,830（≈23,951 tokens）** | 真实 tools/list 载荷 |
+| minimal 档 | **4 工具 / 4,051 字节** | 同上 |
+| full 档 | **310 工具 / 216,650 字节** | 同上 |
 | 桥 action | **304** | mcp/scripts/wps-com.ps1 的 case 块（与 verify.mjs 同口径） |
 | 其中带键表 | **304** | host/wps-actions.ps1 键表 |
-| 桥参数键 | **1185** | 同上 |
+| 桥参数键 | **1187** | 同上 |
 | 带键表的 action | **302** | spec/action-keys.json |
 | 未工具化 action | **2（getActivePresentation / getActiveWorkbook）** | 键表 − spec |
-| 测试文件 | **77** | test/*.test.mjs |
+| 测试文件 | **80** | test/*.test.mjs |
 
 > 「测试文件」数的是目录里**现有**的 `test/*.test.mjs`，不是某个已跑整轮的读数。
 > 「最近一次整轮」的断言数 / 文件数只在本机 `test/summary.json`（不入库）；`gen-numbers` 发现它与目录

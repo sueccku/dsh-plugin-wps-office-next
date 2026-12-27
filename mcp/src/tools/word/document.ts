@@ -20,7 +20,6 @@
  * 目录生成在 format.ts（generate_toc）。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -67,7 +66,7 @@ export const getOpenDocumentsHandler: ToolHandler = async (
       const docs = response.data.documents;
       if (!docs || docs.length === 0) {
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [{ type: 'text', text: '当前没有打开任何文档' }],
         };
@@ -78,7 +77,7 @@ export const getOpenDocumentsHandler: ToolHandler = async (
         .join('\n');
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -89,7 +88,7 @@ export const getOpenDocumentsHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取文档列表失败: ${response.error}` }],
         error: response.error,
@@ -98,7 +97,7 @@ export const getOpenDocumentsHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取文档列表出错: ${errMsg}` }],
       error: errMsg,
@@ -137,7 +136,7 @@ export const switchDocumentHandler: ToolHandler = async (
 
   if (!name || name.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '文档名称不能为空！' }],
       error: '文档名称为空',
@@ -156,7 +155,7 @@ export const switchDocumentHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -167,7 +166,7 @@ export const switchDocumentHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `切换文档失败: ${response.error}` }],
         error: response.error,
@@ -176,7 +175,7 @@ export const switchDocumentHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `切换文档出错: ${errMsg}` }],
       error: errMsg,
@@ -219,7 +218,7 @@ export const openDocumentHandler: ToolHandler = async (
 
   if (!path || path.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '文件路径不能为空！' }],
       error: '文件路径为空',
@@ -249,7 +248,7 @@ export const openDocumentHandler: ToolHandler = async (
           ? '生效模式：可写（readOnly:false）'
           : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -260,7 +259,7 @@ export const openDocumentHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `打开文档失败: ${response.error}` }],
         error: response.error,
@@ -269,7 +268,7 @@ export const openDocumentHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `打开文档出错: ${errMsg}` }],
       error: errMsg,
@@ -339,7 +338,7 @@ export const getDocumentTextHandler: ToolHandler = async (
       const truncInfo = d.truncated ? `\n注意: 只返回前 ${d.length} 字符（全文 ${d.totalLength ?? '?'} 字符），请用 start/end 分页读取。` : '';
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -350,7 +349,7 @@ export const getDocumentTextHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取文档文本失败: ${response.error}` }],
         error: response.error,
@@ -359,7 +358,7 @@ export const getDocumentTextHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取文档文本出错: ${errMsg}` }],
       error: errMsg,
@@ -430,13 +429,13 @@ export const insertHeaderHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: text ? `页眉已设置: "${text}" (第${section}节)` : `页眉已清空 (第${section}节)` }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置页眉失败: ${response.error}` }],
         error: response.error,
@@ -445,7 +444,7 @@ export const insertHeaderHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置页眉出错: ${errMsg}` }],
       error: errMsg,
@@ -525,13 +524,13 @@ export const insertFooterHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: text ? `页脚已设置: "${text}" (第${section}节)` : `页脚已清空 (第${section}节)` }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置页脚失败: ${response.error}` }],
         error: response.error,
@@ -540,7 +539,7 @@ export const insertFooterHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置页脚出错: ${errMsg}` }],
       error: errMsg,
@@ -591,13 +590,13 @@ export const insertSectionBreakHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: `分节符已插入（类型: ${breakType}）` }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `插入分节符失败: ${response.error}` }],
         error: response.error,
@@ -606,7 +605,7 @@ export const insertSectionBreakHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `插入分节符出错: ${errMsg}` }],
       error: errMsg,
@@ -649,7 +648,7 @@ export const setLineSpacingHandler: ToolHandler = async (
 
   if (lineSpacing === undefined || lineSpacing <= 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '行距值必须为正数！' }],
       error: '行距值无效',
@@ -672,13 +671,13 @@ export const setLineSpacingHandler: ToolHandler = async (
     if (response.success) {
       const target = paragraphIndex !== undefined ? `第${paragraphIndex}段` : '当前段落';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: `行距已设置为 ${lineSpacing} 倍（${target}）` }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置行距失败: ${response.error}` }],
         error: response.error,
@@ -687,7 +686,7 @@ export const setLineSpacingHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置行距出错: ${errMsg}` }],
       error: errMsg,
@@ -727,20 +726,20 @@ export const createDocumentHandler: ToolHandler = async (
     if (response.success) {
       const name = response.data?.name;
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: `已新建空白文档${name ? ': ' + name : ''}` }],
       };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `新建文档失败: ${response.error}` }],
       error: response.error,
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `新建文档出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `新建文档出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -781,17 +780,17 @@ export const closeDocumentHandler: ToolHandler = async (
       const d = response.data;
       const lines = [`文档已关闭: ${d.closed}（${d.saved ? '已保存' : '未保存'}）`];
       if (d.warning) lines.push('注意: ' + d.warning);
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+      return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `关闭文档失败: ${response.error}` }],
       error: response.error,
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `关闭文档出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `关闭文档出错: ${errMsg}` }], error: errMsg };
   }
 };
 

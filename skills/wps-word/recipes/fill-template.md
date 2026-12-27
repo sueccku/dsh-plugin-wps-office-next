@@ -7,8 +7,8 @@
 
 ```
 wps_word_open_document {path:"...\\模板.docx"}
-wps_word_get_bookmarks            # 书签列表
-wps_word_get_content_controls     # 内容控件列表
+wps_call {tool:"wps_word_get_bookmarks", args:{}}        # 书签列表（未广告）
+wps_call {tool:"wps_word_get_content_controls", args:{}} # 内容控件列表（未广告）
 wps_word_get_document_text        # 看纯文本占位符长什么样
 wps_word_get_paragraphs           # 占位符所在的段落坐标
 ```

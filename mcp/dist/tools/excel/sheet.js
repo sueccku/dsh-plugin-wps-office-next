@@ -24,7 +24,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sheetTools = exports.autoSumHandler = exports.autoSumDefinition = exports.hideColumnHandler = exports.hideColumnDefinition = exports.setNamedRangeHandler = exports.setNamedRangeDefinition = exports.freezePanesHandler = exports.freezePanesDefinition = exports.getSelectionHandler = exports.getSelectionDefinition = exports.moveSheetHandler = exports.moveSheetDefinition = exports.switchSheetHandler = exports.switchSheetDefinition = exports.getSheetListHandler = exports.getSheetListDefinition = exports.copySheetHandler = exports.copySheetDefinition = exports.renameSheetHandler = exports.renameSheetDefinition = exports.deleteSheetHandler = exports.deleteSheetDefinition = exports.createSheetHandler = exports.createSheetDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -70,14 +69,14 @@ const createSheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('createSheet', { name, position }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `创建工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -90,7 +89,7 @@ const createSheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `创建工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -122,14 +121,14 @@ const deleteSheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deleteSheet', { name }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `删除工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -142,7 +141,7 @@ const deleteSheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `删除工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -178,14 +177,14 @@ const renameSheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('renameSheet', { oldName, newName }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `重命名工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -198,7 +197,7 @@ const renameSheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `重命名工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -238,14 +237,14 @@ const copySheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('copySheet', { name, newName, position }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `复制工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -258,7 +257,7 @@ const copySheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `复制工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -283,7 +282,7 @@ const getSheetListHandler = async (_args) => {
         const response = await wps_client_1.wpsClient.executeMethod('getSheetList', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取工作表列表失败: ${response.error}` }],
                 error: response.error,
@@ -296,7 +295,7 @@ const getSheetListHandler = async (_args) => {
             output += `${sheet.index + 1}. ${sheet.name}${activeFlag}\n`;
         });
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [{ type: 'text', text: output }],
         };
@@ -304,7 +303,7 @@ const getSheetListHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取工作表列表出错: ${errMsg}` }],
             error: errMsg,
@@ -336,14 +335,14 @@ const switchSheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('switchSheet', { name }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `切换工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -356,7 +355,7 @@ const switchSheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `切换工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -392,14 +391,14 @@ const moveSheetHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('moveSheet', { name, position }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `移动工作表失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -412,7 +411,7 @@ const moveSheetHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `移动工作表出错: ${errMsg}` }],
             error: errMsg,
@@ -437,7 +436,7 @@ const getSelectionHandler = async (_args) => {
         const response = await wps_client_1.wpsClient.executeMethod('getSelection', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取选中区域失败: ${response.error}` }],
                 error: response.error,
@@ -445,7 +444,7 @@ const getSelectionHandler = async (_args) => {
         }
         const { address, rowCount, columnCount, sheet } = response.data;
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -458,7 +457,7 @@ const getSelectionHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取选中区域出错: ${errMsg}` }],
             error: errMsg,
@@ -497,7 +496,7 @@ const freezePanesHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('freezePanes', { row, column, freeze }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `冻结窗格操作失败: ${response.error}` }],
                 error: response.error,
@@ -505,7 +504,7 @@ const freezePanesHandler = async (args) => {
         }
         const action = freeze ? '冻结' : '取消冻结';
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -518,7 +517,7 @@ const freezePanesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `冻结窗格操作出错: ${errMsg}` }],
             error: errMsg,
@@ -554,14 +553,14 @@ const setNamedRangeHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('createNamedRange', { name, range }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置命名范围失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -574,7 +573,7 @@ const setNamedRangeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置命名范围出错: ${errMsg}` }],
             error: errMsg,
@@ -614,7 +613,7 @@ const hideColumnHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('hideColumns', { column, count, hide }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `${hide ? '隐藏' : '显示'}列失败: ${response.error}` }],
                 error: response.error,
@@ -622,7 +621,7 @@ const hideColumnHandler = async (args) => {
         }
         const action = hide ? '隐藏' : '显示';
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -635,7 +634,7 @@ const hideColumnHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `隐藏/显示列出错: ${errMsg}` }],
             error: errMsg,
@@ -671,14 +670,14 @@ const autoSumHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('autoSum', { range, targetCell }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `自动求和失败: ${response.error}` }],
                 error: response.error,
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -691,7 +690,7 @@ const autoSumHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `自动求和出错: ${errMsg}` }],
             error: errMsg,

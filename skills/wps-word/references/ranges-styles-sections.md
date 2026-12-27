@@ -79,7 +79,7 @@
 | 字段类型 | 读 | 写 |
 |---|---|---|
 | 书签 | `wps_word_get_bookmarks` | `wps_word_replace_bookmark_content`、`wps_word_insert_bookmark` |
-| 内容控件 | `wps_word_get_content_controls` | `wps_word_add_content_control` |
+| 内容控件 | `wps_word_get_content_controls`（`wps_call`，未广告） | `wps_word_set_content_control`（填值）；`wps_word_add_content_control` 是插入新控件 |
 | 域 | `wps_word_get_header_footer`（只覆盖页眉页脚域） | 对应工具 |
 | 纯文本占位符 | 读全文 / `find_in_document` | `wps_word_smart_fill_field {keyword, value, fillMode}` |
 

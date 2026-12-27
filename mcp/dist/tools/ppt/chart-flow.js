@@ -13,7 +13,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.chartFlowTools = exports.setPptChartStyleHandler = exports.setPptChartStyleDefinition = exports.setPptChartDataHandler = exports.setPptChartDataDefinition = exports.insertPptChartHandler = exports.insertPptChartDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -84,7 +83,7 @@ const insertPptChartHandler = async (args) => {
                 radar: '雷达图',
             };
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -96,7 +95,7 @@ const insertPptChartHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入图表失败: ${response.error}` }],
                 error: response.error,
@@ -106,7 +105,7 @@ const insertPptChartHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入图表出错: ${errMsg}` }],
             error: errMsg,
@@ -153,7 +152,7 @@ const setPptChartDataHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setPptChartData', { slideIndex, chartIndex, data }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -165,7 +164,7 @@ const setPptChartDataHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `更新图表数据失败: ${response.error}` }],
                 error: response.error,
@@ -175,7 +174,7 @@ const setPptChartDataHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `更新图表数据出错: ${errMsg}` }],
             error: errMsg,
@@ -231,7 +230,7 @@ const setPptChartStyleHandler = async (args) => {
         if (response.success) {
             const styleItems = Object.keys(style).join('、');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -243,7 +242,7 @@ const setPptChartStyleHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置图表样式失败: ${response.error}` }],
                 error: response.error,
@@ -253,7 +252,7 @@ const setPptChartStyleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置图表样式出错: ${errMsg}` }],
             error: errMsg,

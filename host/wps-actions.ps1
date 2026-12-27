@@ -69,6 +69,32 @@ function ConvertTo-WpsBool($value) {
     return [bool]$value
 }
 
+function ConvertTo-WpsStrictBool($value) {
+    # Like ConvertTo-WpsBool, but returns $null for values that are not clearly boolean. Used by
+    # raw/format bridges where silently treating "maybe" or an arbitrary object as true is unsafe.
+    if ($null -eq $value) { return $null }
+    if ($value -is [bool]) { return $value }
+    if ($value -is [string]) {
+        switch ($value.Trim().ToLowerInvariant()) {
+            'true' { return $true }
+            '1' { return $true }
+            'yes' { return $true }
+            'on' { return $true }
+            'false' { return $false }
+            '0' { return $false }
+            'no' { return $false }
+            'off' { return $false }
+            default { return $null }
+        }
+    }
+    if ($value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal]) {
+        if ($value -eq 0) { return $false }
+        if ($value -eq 1) { return $true }
+        return $null
+    }
+    return $null
+}
+
 function Test-WpsTargetReadOnly($target) {
     # FIXES 130: open_workbook/open_document/open_presentation default to readOnly=true. Calling Save()
     # on such a target does not write the original; with DisplayAlerts suppressed WPS/Excel may even
@@ -196,13 +222,44 @@ function Reset-WpsApp([string]$kind) {
 # Instances THIS host started (as opposed to ones that were already running). Only these may ever
 # be quit, and only on a graceful shutdown. See FIXES 57.
 $script:WpsAppOwned = @{}
+$script:WpsTouched = $false
+$script:WpsOwnedDirty = $false
+$script:WpsReadOnlyActions = @('diagnoseFormula evaluateFormula findInDocument findInSheet findPptText getActiveDocument getAnimations getAppInfo getBookmarks getCellComments getCellInfo getCellValue getComments getConditionalFormats getContentControls getContext getDataValidations getDocumentFields getDocumentParagraphs getDocumentProtection getDocumentStats getDocumentTables getDocumentText getExcelContext getFormula getFormulaAudit getHeaderFooter getHiddenSlides getListObjects getNamedRanges getNotes getOpenDocuments getOpenPresentations getOpenWorkbooks getPageSetup getPivotTables getPptTableCell getRangeData getRevisions getSelectedText getSelection getShapes getSheetList getSheetSettings getSlideCount getSlideFonts getSlideInfo getSlideMaster getSlideNotes getSlideTitle getTableData getTextBoxes getTrackChangesStatus getWorkbookLinks listCharts ping wireCheck')
+
+function Write-WpsJsonAtomic([string]$Path, $Value) {
+    # Write to a sibling temp file and move into place, so a force-kill cannot leave half a JSON
+    # ledger behind. Move-Item is a same-directory rename on Windows for an existing destination
+    # only when -Force is used; on failure the old file stays intact.
+    $dir = Split-Path -Parent $Path
+    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $tmp = $Path + '.' + $PID + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+    [System.IO.File]::WriteAllText($tmp, ($Value | ConvertTo-Json -Compress -Depth 8), (New-Object System.Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $tmp -Destination $Path -Force
+}
+
+function Test-WpsPidAliveAt($processId, [string]$startedUtc) {
+    if (-not (Test-WpsPidAlive $processId)) { return $false }
+    if ([string]::IsNullOrEmpty($startedUtc)) { return $true }
+    try {
+        $proc = Get-Process -Id ([int]$processId) -ErrorAction Stop
+        $actual = $proc.StartTime.ToUniversalTime()
+        $recorded = ([datetime]::Parse([string]$startedUtc)).ToUniversalTime()
+        return ([math]::Abs(($actual - $recorded).TotalSeconds) -lt 2)
+    } catch { return $false }
+}
 
 function Get-WpsApp([string]$kind) {
+    # Read-only actions must never start a new WPS process or create ownership bookkeeping: they
+    # only inspect an already registered instance. The generated host replaces __READ_ACTIONS__
+    # from spec/read-actions.json (derived from the operation topology).
+    if ($null -ne $script:WpsReadOnlyActions -and $script:WpsReadOnlyActions -contains $script:WpsCurrentAction) {
+        return (Get-WpsAppRegistered $kind)
+    }
     # One validated instance per process: re-acquiring can return a broken object even after a good
     # acquisition, and a resident host would pay for that on every action.
     $cacheName = 'WpsAppCache_' + $kind
     $cached = Get-Variable -Name $cacheName -Scope Script -ErrorAction SilentlyContinue
-    if ($null -ne $cached -and (Test-WpsAppUsable $cached.Value $kind)) { return $cached.Value }
+    if ($null -ne $cached -and (Test-WpsAppUsable $cached.Value $kind)) { $script:WpsTouched = $true; return $cached.Value }
     $progId = @{ excel = 'Ket.Application'; ppt = 'Kwpp.Application'; word = 'Kwps.Application' }[$kind]
     if ($null -eq $progId) { return $null }
     # A registered instance is ALWAYS preferred, and looking for it must not start anything:
@@ -217,6 +274,7 @@ function Get-WpsApp([string]$kind) {
         if ($null -ne $active -and (Test-WpsAppUsable $active $kind)) {
             try { $active.Visible = $true } catch { }
             Set-Variable -Name $cacheName -Scope Script -Value $active
+            $script:WpsTouched = $true
             return $active
         }
     } catch { }
@@ -236,7 +294,9 @@ function Get-WpsApp([string]$kind) {
             Set-Variable -Name $cacheName -Scope Script -Value $created
             if ($null -eq $script:WpsAppOwned) { $script:WpsAppOwned = @{} }
             $script:WpsAppOwned[$kind] = $true
-            Save-WpsOwnedApps
+            $script:WpsTouched = $true
+            $script:WpsOwnedDirty = $true
+            try { Save-WpsOwnedApps } catch { }
             return $created
         }
     } catch { }
@@ -250,12 +310,12 @@ function Get-WpsAppRegistered([string]$kind) {
     # This path returns only an instance that already exists: the process cache or the ROT.
     $cacheName = 'WpsAppCache_' + $kind
     $cached = Get-Variable -Name $cacheName -Scope Script -ErrorAction SilentlyContinue
-    if ($null -ne $cached -and (Test-WpsAppUsable $cached.Value $kind)) { return $cached.Value }
+    if ($null -ne $cached -and (Test-WpsAppUsable $cached.Value $kind)) { $script:WpsTouched = $true; return $cached.Value }
     $progId = @{ excel = 'Ket.Application'; ppt = 'Kwpp.Application'; word = 'Kwps.Application' }[$kind]
     if ($null -eq $progId) { return $null }
     try {
         $active = [System.Runtime.InteropServices.Marshal]::GetActiveObject($progId)
-        if ($null -ne $active -and (Test-WpsAppUsable $active $kind)) { return $active }
+        if ($null -ne $active -and (Test-WpsAppUsable $active $kind)) { $script:WpsTouched = $true; return $active }
     } catch { return $null }
     return $null
 }
@@ -328,11 +388,21 @@ function Save-WpsOwnedApps {
             } catch { $identity = $null }
             $identities[$kind] = $identity
         }
-        $path = Get-WpsOwnedAppsPath
-        $dir = Split-Path -Parent $path
-        if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-        $rec = [ordered]@{ version = 2; hostPid = $PID; clientPid = $clientPid; apps = $kinds; identities = $identities; updatedUtc = (Get-Date).ToUniversalTime().ToString('o') }
-        [System.IO.File]::WriteAllText($path, ($rec | ConvertTo-Json -Compress -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+        $hostStarted = ''
+        try { $hostStarted = [System.Diagnostics.Process]::GetCurrentProcess().StartTime.ToUniversalTime().ToString('o') } catch { }
+        $clientStarted = [string]$env:WPS_OFFICE_CLIENT_STARTED_UTC
+        $rec = [ordered]@{
+            version = 2
+            hostPid = $PID
+            clientPid = $clientPid
+            hostStartedUtc = $hostStarted
+            clientStartedUtc = $clientStarted
+            apps = $kinds
+            identities = $identities
+            updatedUtc = (Get-Date).ToUniversalTime().ToString('o')
+        }
+        Write-WpsJsonAtomic (Get-WpsOwnedAppsPath) $rec
+        $script:WpsOwnedDirty = $false
     } catch { }
 }
 
@@ -409,31 +479,83 @@ function Invoke-WpsOrphanReclaim {
     # Get-Content 默认按 ANSI 解码 —— 中文文件名会变成乱码（实测：「文字文稿2」→「鏂囧瓧鏂囩2」），
     # 于是身份核对永远不相等、孤儿实例永远回收不掉。scripts/run-tests.ps1 里记录过同一个坑。
     try { $rec = (Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { $rec = $null }
-    if ($null -eq $rec) { Clear-WpsOwnedApps; return $closed }
+    if ($null -eq $rec) {
+        # Never delete an unreadable ledger: it is the only evidence of which apps may be ours.
+        # Rename it aside so a later manual inspection is possible; no orphan is reclaimed.
+        try {
+            $aside = $path + '.corrupt-' + (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+            Move-Item -LiteralPath $path -Destination $aside -Force
+        } catch { }
+        return $closed
+    }
     # Only a provably dead owner is reclaimed: a live host still owns its instances, and a live client
     # may be about to use them. A reused pid only makes us skip, which is the safe direction.
-    if (Test-WpsPidAlive $rec.hostPid) { return $closed }
-    if (Test-WpsPidAlive $rec.clientPid) { return $closed }
+    # If the ledger has a recorded start time, check it against the live process so a recycled PID
+    # cannot keep a dead owner looking alive forever (old records without it keep the PID-only check).
+    if (Test-WpsPidAliveAt $rec.hostPid ([string]$rec.hostStartedUtc)) { return $closed }
+    if (Test-WpsPidAliveAt $rec.clientPid ([string]$rec.clientStartedUtc)) { return $closed }
     $progIds = @{ excel = 'Ket.Application'; ppt = 'Kwpp.Application'; word = 'Kwps.Application' }
+    $hadIdentities = $null -ne $rec.identities
+    $remaining = @()
     foreach ($kind in @($rec.apps)) {
         $k = [string]$kind
         $progId = $progIds[$k]
         if ($null -eq $progId) { continue }
+        $app = $null
+        $lookupFailed = $false
         try {
             $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject($progId)
-            if ($null -eq $app -or -not (Test-WpsAppUsable $app $k)) { continue }
+        } catch {
+            # MK_E_UNAVAILABLE (0x800401E3) only means no instance is registered under this ProgID:
+            # the recorded orphan has already exited, so drop it from the ledger. Other lookup
+            # failures are still safety skips and must keep the record for a later attempt.
+            $lookupError = $_
+            $missing = $false
+            try {
+                $inner = $lookupError.Exception.InnerException
+                if ($null -ne $inner -and [int]$inner.HResult -eq -2147221021) { $missing = $true }
+            } catch { }
+            try {
+                if (([string]$lookupError.Exception.Message) -match '0x800401E3|MK_E_UNAVAILABLE') { $missing = $true }
+            } catch { }
+            if (-not $missing) { $lookupFailed = $true }
+        }
+        if ($lookupFailed) { $remaining += $k; continue }
+        if ($null -eq $app) { continue }
+        try {
+            if (-not (Test-WpsAppUsable $app $k)) { continue }
             # A4（改进指南 §9 P0）：**先核身份再动手**。ROT 里现在这个实例未必是我们当初启动的那一个：
             # 用户完全可能在我们被强杀之后自己打开 WPS（单实例应用会复用那个遗留进程），
             # 这时"按应用类别回收"就会退出用户正在用的窗口。
             $recorded = $null
-            if ($null -ne $rec.identities) { $recorded = $rec.identities.$k }
-            if (-not (Test-WpsAppIdentityMatches $recorded (Get-WpsAppIdentity $app $k))) { continue }
-            if (Test-WpsAppHasUnsavedWork $app $k) { continue }
+            if ($hadIdentities) { $recorded = $rec.identities.$k }
+            # v2 records with an explicit null / missing per-kind identity mean "identity unknown":
+            # fail closed and keep it, never treat that as the legacy no-identities record.
+            if ($hadIdentities -and $null -eq $recorded) { $remaining += $k; continue }
+            if (-not (Test-WpsAppIdentityMatches $recorded (Get-WpsAppIdentity $app $k))) { $remaining += $k; continue }
+            if (Test-WpsAppHasUnsavedWork $app $k) { $remaining += $k; continue }
             $app.Quit()
             $closed += $k
-        } catch { }
+        } catch { $remaining += $k }
     }
-    Clear-WpsOwnedApps
+    if ($remaining.Count -eq 0) {
+        Clear-WpsOwnedApps
+    } else {
+        # Keep the kinds that were skipped (identity mismatch, unsaved work, COM error). Clearing
+        # the whole ledger here used to turn a safely skipped instance into a permanent untracked
+        # orphan that no later host could ever reclaim.
+        $rec.apps = @($remaining | Select-Object -Unique)
+        if ($hadIdentities) {
+            $keptIdentities = [ordered]@{}
+            foreach ($k in $rec.apps) {
+                $prop = $rec.identities.PSObject.Properties[[string]$k]
+                if ($null -ne $prop) { $keptIdentities[$k] = $prop.Value }
+            }
+            $rec.identities = $keptIdentities
+        }
+        $rec | Add-Member -NotePropertyName lastReclaimAttemptUtc -NotePropertyValue ((Get-Date).ToUniversalTime().ToString('o')) -Force
+        try { Write-WpsJsonAtomic $path $rec } catch { }
+    }
     return $closed
 }
 
@@ -511,6 +633,38 @@ function Get-WpsWord { return Get-WpsApp 'word' }
 
 function Get-WpsPpt { return Get-WpsApp 'ppt' }
 
+function Resolve-WpsSelectionApp([string]$appType) {
+    # Selected-text tools have no reliable cross-app default: Word/Excel/PPT can all be running.
+    # With explicit appType use that registered instance; without it accept only the unambiguous
+    # single-running-app case. Never start WPS and never prefer Word while the user is in Excel.
+    $raw = ([string]$appType).Trim().ToLowerInvariant()
+    $kind = ''
+    if ($raw) {
+        switch ($raw) {
+            'word' { $kind = 'word' }
+            'wps' { $kind = 'word' }
+            'excel' { $kind = 'excel' }
+            'et' { $kind = 'excel' }
+            'ppt' { $kind = 'ppt' }
+            'wpp' { $kind = 'ppt' }
+            default { return @{ error = ('未知的 appType「' + $raw + '」；只接受 word/wps、excel/et、ppt/wpp。') } }
+        }
+        $app = Get-WpsAppRegistered $kind
+        if ($null -eq $app) { return @{ error = ('指定的 ' + $kind + ' 应用没有在运行；本工具不会替你启动新实例。') } }
+        return @{ kind = $kind; app = $app }
+    }
+    $running = @()
+    foreach ($k in @('word', 'excel', 'ppt')) {
+        $a = Get-WpsAppRegistered $k
+        if ($null -ne $a) { $running += @{ kind = $k; app = $a } }
+    }
+    if ($running.Count -eq 0) { return @{ error = '当前没有任何 WPS 应用在运行。' } }
+    if ($running.Count -gt 1) {
+        return @{ error = '当前同时运行着多个 WPS 应用（' + (($running | ForEach-Object { $_.kind }) -join '、') + '）。为避免改错应用，请显式传 appType（word/excel/ppt）后重试。' }
+    }
+    return $running[0]
+}
+
 # ==================== 模态弹窗围堵 (S1) ====================
 # WPS 打开加密文档时会弹「文档已加密」模态框；模态框在 STA 里是阻塞的，整个宿主线程就此停住，
 # 请求永不返回、客户端超时、后续每次调用一起挂。本机实测（WPS 12.1 x64，见 docs/FIXES.md 52）：
@@ -532,6 +686,14 @@ function Set-WpsAlertsSuppressed($app, [string]$kind) {
     $prev = $null
     try { $prev = $app.DisplayAlerts } catch { return $null }
     try { $app.DisplayAlerts = $off } catch { return $null }
+    # Persist a marker so a host killed before its finally block knows to reset DisplayAlerts on
+    # the external WPS process at next startup. Without this, resetting on every host start would
+    # touch WPS even for static probes / users who deliberately changed their alert setting.
+    try {
+        $stateDir = if ($env:WPS_OFFICE_STATE_DIR) { $env:WPS_OFFICE_STATE_DIR } else { Join-Path $env:USERPROFILE '.wps-office-mcp' }
+        if (-not (Test-Path $stateDir)) { New-Item -ItemType Directory -Force -Path $stateDir | Out-Null }
+        [System.IO.File]::WriteAllText((Join-Path $stateDir 'alerts-suppressed.flag'), $kind, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
     return $prev
 }
 
@@ -539,6 +701,25 @@ function Restore-WpsAlerts($app, $prev) {
     # try/finally 里调用；还原失败只降级为静默，因为此时动作结果已经拿到。
     if ($null -eq $app -or $null -eq $prev) { return }
     try { $app.DisplayAlerts = $prev } catch { }
+    try {
+        $stateDir = if ($env:WPS_OFFICE_STATE_DIR) { $env:WPS_OFFICE_STATE_DIR } else { Join-Path $env:USERPROFILE '.wps-office-mcp' }
+        $marker = Join-Path $stateDir 'alerts-suppressed.flag'
+        if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue }
+    } catch { }
+}
+
+function Reset-WpsGlobalAlertDefaults {
+    # A host killed while an action had alerts suppressed leaves DisplayAlerts=false on the
+    # EXTERNAL WPS process (PowerShell finally never ran). The next host must reset it, otherwise
+    # manual Save/Close in WPS silently overwrites files. Only touch already-running instances:
+    # this must never start WPS. Best effort by design.
+    foreach ($kind in @('excel', 'word', 'ppt')) {
+        $app = $null
+        try { $app = Get-WpsAppRegistered $kind } catch { $app = $null }
+        if ($null -eq $app) { continue }
+        try { if ($kind -eq 'ppt') { $app.DisplayAlerts = 1 } else { $app.DisplayAlerts = $true } } catch { }
+        try { $app.AskToUpdateLinks = $true } catch { }
+    }
 }
 
 # 加密 OOXML 可以在**打开之前**从文件头认出来，不必只靠哨兵密码那半招（它挡不住 pptx）：
@@ -1047,6 +1228,13 @@ function Set-PptBackgroundFill($fill, $spec) {
     $fill.UserPicture($spec.imagePath)
 }
 
+function ConvertTo-PptParagraphText([string]$text) {
+    # PowerPoint COM 的 TextRange.Text 只有 CR 才分出新段落；LF 会被当成段内软换行，
+    # 后续行不继承正文占位符的项目符号（界面实测三行只有第一行有圆点，FIXES 134）。
+    if ($null -eq $text) { return "" }
+    return ([string]$text).Replace("`r`n", "`r").Replace("`n", "`r")
+}
+
 function Get-PptEntryEffect($value) {
     # PpEntryEffect constants. The tools name the transition; COM needs the number, and assigning a
     # string raised a bare index-out-of-range error from WPS instead of saying what was wrong.
@@ -1464,7 +1652,7 @@ function Get-WpsRangeImpact($range, [int]$maxPreview = 8) {
 #   percell —— 逐格 COM 写入，每格一次往返（20,000 格 ≈ 数十秒）
 $script:WpsRangeBudget = @{ read = 50000; scan = 200000; layout = 200000; percell = 20000 }
 
-function Get-WpsRangeBudgetError($range, [string]$tier, [string]$action, [string]$hint) {
+function Get-WpsRangeBudgetError($range, [string]$tier, [string]$action, [string]$hint, [double]$multiplier = 1) {
     # 返回 $null = 在预算内；否则返回给调用方报错的中文句子。
     # **不要在这个助手里做脚本级退出**：生成器只把 dispatch 段里的退出改写成 return，函数里的退出
     # 会把常驻宿主整个干掉（build-host-actions.ps1 现在会直接拒绝这种产物）。读不到格数就不拦，
@@ -1472,9 +1660,19 @@ function Get-WpsRangeBudgetError($range, [string]$tier, [string]$action, [string
     $limit = $script:WpsRangeBudget[$tier]
     if ($null -eq $limit -or $null -eq $range) { return $null }
     $cells = $null
-    try { $cells = [int]$range.Count } catch { return $null }
-    if ($null -eq $cells -or $cells -le $limit) { return $null }
-    return ("范围太大：共 " + $cells + " 个单元格，超过「" + $action + "」的上限 " + $limit + "。" + $hint)
+    # CountLarge avoids Int32 overflow on whole-sheet ranges. If neither property can be read,
+    # fail closed: an unreadable size must not silently bypass the budget.
+    try { $cells = [double]$range.CountLarge } catch {
+        try { $cells = [double]$range.Count } catch { $cells = $null }
+    }
+    if ($null -eq $cells) { return ("无法读取范围大小（CountLarge/Count 均失败），为防超限已拒绝「" + $action + "」。" + $hint) }
+    if (-not [double]::IsNaN($cells) -and -not [double]::IsInfinity($cells)) {
+        $effective = $cells * [Math]::Max(1, $multiplier)
+        if ($effective -le $limit) { return $null }
+        $shown = if ($effective -eq $cells) { [string]$cells } else { ([string]$cells + " 个单元格 × " + [string]$multiplier + " 个操作 = " + [string]$effective) }
+        return ("范围太大：共 " + $shown + "，超过「" + $action + "」的上限 " + $limit + "。" + $hint)
+    }
+    return ("范围大小无效（" + [string]$cells + "），为防超限已拒绝「" + $action + "」。" + $hint)
 }
 
 function ConvertTo-ConsolidateSource([string]$reference) {
@@ -1764,7 +1962,7 @@ $script:ActionParamKeys = @{
     'getPptTableCell' = @('col', 'presentationName', 'row', 'slideIndex', 'tableIndex', 'tableName')
     'getRangeData' = @('range', 'sheet')
     'getRevisions' = @()
-    'getSelectedText' = @()
+    'getSelectedText' = @('appType')
     'getSelection' = @()
     'getShapes' = @('presentationName', 'slideIndex')
     'getSheetList' = @()
@@ -1880,7 +2078,7 @@ $script:ActionParamKeys = @{
     'setPrintArea' = @('range', 'sheet')
     'setRangeData' = @('data', 'range', 'sheet')
     'setRowHeight' = @('height', 'row', 'sheet')
-    'setSelectedText' = @('text')
+    'setSelectedText' = @('appType', 'text')
     'setSeriesAxis' = @('chartIndex', 'chartType', 'secondaryAxis', 'seriesIndex', 'sheet')
     'setShapeEffect' = @('borderColor', 'borderEnabled', 'borderStyle', 'borderWidth', 'gradientColor1', 'gradientColor2', 'name', 'presentationName', 'shadowBlur', 'shadowColor', 'shadowEnabled', 'shadowOffsetX', 'shadowOffsetY', 'shadowTransparency', 'shapeIndex', 'slideIndex', 'transparency')
     'setShapeFill' = @('color', 'presentationName', 'shapeIndex', 'slideIndex')
@@ -2032,85 +2230,58 @@ return }
     }
 
     "getSelectedText" {
-        $word = Get-WpsWord
-        if ($null -ne $word) {
-            try {
-                $text = $word.Selection.Text
-                Output-Json @{ success = $true; data = @{ text = $text.Trim() } }
-            } catch {
-                Output-Json @{ success = $false; error = "Word selection not available" }
-            }
-return }
-        $excel = Get-WpsExcel
-        if ($null -ne $excel) {
-            try {
-                $sel = $excel.Selection
+        $selInfo = Resolve-WpsSelectionApp ([string]$p.appType)
+        if ($selInfo.error) { Output-Json @{ success = $false; error = [string]$selInfo.error }; return }
+        $kind = [string]$selInfo.kind
+        $app = $selInfo.app
+        try {
+            if ($kind -eq 'word') {
+                $text = $app.Selection.Text
+            } elseif ($kind -eq 'excel') {
+                $sel = $app.Selection
                 $text = if ($sel -is [string]) { $sel } else { $sel.Text }
-                Output-Json @{ success = $true; data = @{ text = [string]$text } }
-            } catch {
-                Output-Json @{ success = $false; error = "Excel selection not available" }
+            } else {
+                $sel = $app.ActiveWindow.Selection
+                if (-not ($sel -and $sel.TextRange)) { Output-Json @{ success = $false; error = "PPT selection has no text" }; return }
+                $text = $sel.TextRange.Text
             }
-return }
-        $ppt = Get-WpsPpt
-        if ($null -ne $ppt) {
-            try {
-                $sel = $ppt.ActiveWindow.Selection
-                if ($sel -and $sel.TextRange) {
-                    $text = $sel.TextRange.Text
-                    Output-Json @{ success = $true; data = @{ text = [string]$text } }
-                } else {
-                    Output-Json @{ success = $false; error = "PPT selection has no text" }
-                }
-            } catch {
-                Output-Json @{ success = $false; error = "PPT selection not available" }
-            }
-return }
-        Output-Json @{ success = $false; error = "No WPS application running" }
+            Output-Json @{ success = $true; data = @{ text = ([string]$text).Trim(); app = $kind } }
+        } catch {
+            Output-Json @{ success = $false; error = ($kind + ' selection not available: ' + $_.Exception.Message) }
+        }
     }
 
     "setSelectedText" {
         $text = if ($null -ne $p.text) { [string]$p.text } else { "" }
-        $word = Get-WpsWord
-        if ($null -ne $word) {
-            try {
-                $word.Selection.Text = $text
-                Output-Json @{ success = $true }
-            } catch {
-                Output-Json @{ success = $false; error = "Word selection not available" }
-            }
-return }
-        $excel = Get-WpsExcel
-        if ($null -ne $excel) {
-            try {
-                $sel = $excel.Selection
+        $selInfo = Resolve-WpsSelectionApp ([string]$p.appType)
+        if ($selInfo.error) { Output-Json @{ success = $false; error = [string]$selInfo.error }; return }
+        $kind = [string]$selInfo.kind
+        $app = $selInfo.app
+        try {
+            if ($kind -eq 'word') {
+                $app.Selection.Text = $text
+            } elseif ($kind -eq 'excel') {
+                $sel = $app.Selection
                 Set-ComValue $sel 'Value2' $text
-                Output-Json @{ success = $true }
-            } catch {
-                Output-Json @{ success = $false; error = "Excel selection not available" }
+            } else {
+                $sel = $app.ActiveWindow.Selection
+                if (-not ($sel -and $sel.TextRange)) { Output-Json @{ success = $false; error = "PPT selection has no text" }; return }
+                $sel.TextRange.Text = $text
             }
-return }
-        $ppt = Get-WpsPpt
-        if ($null -ne $ppt) {
-            try {
-                $sel = $ppt.ActiveWindow.Selection
-                if ($sel -and $sel.TextRange) {
-                    $sel.TextRange.Text = $text
-                    Output-Json @{ success = $true }
-                } else {
-                    Output-Json @{ success = $false; error = "PPT selection has no text" }
-                }
-            } catch {
-                Output-Json @{ success = $false; error = "PPT selection not available" }
-            }
-return }
-        Output-Json @{ success = $false; error = "No WPS application running" }
+            Output-Json @{ success = $true; data = @{ app = $kind } }
+        } catch {
+            Output-Json @{ success = $false; error = ($kind + ' selection not available: ' + $_.Exception.Message) }
+        }
     }
 
     "save" {
         # P0 收口：多应用同时打开时，"save" 不能永远先命中 Excel。可选 appType 指定目标；
         # 不传时保持旧的 Excel→Word→PPT 顺序（兼容），但显式 appType 会跳过其它应用。
         $want = if ($p.appType) { ([string]$p.appType).ToLower() } else { "" }
-        $excel = Get-WpsExcel
+        if ($want -eq 'wps') { $want = 'word' } elseif ($want -eq 'et') { $want = 'excel' } elseif ($want -eq 'wpp') { $want = 'ppt' }
+        # Saving must never launch a new empty WPS app (the old unconditional Get-WpsExcel started
+        # Excel even for save(appType: 'word')). Use the registered-only lookup for each branch.
+        $excel = if ($want -eq "" -or $want -eq "excel") { Get-WpsAppRegistered 'excel' } else { $null }
         if (($want -eq "" -or $want -eq "excel") -and $null -ne $excel -and $null -ne $excel.ActiveWorkbook) {
             $wb = $excel.ActiveWorkbook
             if (Test-WpsTargetReadOnly $wb) { Output-Json @{ success = $false; error = (Get-WpsReadOnlyRefusal '这个工作簿' 'save') }; return }
@@ -2121,7 +2292,7 @@ return }
             try { $wb.Save() } finally { Restore-WpsAlerts $excel $prevAlerts }
             Output-Json @{ success = $true; app = "excel"; data = @{ app = "excel"; name = [string]$wb.Name; path = [string]$wb.FullName } }
 return }
-        $word = Get-WpsWord
+        $word = if ($want -eq "" -or $want -eq "word") { Get-WpsAppRegistered 'word' } else { $null }
         if (($want -eq "" -or $want -eq "word") -and $null -ne $word -and $null -ne $word.ActiveDocument) {
             $doc = Get-ActiveWordDocument $word
             if (Test-WpsTargetReadOnly $doc) { Output-Json @{ success = $false; error = (Get-WpsReadOnlyRefusal '这个文档' 'save') }; return }
@@ -2130,7 +2301,7 @@ return }
             try { $doc.Save() } finally { Restore-WpsAlerts $word $prevAlerts }
             Output-Json @{ success = $true; app = "word"; data = @{ app = "word"; name = [string]$doc.Name; path = [string]$doc.FullName } }
 return }
-        $ppt = Get-WpsPpt
+        $ppt = if ($want -eq "" -or $want -eq "ppt") { Get-WpsAppRegistered 'ppt' } else { $null }
         if (($want -eq "" -or $want -eq "ppt") -and $null -ne $ppt -and $null -ne $ppt.ActivePresentation) {
             $pres = $ppt.ActivePresentation
             if (Test-WpsTargetReadOnly $pres) { Output-Json @{ success = $false; error = (Get-WpsReadOnlyRefusal '这个演示文稿' 'save') }; return }
@@ -2173,6 +2344,7 @@ return }
             $excel = Get-WpsExcel
             if ($null -eq $excel -or $null -eq $excel.ActiveWorkbook) { Output-Json @{ success = $false; error = "No active workbook" }; return }
             $format = Get-ExcelFileFormat $p.format
+            if ($p.format -and $null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 Excel format「" + [string]$p.format + "」；可用 xls/xlsx/xlsm/xlsb/csv/html/htm/xlt/xltx/xltm，或省略 format 按扩展名保存。") }; return }
             # 覆盖已存在的文件会弹「是否替换」，统一关掉并还原（FIXES 70）；覆盖许可已由上面的 guard 决定。
             $prevAlerts = Set-WpsAlertsSuppressed $excel 'excel'
             try {
@@ -2185,6 +2357,7 @@ return }
             $word = Get-WpsWord
             if ($null -eq $word -or $null -eq $word.ActiveDocument) { Output-Json @{ success = $false; error = "No active document" }; return }
             $format = Get-WordSaveFormat $p.format
+            if ($p.format -and $null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 Word format「" + [string]$p.format + "」；可用 doc/docx/pdf/rtf/xps/html/htm/txt/xml，或省略 format 按扩展名保存。") }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $word 'word'
             try {
                 if ($null -ne $format) { $word.ActiveDocument.SaveAs($path, $format) }
@@ -2196,6 +2369,7 @@ return }
             $ppt = Get-WpsPpt
             if ($null -eq $ppt -or $null -eq $ppt.ActivePresentation) { Output-Json @{ success = $false; error = "No active presentation" }; return }
             $format = Get-PptSaveFormat $p.format
+            if ($p.format -and $null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 PPT format「" + [string]$p.format + "」；可用 ppt/pptx/pptm/pdf/png/jpg/jpeg/gif/bmp，或省略 format 按扩展名保存。") }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $ppt 'ppt'
             try {
                 if ($null -ne $format) { $ppt.ActivePresentation.SaveAs($path, $format) }
@@ -2238,7 +2412,11 @@ return }
             }
         }
         if ($null -ne $addError) { Output-Json @{ success = $false; error = ("cannot create a presentation: " + $addError) }; return }
-        Output-Json @{ success = $true }
+        # Return the new presentation's name so the session binding follows it without an extra
+        # getActivePresentation call (that action scans every slide/shape and is slow on big decks).
+        $createdName = ''
+        try { $createdName = [string]$ppt.ActivePresentation.Name } catch { }
+        Output-Json @{ success = $true; data = @{ name = $createdName } }
     }
 
     "convertToPDF" {
@@ -2253,12 +2431,16 @@ return }
         if ($null -ne $excel -and $null -ne $excel.ActiveWorkbook) {
             $wb = $excel.ActiveWorkbook
             $sourcePath = $wb.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') }
+            $sourceOnDisk = Test-WpsHasDiskPath $wb
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个工作簿还没有保存到磁盘，无法推断 PDF 输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertToPDF）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前工作簿尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertToPDF）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertToPDF'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $excel 'excel'
             try { $wb.ExportAsFixedFormat(0, $outputPath) } finally { Restore-WpsAlerts $excel $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("导出返回成功但未找到输出文件：" + $outputPath + "（动作：convertToPDF）；请检查输出目录权限与路径后重试。") }; return }
             $openResult = Open-ExportedFile $outputPath $openAfter
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "excel"; overwritten = $overwritten; openAfterExport = $openResult } }
 return }
@@ -2266,12 +2448,16 @@ return }
         if ($null -ne $word -and $null -ne $word.ActiveDocument) {
             $doc = Get-ActiveWordDocument $word
             $sourcePath = $doc.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') }
+            $sourceOnDisk = Test-WpsHasDiskPath $doc
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个文档还没有保存到磁盘，无法推断 PDF 输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertToPDF）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前文档尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertToPDF）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertToPDF'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $word 'word'
             try { $doc.ExportAsFixedFormat($outputPath, 17) } finally { Restore-WpsAlerts $word $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("导出返回成功但未找到输出文件：" + $outputPath + "（动作：convertToPDF）；请检查输出目录权限与路径后重试。") }; return }
             $openResult = Open-ExportedFile $outputPath $openAfter
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "word"; overwritten = $overwritten; openAfterExport = $openResult } }
 return }
@@ -2279,7 +2465,10 @@ return }
         if ($null -ne $ppt -and $null -ne $ppt.ActivePresentation) {
             $pres = Get-TargetPres $ppt $p
             $sourcePath = $pres.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') }
+            $sourceOnDisk = Test-WpsHasDiskPath $pres
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, 'pdf') } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个演示文稿还没有保存到磁盘，无法推断 PDF 输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertToPDF）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前演示文稿尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertToPDF）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertToPDF'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
@@ -2288,6 +2477,7 @@ return }
             # 之后用户关 WPS 时再也不会被提醒（FIXES 71）。
             $prevAlerts = Set-WpsAlertsSuppressed $ppt 'ppt'
             try { $pres.SaveCopyAs($outputPath, 32) } finally { Restore-WpsAlerts $ppt $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("导出返回成功但未找到输出文件：" + $outputPath + "（动作：convertToPDF）；请检查输出目录权限与路径后重试。") }; return }
             $openResult = Open-ExportedFile $outputPath $openAfter
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "ppt"; overwritten = $overwritten; openAfterExport = $openResult } }
 return }
@@ -2307,45 +2497,60 @@ return }
         if ($null -ne $excel -and $null -ne $excel.ActiveWorkbook) {
             $wb = $excel.ActiveWorkbook
             $sourcePath = $wb.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) }
+            $sourceOnDisk = Test-WpsHasDiskPath $wb
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个工作簿还没有保存到磁盘，无法推断转换输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertFormat）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前工作簿尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertFormat）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertFormat'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
             $format = Get-ExcelFileFormat $targetFormat
+            if ($null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 Excel targetFormat「" + [string]$targetFormat + "」；可用 xls/xlsx/xlsm/xlsb/csv/html/htm/xlt/xltx/xltm。") }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $excel 'excel'
             try {
-                if ($null -ne $format) { $wb.SaveAs($outputPath, $format) } else { $wb.SaveAs($outputPath) }
+                $wb.SaveAs($outputPath, $format)
             } finally { Restore-WpsAlerts $excel $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("转换返回成功但未找到输出文件：" + $outputPath + "（动作：convertFormat）；请检查输出目录权限与路径后重试。") }; return }
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "excel"; overwritten = $overwritten; targetFormat = $targetFormat } }
 return }
         $word = if ($wantWord) { Get-WpsWord } else { $null }
         if ($null -ne $word -and $null -ne $word.ActiveDocument) {
             $doc = Get-ActiveWordDocument $word
             $sourcePath = $doc.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) }
+            $sourceOnDisk = Test-WpsHasDiskPath $doc
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个文档还没有保存到磁盘，无法推断转换输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertFormat）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前文档尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertFormat）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertFormat'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
             $format = Get-WordSaveFormat $targetFormat
+            if ($null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 Word targetFormat「" + [string]$targetFormat + "」；可用 doc/docx/pdf/rtf/xps/html/htm/txt/xml。") }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $word 'word'
             try {
-                if ($null -ne $format) { $doc.SaveAs($outputPath, $format) } else { $doc.SaveAs($outputPath) }
+                $doc.SaveAs($outputPath, $format)
             } finally { Restore-WpsAlerts $word $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("转换返回成功但未找到输出文件：" + $outputPath + "（动作：convertFormat）；请检查输出目录权限与路径后重试。") }; return }
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "word"; overwritten = $overwritten; targetFormat = $targetFormat } }
 return }
         $ppt = if ($wantPpt) { Get-WpsPpt } else { $null }
         if ($null -ne $ppt -and $null -ne $ppt.ActivePresentation) {
             $pres = Get-TargetPres $ppt $p
             $sourcePath = $pres.FullName
-            $outputPath = if ($p.outputPath) { $p.outputPath } else { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) }
+            $sourceOnDisk = Test-WpsHasDiskPath $pres
+            $outputPath = if ($p.outputPath) { [string]$p.outputPath } elseif ($sourceOnDisk) { [System.IO.Path]::ChangeExtension($sourcePath, $targetFormat) } else { '' }
+            if (-not $outputPath) { Output-Json @{ success = $false; error = "这个演示文稿还没有保存到磁盘，无法推断转换输出路径；请显式传 outputPath（绝对路径）后重试（动作：convertFormat）。" }; return }
+            if (-not $sourceOnDisk -and -not [System.IO.Path]::IsPathRooted($outputPath)) { Output-Json @{ success = $false; error = "当前演示文稿尚未保存到磁盘，outputPath 必须是绝对路径（动作：convertFormat）。" }; return }
             $overwritten = Test-Path -LiteralPath $outputPath
             $blocked = Get-WpsOverwriteGuard $outputPath $p.overwrite 'convertFormat'
             if ($blocked) { Output-Json @{ success = $false; error = $blocked }; return }
             $format = Get-PptSaveFormat $targetFormat
+            if ($null -eq $format) { Output-Json @{ success = $false; error = ("不支持的 PPT targetFormat「" + [string]$targetFormat + "」；可用 ppt/pptx/pptm/pdf/png/jpg/jpeg/gif/bmp。") }; return }
             $prevAlerts = Set-WpsAlertsSuppressed $ppt 'ppt'
             try {
-                if ($null -ne $format) { $pres.SaveAs($outputPath, $format) } else { $pres.SaveAs($outputPath) }
+                $pres.SaveAs($outputPath, $format)
             } finally { Restore-WpsAlerts $ppt $prevAlerts }
+            if (-not (Test-Path -LiteralPath $outputPath -PathType Leaf)) { Output-Json @{ success = $false; error = ("转换返回成功但未找到输出文件：" + $outputPath + "（动作：convertFormat）；请检查输出目录权限与路径后重试。") }; return }
             Output-Json @{ success = $true; data = @{ sourcePath = $sourcePath; outputPath = $outputPath; appType = "ppt"; overwritten = $overwritten; targetFormat = $targetFormat } }
 return }
         if ($null -ne $want) { Output-Json @{ success = $false; error = ("no running " + $want + " document to convert") }; return }
@@ -2416,11 +2621,11 @@ return }
             $r0 = $rawValue.GetLowerBound(0); $r1 = $rawValue.GetUpperBound(0)
             $c0 = $rawValue.GetLowerBound(1); $c1 = $rawValue.GetUpperBound(1)
             # 用 ArrayList 收集行，避免原来的 "$data += ,@($row)"（每加一行复制整个数组，O(n^2)）。
-            # 行本身仍用 @() += 构造：这是 ConvertTo-Json 验证过会序列化成 JSON 数组的写法。
+            # 每行预分配 object[]，避免逐列 += 也退化成 O(cols^2)（宽单行范围会极慢）。
             $rows = New-Object System.Collections.ArrayList
             for ($r = $r0; $r -le $r1; $r++) {
-                $row = @()
-                for ($c = $c0; $c -le $c1; $c++) { $row += $rawValue[$r, $c] }
+                $row = New-Object 'object[]' ($c1 - $c0 + 1)
+                for ($c = $c0; $c -le $c1; $c++) { $row[$c - $c0] = $rawValue[$r, $c] }
                 $null = $rows.Add($row)
             }
             $data = $rows.ToArray()
@@ -2503,10 +2708,15 @@ return }
         if ($null -eq $wb) { Output-Json @{ success = $false; error = "No active workbook" }; return }
         $sheet = Get-WorksheetByParam $excel $p
         $range = $sheet.Range($p.range)
-        $budgetError = Get-WpsRangeBudgetError $range 'percell' 'clean_data' '清理是逐格改写的（每格一次 COM 往返），请分批处理，例如一次几千行。'
+        $opList = @($p.operations)
+        if ($opList.Count -eq 0) { Output-Json @{ success = $false; error = "operations must not be empty" }; return }
+        $budgetError = Get-WpsRangeBudgetError $range 'percell' 'clean_data' '清理是逐格改写的（每格一次 COM 往返），请分批处理，例如一次几千行。' $opList.Count
         if ($null -ne $budgetError) { Output-Json @{ success = $false; error = $budgetError }; return }
+        $prevScreenUpdating = $null
+        try { $prevScreenUpdating = [bool]$excel.ScreenUpdating; $excel.ScreenUpdating = $false } catch { }
+        try {
         $opsResult = @()
-        foreach ($op in $p.operations) {
+        foreach ($op in $opList) {
             $success = $true
             $message = ""
             switch ($op) {
@@ -2546,6 +2756,9 @@ return }
                 default { $success = $false; $message = "不支持的操作" }
             }
             $opsResult += @{ operation = $op; success = $success; message = $message }
+        }
+        } finally {
+            if ($null -ne $prevScreenUpdating) { try { $excel.ScreenUpdating = $prevScreenUpdating } catch { } }
         }
         Output-Json @{ success = $true; data = @{ range = $p.range; operations = $opsResult; message = "cleanData completed" } }
     }
@@ -2742,43 +2955,81 @@ return }
                 $flat = $p.PSObject.Properties | Where-Object { $_.Name -eq $name } | Select-Object -First 1
                 if ($null -ne $flat -and $null -ne $flat.Value) { $f[$name] = $flat.Value }
             }
+            # Validate EVERY supplied property before touching COM. The old path skipped invalid
+            # colors/alignments/font sizes and still reported success when any other key applied;
+            # raw booleans also used [bool]'false' = $true. Fail the whole request atomically.
+            $errors = @()
+            $norm = @{}
+            foreach ($bn in @('bold', 'italic', 'underline', 'strikethrough', 'wrapText')) {
+                if ($null -eq $f[$bn]) { continue }
+                $bv = ConvertTo-WpsStrictBool $f[$bn]
+                if ($null -eq $bv) { $errors += ($bn + ' 必须是 true/false') } else { $norm[$bn] = $bv }
+            }
+            if ($null -ne $f['fontSize']) {
+                try {
+                    $fs = [double]$f['fontSize']
+                    if ([double]::IsNaN($fs) -or [double]::IsInfinity($fs) -or $fs -le 0) { $errors += 'fontSize 必须是正数' }
+                    else { $norm['fontSize'] = $fs }
+                } catch { $errors += 'fontSize 必须是正数' }
+            }
+            if ($null -ne $f['fontName']) {
+                $fn = ([string]$f['fontName']).Trim()
+                if (-not $fn) { $errors += 'fontName 不能为空' } else { $norm['fontName'] = $fn }
+            }
+            if ($null -ne $f['numberFormat']) {
+                $nf = ([string]$f['numberFormat']).Trim()
+                if (-not $nf) { $errors += 'numberFormat 不能为空' } else { $norm['numberFormat'] = $nf }
+            }
+            foreach ($cn in @('fontColor', 'bgColor')) {
+                if ($null -eq $f[$cn]) { continue }
+                $raw = ([string]$f[$cn]).Trim()
+                if ($raw -notmatch '^#?(?:[0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$') {
+                    $errors += ($cn + ' 必须是 3 位或 6 位十六进制颜色（如 #1A2B3C）')
+                } else {
+                    try {
+                        $rgb = Convert-HexColorToRgbInt $raw
+                        if ($null -eq $rgb) { $errors += ($cn + ' 不是合法颜色') } else { $norm[$cn] = $rgb }
+                    } catch { $errors += ($cn + ' 不是合法颜色') }
+                }
+            }
+            $alignMap = @{ left = -4131; center = -4108; right = -4152; justify = -4130 }
+            if ($null -ne $f['horizontalAlignment']) {
+                $h = ([string]$f['horizontalAlignment']).Trim().ToLowerInvariant()
+                if (-not $alignMap.ContainsKey($h)) { $errors += 'horizontalAlignment 只接受 left/center/right/justify' }
+                else { $norm['horizontalAlignment'] = $alignMap[$h] }
+            }
+            $valignMap = @{ top = -4160; center = -4108; bottom = -4107 }
+            if ($null -ne $f['verticalAlignment']) {
+                $v = ([string]$f['verticalAlignment']).Trim().ToLowerInvariant()
+                if (-not $valignMap.ContainsKey($v)) { $errors += 'verticalAlignment 只接受 top/center/bottom' }
+                else { $norm['verticalAlignment'] = $valignMap[$v] }
+            }
+            if ($errors.Count -gt 0) {
+                Output-Json @{ success = $false; error = ('格式参数无效（未修改任何单元格）：' + ($errors -join '；')) }
+return }
+            if ($norm.Count -eq 0) { Output-Json @{ success = $false; error = "no supported format property was provided" }; return }
             $applied = @()
             $font = $range.Font
-            if ($null -ne $f['bold']) { Set-ComValue $font 'Bold' ([bool]$f['bold']); $applied += 'bold' }
-            if ($null -ne $f['italic']) { Set-ComValue $font 'Italic' ([bool]$f['italic']); $applied += 'italic' }
-            if ($null -ne $f['underline']) {
-                $underlineValue = if ([bool]$f['underline']) { 2 } else { -4142 }
+            if ($norm.ContainsKey('bold')) { Set-ComValue $font 'Bold' $norm['bold']; $applied += 'bold' }
+            if ($norm.ContainsKey('italic')) { Set-ComValue $font 'Italic' $norm['italic']; $applied += 'italic' }
+            if ($norm.ContainsKey('underline')) {
+                $underlineValue = if ($norm['underline']) { 2 } else { -4142 }
                 Set-ComValue $font 'Underline' $underlineValue
                 $applied += 'underline'
             }
-            if ($null -ne $f['strikethrough']) { Set-ComValue $font 'Strikethrough' ([bool]$f['strikethrough']); $applied += 'strikethrough' }
-            if ($null -ne $f['fontName'] -and "$($f['fontName'])" -ne "") { Set-ComValue $font 'Name' ([string]$f['fontName']); $applied += 'fontName' }
-            if ($null -ne $f['fontSize'] -and [double]$f['fontSize'] -gt 0) { Set-ComValue $font 'Size' ([double]$f['fontSize']); $applied += 'fontSize' }
-            if ($null -ne $f['fontColor']) {
-                $fontRgb = Convert-HexColorToRgbInt([string]$f['fontColor'])
-                if ($null -ne $fontRgb) { Set-ComValue $font 'Color' $fontRgb; $applied += 'fontColor' }
+            if ($norm.ContainsKey('strikethrough')) { Set-ComValue $font 'Strikethrough' $norm['strikethrough']; $applied += 'strikethrough' }
+            if ($norm.ContainsKey('fontName')) { Set-ComValue $font 'Name' $norm['fontName']; $applied += 'fontName' }
+            if ($norm.ContainsKey('fontSize')) { Set-ComValue $font 'Size' $norm['fontSize']; $applied += 'fontSize' }
+            if ($norm.ContainsKey('fontColor')) { Set-ComValue $font 'Color' $norm['fontColor']; $applied += 'fontColor' }
+            if ($norm.ContainsKey('bgColor')) {
+                Set-ComValue $range.Interior 'Color' $norm['bgColor']
+                Set-ComValue $range.Interior 'Pattern' 1
+                $applied += 'bgColor'
             }
-            if ($null -ne $f['bgColor']) {
-                $bgRgb = Convert-HexColorToRgbInt([string]$f['bgColor'])
-                if ($null -ne $bgRgb) {
-                    Set-ComValue $range.Interior 'Color' $bgRgb
-                    Set-ComValue $range.Interior 'Pattern' 1
-                    $applied += 'bgColor'
-                }
-            }
-            if ($null -ne $f['horizontalAlignment']) {
-                $alignMap = @{ left = -4131; center = -4108; right = -4152; justify = -4130 }
-                $alignValue = $alignMap[[string]$f['horizontalAlignment']]
-                if ($null -ne $alignValue) { Set-ComValue $range 'HorizontalAlignment' $alignValue; $applied += 'horizontalAlignment' }
-            }
-            if ($null -ne $f['verticalAlignment']) {
-                $valignMap = @{ top = -4160; center = -4108; bottom = -4107 }
-                $valignValue = $valignMap[[string]$f['verticalAlignment']]
-                if ($null -ne $valignValue) { Set-ComValue $range 'VerticalAlignment' $valignValue; $applied += 'verticalAlignment' }
-            }
-            if ($null -ne $f['wrapText']) { Set-ComValue $range 'WrapText' ([bool]$f['wrapText']); $applied += 'wrapText' }
-            if ($null -ne $f['numberFormat'] -and "$($f['numberFormat'])" -ne "") { Set-ComValue $range 'NumberFormat' ([string]$f['numberFormat']); $applied += 'numberFormat' }
-            if ($applied.Count -eq 0) { Output-Json @{ success = $false; error = "no supported format property was provided" }; return }
+            if ($norm.ContainsKey('horizontalAlignment')) { Set-ComValue $range 'HorizontalAlignment' $norm['horizontalAlignment']; $applied += 'horizontalAlignment' }
+            if ($norm.ContainsKey('verticalAlignment')) { Set-ComValue $range 'VerticalAlignment' $norm['verticalAlignment']; $applied += 'verticalAlignment' }
+            if ($norm.ContainsKey('wrapText')) { Set-ComValue $range 'WrapText' $norm['wrapText']; $applied += 'wrapText' }
+            if ($norm.ContainsKey('numberFormat')) { Set-ComValue $range 'NumberFormat' $norm['numberFormat']; $applied += 'numberFormat' }
             Output-Json @{ success = $true; data = @{ range = [string]$p.range; sheet = $sheet.Name; applied = $applied } }
         } catch { Output-Json @{ success = $false; error = $_.Exception.Message } }
     }
@@ -3468,6 +3719,7 @@ return }
         if ($null -eq $excel) { Output-Json @{ success = $false; error = "WPS Excel not running" }; return }
         $wb = $excel.ActiveWorkbook
         if ($null -eq $wb) { Output-Json @{ success = $false; error = "No active workbook" }; return }
+        $sheet = $null
         try {
             # position is 0-based, as the tool schema states.
             $position = Get-PropOrNull $p 'position'
@@ -3483,10 +3735,29 @@ return }
                 $sheet = $wb.Sheets.Add($null, $wb.Sheets.Item($afterIndex))
             }
             $requestedName = Get-PropOrNull $p 'name'
-            if ($null -ne $requestedName -and "$requestedName" -ne "") { Set-ComValue $sheet 'Name' ([string]$requestedName) }
+            if ($null -ne $requestedName -and "$requestedName" -ne "") {
+                try {
+                    Set-ComValue $sheet 'Name' ([string]$requestedName)
+                } catch {
+                    $renameErr = $_.Exception.Message
+                    # A failed rename leaves an automatically named orphan sheet behind. Remove it
+                    # and say so if cleanup itself fails.
+                    $cleanupNote = '新增的工作表已回滚'
+                    try { $sheet.Delete() } catch { $cleanupNote = '新增的工作表回滚失败：' + $_.Exception.Message }
+                    Output-Json @{ success = $false; error = ('工作表改名失败（' + $renameErr + '）；' + $cleanupNote) }
+return }
+            }
             # index is the 1-based Excel ordinal; position is the 0-based index the caller asked in.
             Output-Json @{ success = $true; data = @{ name = $sheet.Name; index = $sheet.Index; position = [int]$sheet.Index - 1; requestedPosition = $wanted; sheetCount = $wb.Sheets.Count; sheetName = $sheet.Name; sheetIndex = $sheet.Index } }
-        } catch { Output-Json @{ success = $false; error = $_.Exception.Message } }
+        } catch {
+            $createErr = $_.Exception.Message
+            $cleanupNote = ''
+            if ($null -ne $sheet) {
+                try { $sheet.Delete(); $cleanupNote = '；新增的工作表已回滚' }
+                catch { $cleanupNote = '；新增的工作表回滚失败：' + $_.Exception.Message }
+            }
+            Output-Json @{ success = $false; error = ($createErr + $cleanupNote) }
+        }
     }
 
     "deleteSheet" {
@@ -3774,8 +4045,8 @@ return }
         $col = if ($p.column) { $p.column } elseif ($p.startColumn) { $p.startColumn } else { $null }
         if ($null -eq $col) { Output-Json @{ success = $false; error = "column/startColumn required" }; return }
         if ($col -is [int]) { $col = Convert-ColumnNumberToLetter([int]$col) }
-        $count = if ($p.count) { [int]$p.count } else { 1 }
-        if ($count -lt 1) { $count = 1 }
+        $count = if ($null -ne $p.count) { [int]$p.count } else { 1 }
+        if ($count -lt 1) { Output-Json @{ success = $false; error = ("count 必须 >= 1，收到 " + $count + "（动作：insertColumns）下一步：传正整数列数（默认 1）；不要再传 0 或负数。") }; return }
         $startNumber = Convert-ColumnLetterToNumber ([string]$col)
         if ($null -eq $startNumber -or $startNumber -lt 1) { Output-Json @{ success = $false; error = ("cannot parse the column reference: " + [string]$col) }; return }
         $endNumber = $startNumber + $count - 1
@@ -3809,8 +4080,8 @@ return }
         $col = if ($p.column) { $p.column } elseif ($p.startColumn) { $p.startColumn } else { $null }
         if ($null -eq $col) { Output-Json @{ success = $false; error = "column/startColumn required" }; return }
         if ($col -is [int]) { $col = Convert-ColumnNumberToLetter([int]$col) }
-        $count = if ($p.count) { [int]$p.count } else { 1 }
-        if ($count -lt 1) { $count = 1 }
+        $count = if ($null -ne $p.count) { [int]$p.count } else { 1 }
+        if ($count -lt 1) { Output-Json @{ success = $false; error = ("count 必须 >= 1，收到 " + $count + "（动作：deleteColumns）下一步：传正整数列数（默认 1）；不要再传 0 或负数。") }; return }
         # 一次删整段，和 deleteRows 对称。以前是「统计第一列、循环删 count 次」：影响统计少报
         # (count-1) 列，而逐列删 count 次也多打 count 次 COM 往返（FIXES 71）。
         $startNumber = Convert-ColumnLetterToNumber ([string]$col)
@@ -5190,7 +5461,15 @@ return }
             # ---- 每个数据行一份文档，直接存盘（母版不动）----
             $dir = "$($p.splitDir)"
             if (-not [System.IO.Path]::IsPathRooted($dir)) { $dir = [System.IO.Path]::GetFullPath((Join-Path (Get-Location).Path $dir)) }
-            if (-not (Test-Path -LiteralPath $dir)) { [void](New-Item -ItemType Directory -Force -Path $dir) }
+            # Enforce WPS_OFFICE_OUTPUT_ROOTS before creating the directory or any output file.
+            # The per-file overwrite guard is not reached here because mailMerge invents unique
+            # names; passing overwrite=true makes Get-WpsOverwriteGuard a pure root-policy check.
+            $splitRootBlock = Get-WpsOverwriteGuard $dir $true 'mailMerge'
+            if ($splitRootBlock) { Output-Json @{ success = $false; error = $splitRootBlock }; return }
+            if (-not (Test-Path -LiteralPath $dir)) {
+                try { [void](New-Item -ItemType Directory -Force -Path $dir) }
+                catch { Output-Json @{ success = $false; error = ("无法创建 splitDir 输出目录：" + $dir + "：" + $_.Exception.Message) }; return }
+            }
             $nameField = if ($p.fileNameField) { "$($p.fileNameField)" } else { "$($fields[0])" }
             $written = @()
             $failed = @()
@@ -5937,18 +6216,21 @@ return }
         try { if ($null -ne $prevAskLinks) { $excel.AskToUpdateLinks = $prevAskLinks } } catch { }
         Restore-WpsAlerts $excel $prevAlerts
         if ($null -ne $openError) { Output-Json @{ success = $false; error = (Format-WpsOpenError $p.path 'excel' $openError) }; return }
+        # Make the newly opened file the active workbook so the session binding (which follows it)
+        # matches the guard's active-object check on the very next call.
+        try { $wb.Activate() } catch { Add-WpsWarning ("工作簿已打开，但 Activate() 失败：" + $_.Exception.Message + "；下一步写入可能被目标守卫拒绝，可先 switchWorkbook 到它") }
         Output-Json @{ success = $true; data = @{ name = $wb.Name; path = $wb.FullName; sheets = $wb.Sheets.Count } }
     }
 
     "getOpenWorkbooks" {
         $excel = Get-WpsExcel
-        if ($null -eq $excel) { Output-Json @{ success = $false; error = "WPS Excel not running" }; return }
+        if ($null -eq $excel) { Output-Json @{ success = $true; data = @{ workbooks = @(); count = 0; appRunning = $false } }; return }
         $workbooks = @()
         for ($i = 1; $i -le $excel.Workbooks.Count; $i++) {
             $wb = $excel.Workbooks.Item($i)
             $workbooks += @{ name = $wb.Name; path = $wb.FullName; sheets = $wb.Sheets.Count; active = ($wb.Name -eq $excel.ActiveWorkbook.Name) }
         }
-        Output-Json @{ success = $true; data = @{ workbooks = $workbooks; count = $workbooks.Count } }
+        Output-Json @{ success = $true; data = @{ workbooks = $workbooks; count = $workbooks.Count; appRunning = $true } }
     }
 
     "switchWorkbook" {
@@ -6014,7 +6296,15 @@ return }
         if ($p.name) {
             $overwritten = Test-Path -LiteralPath ([string]$p.name)
             $prevAlerts = Set-WpsAlertsSuppressed $excel 'excel'
-            try { $wb.SaveAs($p.name) } finally { Restore-WpsAlerts $excel $prevAlerts }
+            try {
+                try { $wb.SaveAs($p.name) } finally { Restore-WpsAlerts $excel $prevAlerts }
+            } catch {
+                $saveErr = $_.Exception.Message
+                # Roll back the half-created workbook so it cannot become an untracked active object
+                # (the client's binding was not updated because the action failed).
+                try { $wb.Close($false) } catch { }
+                Output-Json @{ success = $false; error = ("新建工作簿成功但另存为失败（已关闭新建的工作簿，原绑定未改变）：" + $saveErr) }
+return }
         }
         Output-Json @{ success = $true; data = @{ name = $wb.Name; path = $wb.FullName; sheets = $wb.Sheets.Count; overwritten = $overwritten } }
     }
@@ -6094,13 +6384,13 @@ return }
 
     "getOpenDocuments" {
         $word = Get-WpsWord
-        if ($null -eq $word) { Output-Json @{ success = $false; error = "WPS Word not running" }; return }
+        if ($null -eq $word) { Output-Json @{ success = $true; data = @{ documents = @(); count = 0; appRunning = $false } }; return }
         $documents = @()
         for ($i = 1; $i -le $word.Documents.Count; $i++) {
             $docItem = $word.Documents.Item($i)
             $documents += @{ name = $docItem.Name; path = $docItem.FullName; paragraphs = $docItem.Paragraphs.Count; active = ($word.ActiveDocument.Name -eq $docItem.Name) }
         }
-        Output-Json @{ success = $true; data = @{ documents = $documents; count = $documents.Count } }
+        Output-Json @{ success = $true; data = @{ documents = $documents; count = $documents.Count; appRunning = $true } }
     }
 
     "switchDocument" {
@@ -6198,7 +6488,14 @@ return }
             }
             default {
                 $range = $word.Selection.Range
-                $range.Text = $p.text
+                if ($p.new_paragraph) {
+                    # The old cursor branch ignored new_paragraph completely while data.newParagraph
+                    # still reported it. Insert a leading paragraph mark just like start/end.
+                    $range.Text = [string][char]13 + [string]$p.text
+                    $leadingMark = $true
+                } else {
+                    $range.Text = $p.text
+                }
             }
         }
         $paragraphsAfter = [int]$doc.Paragraphs.Count
@@ -7107,6 +7404,7 @@ return }
         try { $pres = Open-PptPresentation $ppt $p.path $readOnly } catch { $openError = $_.Exception.Message }
         Restore-WpsAlerts $ppt $prevAlerts
         if ($null -ne $openError) { Output-Json @{ success = $false; error = (Format-WpsOpenError $p.path 'ppt' $openError) }; return }
+        try { $pres.Windows.Item(1).Activate() } catch { Add-WpsWarning ("演示文稿已打开，但激活窗口失败：" + $_.Exception.Message + "；下一步写入可能被目标守卫拒绝，可先 switchPresentation 到它") }
         Output-Json @{ success = $true; data = @{ name = $pres.Name; path = $pres.FullName; slideCount = $pres.Slides.Count } }
     }
 
@@ -7154,13 +7452,13 @@ return }
 
     "getOpenPresentations" {
         $ppt = Get-WpsPpt
-        if ($null -eq $ppt) { Output-Json @{ success = $false; error = "WPS PPT not running" }; return }
+        if ($null -eq $ppt) { Output-Json @{ success = $true; data = @{ presentations = @(); count = 0; appRunning = $false } }; return }
         $presentations = @()
         for ($i = 1; $i -le $ppt.Presentations.Count; $i++) {
             $presItem = $ppt.Presentations.Item($i)
             $presentations += @{ name = $presItem.Name; path = $presItem.FullName; slideCount = $presItem.Slides.Count }
         }
-        Output-Json @{ success = $true; data = @{ presentations = $presentations; count = $presentations.Count } }
+        Output-Json @{ success = $true; data = @{ presentations = $presentations; count = $presentations.Count; appRunning = $true } }
     }
 
     "switchPresentation" {
@@ -7403,15 +7701,25 @@ return }
         $slide = $pres.Slides.Add($position, $layoutType)
         if ($p.title -and $slide.Shapes.HasTitle) { $slide.Shapes.Title.TextFrame.TextRange.Text = $p.title }
         if ($p.content) {
+            $contentWritten = $false
             try {
+                $contentText = ConvertTo-PptParagraphText ([string]$p.content)
                 foreach ($shape in $slide.Shapes) {
                     try {
-                        if ($shape.PlaceholderFormat.Type -eq 2) {
-                            $shape.TextFrame.TextRange.Text = $p.content
+                        $placeholderType = $shape.PlaceholderFormat.Type
+                        # 正文占位符=2，副标题占位符=4（title 版式）。以前只认 2，title 页上显式传入的
+                        # content 被静默丢弃，页面仍显示“单击此处添加副标题”（FIXES 134）。
+                        if ($placeholderType -eq 2 -or $placeholderType -eq 4) {
+                            $shape.TextFrame.TextRange.Text = $contentText
+                            $contentWritten = $true
+                            break
                         }
                     } catch { Add-WpsWarning $_.Exception.Message }
                 }
             } catch { Add-WpsWarning $_.Exception.Message }
+            if (-not $contentWritten) {
+                Add-WpsWarning ("content 未写入：layout=" + $layoutKey + " 的页面没有正文或副标题占位符。下一步：title/titleContent 版式会写入占位符；blank/titleOnly 请改用 add_textbox。")
+            }
         }
         Output-Json @{ success = $true; data = @{ slideIndex = $position; layout = $layoutKey } }
     }
@@ -7428,6 +7736,9 @@ return }
         $width = if ($p.width) { $p.width } else { 400 }
         $height = if ($p.height) { $p.height } else { 50 }
         $shape = $slide.Shapes.AddTextbox(1, $left, $top, $width, $height)
+        # WPS 写入文字并设置字号/字体后会按文字自动收缩文本框高度（实测请求 56pt 读回 36.25pt）。
+        # 先关闭 AutoSize（ppAutoSizeNone=0），保留调用方请求的位置和尺寸（FIXES 134）。
+        try { $shape.TextFrame.AutoSize = 0 } catch { Add-WpsWarning ("无法关闭文本框自动调整大小：" + $_.Exception.Message) }
         $shape.TextFrame.TextRange.Text = $p.text
         if ($p.fontSize) { $shape.TextFrame.TextRange.Font.Size = $p.fontSize }
         if ($p.fontName) { $shape.TextFrame.TextRange.Font.Name = $p.fontName }
@@ -7579,9 +7890,9 @@ return }
             try { $placeholderType = $shape.PlaceholderFormat.Type } catch { Add-WpsWarning $_.Exception.Message }
             # FIXES 90（A2）：正文占位符的 ppPlaceholderType 是 **2**（ppPlaceholderBody）；7 根本不是占位符类型。
             # 以前判 7，于是"标题和内容"版式上也永远报 Content placeholder not found。
-            # 另外：单个占位符里的换行/多段用 `r 分隔，这里按调用方给的原样写入。
+            # FIXES 134：换行统一转成 CR 分段写入；原样写 LF 只会得到段内软换行，后续要点没有项目符号。
             if ($placeholderType -eq 2 -or $placeholderType -eq 7) {
-                $shape.TextFrame.TextRange.Text = if ($p.content) { $p.content } else { "" }
+                $shape.TextFrame.TextRange.Text = if ($p.content) { ConvertTo-PptParagraphText ([string]$p.content) } else { "" }
                 Output-Json @{ success = $true; data = @{ slideIndex = $slideIndex; placeholderType = $placeholderType } }
                 return
             }
@@ -8681,22 +8992,10 @@ return }
 return }
             Output-Json @{ success = $true; data = @{ formula = $formula; result = $result; method = 'application-evaluate' } }
         } catch {
-            try {
-                $wb = $excel.ActiveWorkbook
-                if ($null -eq $wb) { throw }
-                $probe = $excel.ActiveSheet.Range('XFD1048576')
-                $probe.Formula = $formula
-                $value = $probe.Value2
-                $probe.ClearContents() | Out-Null
-                # 备用路径（写进临时单元格再读回）同样可能拿到错误值，用同一套判定。
-                $errCode2 = 0
-                if (($value -is [int]) -or ($value -is [int64])) { $errCode2 = [int64]$value + 2146828288 }
-                if ($errCode2 -ge 2000 -and $errCode2 -le 2100) {
-                    $errName2 = if ($excelErrorNames.ContainsKey([int]$errCode2)) { $excelErrorNames[[int]$errCode2] } else { "#ERR" }
-                    Output-Json @{ success = $false; error = ("公式求值得到错误值 " + $errName2 + "：" + $formula + "（动作：evaluateFormula）下一步：检查引用的区域是否为空或为零、函数名与括号是否配对。") }
-return }
-                Output-Json @{ success = $true; data = @{ formula = $formula; result = $value; method = 'scratch-cell' } }
-            } catch { Output-Json @{ success = $false; error = $_.Exception.Message } }
+            # Never "evaluate" by writing the formula into a real cell (the old XFD1048576 fallback
+            # wrote into the user's sheet, cleared whatever was there, and had no finally). A read
+            # action must not modify the workbook; report that Application.Evaluate is unavailable.
+            Output-Json @{ success = $false; error = ("公式求值失败（未写入任何单元格）：" + $_.Exception.Message + "。下一步：检查公式语法/引用，或改用 wps_excel_set_formula 写入后用读取类工具核对。") }
         }
     }
 
@@ -9501,7 +9800,5 @@ return }
         Output-Json @{ success = $false; error = "Unknown action: $Action" }
     }
 }
-
-
 
 }

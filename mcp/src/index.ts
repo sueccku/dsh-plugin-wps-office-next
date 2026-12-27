@@ -15,15 +15,6 @@ import { join } from 'node:path';
 import { createMcpServer } from './server/mcp-server';
 import { log, createChildLogger } from './utils/logger';
 
-// 导出所有模块，方便外部使用
-export { WpsMcpServer, createMcpServer } from './server/mcp-server';
-export { ToolRegistry, toolRegistry, registerTool } from './server/tool-registry';
-export { WpsClient, wpsClient } from './client/wps-client';
-export { log, logger, createChildLogger } from './utils/logger';
-export * from './utils/error';
-export * from './types/tools';
-export * from './types/wps';
-
 /**
  * 主函数 - 程序入口
  */
@@ -49,33 +40,57 @@ async function main(): Promise<void> {
     debug: process.env.DEBUG === 'true',
   });
 
-  // 优雅关闭处理
-  const gracefulShutdown = async (signal: string): Promise<void> => {
-    mainLogger.info(`Received ${signal}, shutting down gracefully...`);
-
-    try {
-      await server.stop();
-      mainLogger.info('Server stopped successfully');
-      process.exit(0);
-    } catch (error) {
-      mainLogger.error('Error during shutdown', error);
-      process.exit(1);
-    }
+  // A stdio MCP client can close the pipe with EOF instead of sending a signal. The transport
+  // does not emit an 'end' handler, and a resident PowerShell child keeps Node's loop alive, so
+  // without these listeners the server and its host would survive as a "living zombie" pair that
+  // still owns the WPS lease. All exits go through one idempotent path.
+  let shuttingDown: Promise<void> | null = null;
+  const gracefulShutdown = (reason: string, exitCode: number): Promise<void> => {
+    if (shuttingDown) return shuttingDown;
+    shuttingDown = (async () => {
+      mainLogger.info(`Shutting down (${reason})...`);
+      let forced: NodeJS.Timeout | undefined;
+      try {
+        const timeout = new Promise<void>((resolve) => {
+          // Do not let a wedged COM thread keep the Node process alive forever. The host is
+          // asked nicely first; ComHost.stop() itself has a bounded wait and hard-kills after it.
+          forced = setTimeout(() => {
+            mainLogger.error('Graceful shutdown timed out; exiting');
+            resolve();
+          }, 8000);
+        });
+        await Promise.race([server.stop().catch((error) => {
+          mainLogger.error('Error during shutdown', error);
+        }), timeout]);
+        mainLogger.info('Server stopped successfully');
+        process.exitCode = exitCode;
+      } catch (error) {
+        mainLogger.error('Error during shutdown', error);
+        process.exitCode = 1;
+      } finally {
+        if (forced) clearTimeout(forced);
+        // Flush stderr/stdout before leaving; the MCP transport is closed by server.stop().
+        process.exit(process.exitCode ?? exitCode);
+      }
+    })();
+    return shuttingDown;
   };
 
-  // 监听进程信号
-  process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-  process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  // Process signals, stdio EOF and the last-resort uncaught paths all share one shutdown.
+  process.on('SIGINT', () => { void gracefulShutdown('SIGINT', 0); });
+  process.on('SIGTERM', () => { void gracefulShutdown('SIGTERM', 0); });
+  process.on('SIGHUP', () => { void gracefulShutdown('SIGHUP', 0); });
+  process.stdin.on('end', () => { void gracefulShutdown('stdin end', 0); });
+  process.stdin.on('close', () => { void gracefulShutdown('stdin close', 0); });
 
-  // 未捕获异常处理
   process.on('uncaughtException', (error) => {
     mainLogger.error('Uncaught exception', error);
-    process.exit(1);
+    void gracefulShutdown('uncaughtException', 1);
   });
 
   process.on('unhandledRejection', (reason) => {
     mainLogger.error('Unhandled rejection', reason);
-    process.exit(1);
+    void gracefulShutdown('unhandledRejection', 1);
   });
 
   try {

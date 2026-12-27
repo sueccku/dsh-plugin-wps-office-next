@@ -8,7 +8,6 @@ exports.sheetSettingsTools = exports.getFormulaAuditHandler = exports.getFormula
  *      打印与打印预览刻意不做成工具：前者是物理副作用，后者会开模态窗口卡住常驻宿主。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -48,13 +47,13 @@ function describeSettings(s) {
     return lines.join('\n');
 }
 function settingsFail(prefix, error) {
-    return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+    return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 /** 一次返回“已应用 + 回读快照”给调用方，避免工具只说成功不说结果 */
 function settingsResult(prefix, data) {
     const applied = data?.applied || [];
     const head = applied.length ? prefix + '（已应用 ' + applied.join(', ') + '）' : prefix;
-    return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '\n' + describeSettings(data?.settings || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: head + '\n' + describeSettings(data?.settings || {}) }] };
 }
 const sheetParam = { type: 'string', description: '工作表名或序号；不填则用当前活动工作表' };
 /** 读全部页面/打印/外观设置 */
@@ -69,7 +68,7 @@ const getSheetSettingsHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('getSheetSettings', { sheet: args.sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return settingsFail('读取页面设置失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: describeSettings(response.data || {}) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: describeSettings(response.data || {}) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -237,7 +236,7 @@ const setOutlineLevelsHandler = async (args) => {
         const applied = d.applied || [];
         const head = applied.length ? '分级显示已更新（' + applied.join(', ') + '）' : '分级显示未变化';
         const where = (d.summaryRow === 0 ? '上' : '下') + ' / ' + (d.summaryColumn === -1 ? '左' : '右');
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '；汇总行/列位置: ' + where }] };
+        return { id: '', success: true, content: [{ type: 'text', text: head + '；汇总行/列位置: ' + where }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -257,7 +256,7 @@ const resetPageBreaksHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('resetPageBreaks', { sheet: args.sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return settingsFail('清除分页符失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: (response.data?.message || '手动分页符已清除') + '；剩余手动分页符 ' + String(response.data?.hPageBreaks ?? 0) + ' 条' + (0, impact_1.impactText)(response.data?.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: (response.data?.message || '手动分页符已清除') + '；剩余手动分页符 ' + String(response.data?.hPageBreaks ?? 0) + ' 条' + (0, impact_1.impactText)(response.data?.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -295,7 +294,7 @@ const getFormulaAuditHandler = async (args) => {
         lines.push('  引用来源（precedents）: ' + String(d.precedents ?? 0) + ' 处' + (d.precedentAddress ? ' → ' + d.precedentAddress : ''));
         lines.push('  直接引用: ' + String(d.directPrecedents ?? 0) + ' 处');
         lines.push('  被引用（dependents）: ' + String(d.dependents ?? 0) + ' 处' + (d.dependentAddress ? ' → ' + d.dependentAddress : ''));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

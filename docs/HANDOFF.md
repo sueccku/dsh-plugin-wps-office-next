@@ -1,8 +1,9 @@
 # 交接文档（HANDOFF）
 
 > 用途：把当前工作、进展、现状与下一步整理成**自包含**的一页，让一个**全新对话**无需回看历史即可接手。
-> 核实时间：**2026-12-22**（设计评审 1–7 项实施轮：日志脱敏/轮转、输出策略与原子覆盖、契约单一事实源、会话级目标绑定、能力边界/结构化结果、门禁与评测分层、文档分层；上一轮 2026-12-19 全面体检与 2026-12-20 代码修复的记录保留在正文/FIXES，历史批次读数不改）。DSH 环境事实仍按 2026-12-19 实测（§9）。
+> 核实时间：**2026-12-27**（v0.11.0 发布；上一批为 2026-12-22 设计评审 1–7 项实施轮：日志脱敏/轮转、输出策略与原子覆盖、契约单一事实源、会话级目标绑定、能力边界/结构化结果、门禁与评测分层、文档分层，相关记录保留在正文/FIXES，历史批次读数不改）。DSH 环境事实仍按 2026-12-19 实测（§9）。
 > **2026-12-25 发布更新**：**v0.10.0 已发布**（提交 `25dab27`、tag `v0.10.0`、npm `latest=0.10.0`、GitHub Release `v0.10.0`，CI run 51804605946 成功）。本次按用户授权只跑 **core 33 文件 / 949 项全绿**（首次 `target-binding` 单项偶发失败，单跑与 core 重跑均 72/72），未跑整轮 / e2e / accept-install / 真实模型轮次；打包、registry 与 tarball 核验读数见 [release-records.md](release-records.md)。以下 2026-12-22 的工作区/未发布描述为发布前历史状态。
+> **2026-12-27 v0.11.0 发布**：本版汇总 FIXES 134–138（PPT 界面修复、描述上限 800、设计审查系统性修复、真机验收与扩展验收）。已通过 `-Tier full` **80 文件 / 3039 项全绿**、显式孤儿重启用例 **22/22 + 18/18**、`accept-install` **14/14**；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未通过（e2e 安装/夹具/COM 校验通过，模型入口 `MISSING_CREDENTIAL: llm-deepseek`，18/29，0 次工具调用），发布记录如实标注未跑。实际提交、tag、registry 与验收读数见 §2、§8.2 与 [release-records.md](release-records.md)。
 > 现值数字统一看 [current-numbers.md](current-numbers.md)（自动生成 + CI 对账）。
 > 本文是工作文档，不随包发布（`docs/` 不在 `package.json` 的 `files` 白名单内）。
 
@@ -50,7 +51,7 @@
 ```powershell
 Set-Location "D:\dsh\a"
 git log --oneline -6 ; git status --porcelain ; git describe --tags
-git ls-remote --tags origin | Select-String "v0\."         # README 里的回退 tag（当前 v0.10.0）必须在这里
+git ls-remote --tags origin | Select-String "v0\."         # README 里的回退 tag（当前 v0.11.0）必须在这里
 npm run gates:verify                                       # 不需要 WPS、不写工作区（lint/verify/契约/spec/数字；7 步只读）
 npm run gates:quick                                        # 快速回归：gates:verify 的只读检查 + test:static（只写被忽略的 test/.artifacts）
 node scripts/doctor.mjs                                    # 环境自检，末尾应打印 DOCTOR OK
@@ -67,6 +68,8 @@ node scripts/doctor.mjs                                    # 环境自检，末�
 ### 0.3 需要时再跑整轮回归
 
 > **按需执行**：普通修改后**不跑**整轮；只有准备 push 到 GitHub 时**先问用户**，用户说「跑」才跑。规则只在 [../AGENTS.md](../AGENTS.md) §1/§2/§4。下面的命令供"用户说要跑"时使用。
+>
+> **安全前提（2026-12-27）**：live 测试假定 WPS 处于测试专用、**没有用户文档**的状态。`open-safety`/`target-identity` 只关自己创建的路径，`target-ambiguity` 发现已有文档会在动手前拒绝运行；`orphan-reclaim`/`orphan-identity` 会强杀/退出 WPS，默认跳过，只有专用无文档会话显式设 `WPS_OFFICE_LIVE_ORPHAN_TESTS=1` 才执行。不要在用户正在编辑文档的 WPS 上跑 smoke/core/full 或直接 `node test/...`。
 
 跑完整测试（多数驱动真实 WPS，成本高；当前 `test/*.test.mjs` 文件数见 [current-numbers.md](current-numbers.md)，最近一次整轮**实际跑到的**文件/断言数看本机 `test/summary.json`——它可能落后于目录，`gen-numbers` 会 warning）：
 
@@ -153,9 +156,9 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 | 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、**`v0.10.0`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
 | Releases | **Latest = v0.10.0**（2026-12-25，<https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.10.0>）；逐版发布记录与验收读数见 [release-records.md](release-records.md) |
 | 包 | `dsh-plugin-wps-office-next@0.10.0` —— **`dist-tags.latest = 0.10.0`**；`fileCount = 354`、`shasum = c33a2566cffeeefc4718ecad421ccb88d6bf3ef9`、tarball **904,649 字节**（unpacked 4,066,708 B / 3.88 MB）。在架版本 `0.6.1`–`0.10.0`（`0.6.0` 已撤销）。依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
-| 构建脚本 | `snapshot` / `verify` / `gen:skills` / `gen:coverage` / `lint`——**没有 `prepare`**（安装时不需要构建） |
+| 构建脚本 | **没有 `prepare`**（安装时不需要构建）。`package.json` 的 scripts 是开发/门禁入口：`snapshot`、`verify`、`gen:skills` / `gen:coverage` / `gen:numbers` / `gen:fixes-index`、`check:numbers`、`lint`、`verify:package`、`doctor`、`test:static`、`gates:{docs,verify,quick,code,bridge,package,release,ci}`、`test`；`scripts/repair-dsh-runtime.mjs` 仅保留在仓库开发 checkout，不再作为 npm script、也不随包发布 |
 
-**工作区**：v0.10.0 发布提交 `25dab27` 已将 2026-12-20 代码修复、2026-12-22 设计评审 1–7 项实现与 2026-12-25 发布文档全部提交并推送；发布后的收尾记录单独提交，完成后工作区干净。`docs/` 按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
+**工作区**：v0.10.0 发布提交 `25dab27` 后，**2026-12-27 的 FIXES 134–138 为 v0.11.0 发布批次**（`-Tier full` 80 文件 / 3039 断言全绿）；本次发布按 [release-checklist.md](release-checklist.md) 执行，实际提交、tag、registry 与验收读数见 [release-records.md](release-records.md)。`docs/` 按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
 
 **本机状态**：本机 DSH 里装的插件版本可能与仓库不同 —— 跑测试/探针时要把 `WPS_OFFICE_HOST_SCRIPT` / `WPS_OFFICE_MCP_ENTRY` 钉到仓库内路径（FIXES 87，详见 §9）。profile 与版本一律以 `dsh plugin --profile <name> list`、`npm view` 实测为准。
 
@@ -354,7 +357,7 @@ node scripts/gen-numbers.mjs        # 7) docs/current-numbers.md + 核对 README
 | 预算（决策常量） | `{ maxTools: 120, maxSchemaBytes: 120000 }` | `scripts/verify.mjs` |
 | 测试 | 目录现有 `test/*.test.mjs` 文件数 → current-numbers；**最近一次整轮**读数 → 本机 `test/summary.json`（可能过期）；静态测试项数 → `npm run test:static` 实际输出；分层清单 → `scripts/lib/regression-tiers.mjs` | `test/summary.json`、`test/baseline.json`、`scripts/lib/static-tests.mjs` |
 | e2e | 检查项与耗时以 `scripts/e2e.mjs` 的实际输出为准（约 2–4 分钟） | `scripts/e2e.mjs` |
-| 账本 | `ALIAS_DEBT = 0`、`UNTOOLED_ACTIONS = 2`（只剩 `getActivePresentation` / `getActiveWorkbook`，故意留着） | `scripts/verify.mjs` / `test/spec-reproduction.test.mjs` |
+| 账本 | `UNTOOLED_ACTIONS = 2`（只剩 `getActivePresentation` / `getActiveWorkbook`，故意留着）；旧 `ALIAS_DEBT` 指标已不存在，不再宣称有该门禁 | `scripts/verify.mjs` / `test/spec-reproduction.test.mjs` |
 | 参数契约 | 工具/action 对数、A–D 各静默失效、未解析 handler、无键表 action → [param-contract.md](param-contract.md) 明细 + [current-numbers.md](current-numbers.md) 汇总 | `scripts/param-contract.mjs`、`spec/action-keys.json` |
 | FIXES | 最新编号以 [FIXES.md](FIXES.md) 顶部索引为准（本文正文里出现的编号是当时记账） | [FIXES.md](FIXES.md) |
 
@@ -403,7 +406,7 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 ## 8. 待办（下一步）
 
-**当前待办（2026-12-22 设计评审实施后）**：① 本轮设计评审 1–7 项的改动都在工作区、**未提交**（commit/push 由 lead/用户决定）；逐项修复、读数与验证状态以 FIXES 顶部最新条目与 lead 最终汇报为准。**真机验收缺口**：DSH 0.4.0-alpha.1 的 `accept-install` / `e2e` 未跑（2026-12-25 已补静态核对与隔离入口/MCP 握手探针，见 FIXES 133）；本轮未跑整轮 WPS 回归、未跑真实模型轮次（规则见 [../AGENTS.md](../AGENTS.md) §1；已跑的静态门禁/单测见 FIXES 最新条目）。② 2026-12-20 代码修复（FIXES 130）：`export_notes` 只写 `.md/.txt`+默认不覆盖、SaveAs/转换/导出覆盖守卫、布尔严格类型+桥侧严格解析、`wps_execute_method` 拒绝 `__*`、close 桥侧默认 `save=false`、suspect 长动作保留 long 预算、`save`/`close(save:true)` 拒绝只读目标、mail_merge/rows/JSON 附注/`wps_status`/`compactDescription`/`wps_help` 排序等；未 commit/push。③ 可选 A5（`roundness`）仍待定性。④ 2026-12-25（FIXES 133）：DSH 0.4.0-alpha.1 兼容性核对通过（静态+隔离入口/MCP 握手探针）；MCP 行改为 `inject` 插件提供的 `wpsOfficeNextRuntime` 服务，消除同组条目并发创建的加载竞态；Node 候选优先 `DSH_PRIMARY_RUNTIME`，`~/.dsh/dsh-runtimes` 退为后备。除此之外没有必须做的技术债；与发布/发版相关的事实只记在 §8.2（历史核对）与 [release-records.md](release-records.md)。
+**当前待办（2026-12-27）**：① v0.11.0 发布（FIXES 134–138）：`-Tier full` 80 文件 / 3039 项全绿、显式孤儿重启用例 22/22 + 18/18、`accept-install` 14/14；按 [release-checklist.md](release-checklist.md) 完成提交、tag、push、npm publish 与发布后验证，实际读数记入 [release-records.md](release-records.md)。② **剩余验证缺口**：`e2e` 与真实模型轮次因启动环境缺少 `DEEPSEEK_API_KEY` 未通过（e2e 安装/夹具/COM 校验通过，模型入口 `MISSING_CREDENTIAL: llm-deepseek`，18/29，0 次工具调用）；凭据可用后补跑并记录。③ 可选 A5（`roundness`）仍待定性。除此之外没有必须做的技术债；与发布/发版相关的事实只记在 §8.2（历史核对）与 [release-records.md](release-records.md)。
 未工具化 action 账本只剩 **2** 个（FIXES 80）：`getActivePresentation` / `getActiveWorkbook`，
 两者的信息已由 `getOpenPresentations` / `getOpenWorkbooks` 的 `active` 标记覆盖，属对称性缺口（Word 的 `getActiveDocument` 是工具化的），
 **故意留着**。全部弱断言（`any`）已归零（FIXES 89），四类参数静默失效均为 0。
@@ -425,6 +428,7 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 - **在架版本：`0.6.1` … `0.9.0`，`dist-tags.latest = 0.9.0`**（2026-10-18 发布；2026-12-19 `npm view` 复核仍如此）；坏掉的 `0.6.0` 已由用户 `npm unpublish` 撤销（2026-10-02），但 **CHANGELOG 保留那次事故的记录**（不要删）。
 - 版本归属：FIXES 79→v0.5.3、80–83→v0.5.4、84→v0.6.1、86–91→v0.6.2、92–102→v0.6.3、104–107→v0.7.0、**108–113→v0.8.0**、**114→v0.8.2**、**115–116→v0.9.0**；FIXES 117–126 属「未发版批次」，版本号未定（预期 0.10.0）。
 - **v0.10.0 版本归属**：FIXES 117–133 随 v0.10.0 发布（117–126 为 P0/P1/P2 批次，127–133 为兼容、安全/契约与预算更新）。
+- **v0.11.0 版本归属**：FIXES 134–138 随 v0.11.0（2026-12-27）发布（134–135 PPT 界面修复与描述上限；136 设计审查系统性修复；137–138 真机与扩展验收）；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未完成，详见 [release-records.md](release-records.md)。
 - **待发版（2026-12-19 核对）**：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件，另有 FIXES 127–129 与修复改动；`package.json`、registry、tag 仍都是 `0.9.0`。**已发布 0.9.0 实测是 95 广告 / 270 注册（缺 P1 工具与默认只读等 P0 安全默认值）；HEAD 的 100/310 尚未发布**——按 HEAD README 从 npm 安装会得到旧版并验收失败（见 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)）。发版前先按审计报告决定发布范围、bump 到 0.10.0，再走 release-checklist；**push 前的测试范围按 [../AGENTS.md](../AGENTS.md) §2 询问（默认建议整轮 + 在 0.3.0-rc.4 上补 `accept-install`/`e2e`）**。
 - **2026-12-20 追加状态**：用户指示「先不发布不提交，继续修代码」；代码安全 P0/P1 等已在工作区修复（FIXES 130），**未 commit、未 push、未 bump、未发布**；发布阻断结论不变。单跑 33 个直接相关 WPS 测试文件 1,145 项全过（0 失败、ORPHANS_LEFT=0）+ 静态 22/749 全绿 + `gates:verify`/`gates:docs` 绿；整轮 WPS 回归与 DSH 0.3.0 真机验收仍未跑。
 - 2026-11-25 的历史读数：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件；FIXES 127/128 记录 0.2.2-rc.5 上的兼容核验与运行时修复（保留为历史；127/128 未随 0.9.0 发布）。
@@ -513,7 +517,7 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
   **最近一次完整真机验收仍是 0.2.2-rc.5（2026-11-25，FIXES 127）**：`accept-install` **14/14**、真机 `e2e` **29/29（108 秒）**。**更正史（保留对照）**：本处更早写 `0.2.1-rc.2`、`0.1.5-rc.1`；FIXES 83 那次核验是在 **`0.2.0-rc.2`** 上做的，两条验收当时全绿；README 至今还写 0.2.0-rc.2，已同步改掉。
   **0.3.0 起（0.4.0 仍如此）注意**：`desktop` profile 由 Electron 独占，`dsh --profile desktop --dump-config` / `--dump-config-schema` 会直接报 `profile "desktop" is managed exclusively by the Electron application`（exit 1）；用 `dsh plugin --profile desktop list` 与重启后的 `wps_status` 验证。`--dump-config` 只证明 patch 组合（`!!js` 不求值），不等于插件加载成功。契约自查仍可用 `dsh --profile <name> --dump-config-schema`（非 desktop profile）。
 - **`dsh` 命令与 `dsh plugin`**：2026-12-25 实测 `resources\runtime\primary-runtime` 是官方真实目录（`runtime.json`: `desktopVersion=0.4.0-alpha.1`、node 24.22.3），官方 `dsh.cmd` 仍在且 `dsh --version` 可用；本机桌面版 `dsh --version` 报 `0.4.0-alpha.1`。
-  `scripts/repair-dsh-runtime.mjs`（`npm run env:repair`）**只适用于 2026-11-25 记录过的 0.2.2-rc.x 载荷缺失现场**（FIXES 128 原文保留）；0.3.x / 0.4.x 上不要运行它——官方 `dsh.cmd` 已存在时脚本会跳过、不覆盖，但这一步本就不需要。该脚本现在只写/更新带自己标记的垫片，且 `--verify-plugin-add` 用唯一命名临时 profile。若 `dsh plugin` 再报 `Cannot find module ...pnpm.mjs`：先确认 `resources\runtime` 是否随升级丢失，优先修复/重装 DSH Desktop；开发机才考虑历史脚本。
+`scripts/repair-dsh-runtime.mjs`（仓库开发 checkout 内手动 `node scripts/repair-dsh-runtime.mjs`；根 package scripts 已移除 `env:repair`）**只适用于 2026-11-25 记录过的 0.2.2-rc.x 载荷缺失现场**（FIXES 128 原文保留）；它**不随 npm 包发布**，0.3.x / 0.4.x 上不要运行它——官方 `dsh.cmd` 已存在时脚本会跳过、不覆盖，但这一步本就不需要。该脚本现在只写/更新带自己标记的垫片，且 `--verify-plugin-add` 用唯一命名临时 profile。若 `dsh plugin` 再报 `Cannot find module ...pnpm.mjs`：先确认 `resources\runtime` 是否随升级丢失，优先修复/重装 DSH Desktop；开发机才考虑历史脚本。
 - 手工调 CLI（不依赖垫片）：`ELECTRON_RUN_AS_NODE=1 "<exe>" --expose-internals "<asar>\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\cli.js" <args>`
   （`scripts/e2e.mjs` 的 `resolveDshLauncher()` 也会自动找到它）。
 - 本机 DSH **是桌面版打包运行时**（FIXES 76）：`%LOCALAPPDATA%\Programs\DeepSeek Harness\` 下的
@@ -546,8 +550,7 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
   （症状：宿主沿用旧键表，报 `unknown parameter confirm` 之类，红得像是自己刚改的代码坏了）。
   **只删变量不够**：`plugin.test.mjs` 断言「`plugin.js` 发布的入口 == 包内入口」，副本路径会让它假红 —— 要"钉住"，不要"清理"。
   单独手跑某个 `test/*.test.mjs` 时，自己把这两个变量指向仓库内路径（`$env:WPS_OFFICE_HOST_SCRIPT = "$PWD\host\wps-com-host.ps1"`）。
-- **改完 `scripts/*.ps1` 若行为"没变化"，先怀疑 PowerShell 的脚本缓存**（FIXES 87 实测踩过）：文件被 `git stash` 或直接覆写改过时，
-  `-File` 启动可能仍读缓存里的旧内容 —— 判据是"内容长度一变行为就跟着变"。让文件内容长度发生变化（或改文件名）即可稳定绕过。
+- **改完含中文的 `.ps1` 若行为"没变化/变成乱码"，先查 UTF-8 BOM，不要怀疑“PowerShell 脚本缓存”**：FIXES 87 的缓存猜测已被 FIXES 92 P8 的实验推翻 —— 真实根因是 Windows PowerShell 5.1 把无 BOM 的中文脚本按 ANSI/GBK 解码，乱码吞掉了下一条语句；改文件长度只是碰巧改变了字节对齐。修复是给所有待执行、含非 ASCII 的 `.ps1` 加 UTF-8 BOM（`npm run lint` 已改为全仓规则；`scripts/build-host-actions.ps1` 以 UTF-8 读取上游源并统一输出 BOM+CRLF）。
 - **`test/confirm-dialog.test.mjs` 曾在本机稳定红一条**（2026-10-03 实测；FIXES 92 / P1 已修）：看门狗用 `EnumWindows`
   **全机**枚举可见窗口，只按「类名以 `Qt*` 开头」判定，于是把**微信**（`Weixin.exe`，窗口类名恰是 `Qt51514QWindowIcon`，
   与 WPS 对话框**同类名前缀**）当成了弹框 —— 日志实测：看门狗启动后 **25 ms** 就记账，早于任何场景开跑。
@@ -596,9 +599,9 @@ C. 跑真实任务，记录「模型想做但做不到」的每一步。
   继续在循环里逐个启动 `test/*.test.mjs`；于是「刚跑通的回归测试」反复报**单实例租约被占**（写着别人的 `hostPid`/`clientPid`），
   看起来像自己的改动坏了。**排查任何"租约被占"，先查这两个**：`Get-CimInstance Win32_Process | ? { $_.CommandLine -like "*run-tests.ps1*" }`
   与 `… -like "*.test.mjs*"`（node）、`… -like "*wps-com-host.ps1*"`（宿主）。清理顺序：先杀 run-tests 主进程，再杀测试 node 与宿主，
-  最后删 `%USERPROFILE%\.wps-office-mcp\com-host.json`。
+  若租约的宿主进程仍活着，先正常关闭对应会话/宿主进程；不要删除租约文件来“抢锁”（命名互斥量仍会占着，删文件只会丢失诊断信息）。确认持有者已不存在后，下一次正常启动会按 hostPid+startedUtc 识别陈旧租约并接管。
 - **别在会话里一边调 WPS 一边跑测试**：宿主是**单实例**的，你自己的探针/诊断调用会占住租约，把测试挡在门外（错误是中文的「另一个 DSH 会话…」）。
-  跑测试前先释放自己的宿主（杀 `wps-com-host.ps1` + 删租约文件），跑完再继续。
+  跑测试前先关闭自己的宿主会话（或让会话正常退出）；不要靠删除 `com-host.json` 抢锁：互斥量仍被持有，删文件不会取得租约，还会破坏诊断信息。
 
 **工具与测试陷阱（2026-10-07 并入；原 `docs/bug-hunt-orders.md`，该文件已删）**
 

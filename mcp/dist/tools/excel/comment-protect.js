@@ -17,7 +17,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.commentProtectTools = exports.setHyperlinkHandler = exports.setHyperlinkDefinition = exports.insertExcelImageHandler = exports.insertExcelImageDefinition = exports.setArrayFormulaHandler = exports.setArrayFormulaDefinition = exports.lockCellsHandler = exports.lockCellsDefinition = exports.unprotectSheetHandler = exports.unprotectSheetDefinition = exports.getCellCommentsHandler = exports.getCellCommentsDefinition = exports.deleteCellCommentHandler = exports.deleteCellCommentDefinition = void 0;
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -43,13 +42,13 @@ const deleteCellCommentHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('deleteCellComment', { cell, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除批注失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `删除批注失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `批注删除成功！单元格: ${cell}${(0, impact_1.impactText)(response.data?.impact)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `批注删除成功！单元格: ${cell}${(0, impact_1.impactText)(response.data?.impact)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `删除批注出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `删除批注出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.deleteCellCommentHandler = deleteCellCommentHandler;
@@ -74,21 +73,21 @@ const getCellCommentsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getCellComments', { range, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取批注失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `获取批注失败: ${response.error}` }], error: response.error };
         }
         const comments = response.data.comments;
         if (!comments || comments.length === 0) {
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `${range ? `范围 ${range}` : '当前工作表'}没有批注` }] };
+            return { id: '', success: true, content: [{ type: 'text', text: `${range ? `范围 ${range}` : '当前工作表'}没有批注` }] };
         }
         let output = `找到${comments.length}条批注：\n\n`;
         comments.forEach((c) => {
             output += `- ${c.cell}: ${c.comment}${c.author ? ` (作者: ${c.author})` : ''}\n`;
         });
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: output }] };
+        return { id: '', success: true, content: [{ type: 'text', text: output }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `获取批注出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `获取批注出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getCellCommentsHandler = getCellCommentsHandler;
@@ -112,13 +111,13 @@ const unprotectSheetHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('unprotectSheet', { password }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `取消保护工作表失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `取消保护工作表失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '工作表取消保护成功！' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '工作表取消保护成功！' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `取消保护工作表出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `取消保护工作表出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.unprotectSheetHandler = unprotectSheetHandler;
@@ -144,13 +143,13 @@ const lockCellsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('lockCells', { range, locked, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `${locked ? '锁定' : '解锁'}单元格失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `${locked ? '锁定' : '解锁'}单元格失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `单元格${locked ? '锁定' : '解锁'}成功！范围: ${range}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `单元格${locked ? '锁定' : '解锁'}成功！范围: ${range}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `${locked ? '锁定' : '解锁'}单元格出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `${locked ? '锁定' : '解锁'}单元格出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.lockCellsHandler = lockCellsHandler;
@@ -176,13 +175,13 @@ const setArrayFormulaHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setArrayFormula', { range, formula, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置数组公式失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置数组公式失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `数组公式设置成功！范围: ${range}，公式: ${formula}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `数组公式设置成功！范围: ${range}，公式: ${formula}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置数组公式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置数组公式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setArrayFormulaHandler = setArrayFormulaHandler;
@@ -212,18 +211,18 @@ const insertExcelImageHandler = async (args) => {
         // were never read, which the parameter guard now rejects outright.
         const response = await wps_client_1.wpsClient.executeMethod('insertExcelImage', { imagePath: imagePath, cell, width, height, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入图片失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `插入图片失败: ${response.error}` }], error: response.error };
         }
         let text = `图片插入成功！文件: ${imagePath}`;
         if (cell)
             text += `，位置: ${cell}`;
         if (width || height)
             text += `，尺寸: ${width || '自动'}x${height || '自动'}`;
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text }] };
+        return { id: '', success: true, content: [{ type: 'text', text }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入图片出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入图片出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertExcelImageHandler = insertExcelImageHandler;
@@ -250,13 +249,13 @@ const setHyperlinkHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setHyperlink', { cell, url, text, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置超链接失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置超链接失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `超链接设置成功！单元格: ${cell}，URL: ${url}${text ? `，显示文本: ${text}` : ''}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `超链接设置成功！单元格: ${cell}，URL: ${url}${text ? `，显示文本: ${text}` : ''}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置超链接出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置超链接出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setHyperlinkHandler = setHyperlinkHandler;

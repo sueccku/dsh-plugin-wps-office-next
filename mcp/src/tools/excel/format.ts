@@ -18,7 +18,6 @@
  * 行的显示/隐藏在 row-column.ts。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -47,7 +46,7 @@ export const setCellFormatDefinition: ToolDefinition = {
       },
       format: {
         type: 'object',
-        description: '格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)',
+        description: '格式设置对象，可包含 bold(粗体)、italic(斜体)、fontSize(字号)、fontName(字体名)、fontColor(字体颜色，如#FF0000)、bgColor(背景颜色)、underline(下划线)、strikethrough(删除线)、horizontalAlignment(水平对齐: left/center/right/justify)、verticalAlignment(垂直对齐: top/center/bottom)、wrapText(自动换行)、numberFormat(数字格式串，如 0.00%)',
         properties: {
           bold: { type: 'boolean', description: '是否粗体' },
           italic: { type: 'boolean', description: '是否斜体' },
@@ -57,7 +56,7 @@ export const setCellFormatDefinition: ToolDefinition = {
           bgColor: { type: 'string', description: '背景颜色，十六进制如 #FFFF00' },
           underline: { type: 'boolean', description: '是否下划线' },
           strikethrough: { type: 'boolean', description: '是否删除线' },
-          horizontalAlignment: { type: 'string', description: '水平对齐方式', enum: ['left', 'center', 'right'] },
+        horizontalAlignment: { type: 'string', description: '水平对齐方式', enum: ['left', 'center', 'right', 'justify'] },
           verticalAlignment: { type: 'string', description: '垂直对齐方式', enum: ['top', 'center', 'bottom'] },
           wrapText: { type: 'boolean', description: '是否自动换行' },
           numberFormat: { type: 'string', description: '数字格式串，如 0.00%、#,##0（与顶层 numberFormat 等价）' },
@@ -73,7 +72,7 @@ export const setCellFormatDefinition: ToolDefinition = {
       bgColor: { type: 'string', description: '背景颜色，十六进制如 #FFFF00（与 format.bgColor 等价）' },
       underline: { type: 'boolean', description: '是否下划线（与 format.underline 等价）' },
       strikethrough: { type: 'boolean', description: '是否删除线（与 format.strikethrough 等价）' },
-      horizontalAlignment: { type: 'string', description: '水平对齐方式（与 format.horizontalAlignment 等价）', enum: ['left', 'center', 'right'] },
+        horizontalAlignment: { type: 'string', description: '水平对齐方式（与 format.horizontalAlignment 等价）', enum: ['left', 'center', 'right', 'justify'] },
       verticalAlignment: { type: 'string', description: '垂直对齐方式（与 format.verticalAlignment 等价）', enum: ['top', 'center', 'bottom'] },
       wrapText: { type: 'boolean', description: '是否自动换行（与 format.wrapText 等价）' },
       numberFormat: { type: 'string', description: '数字格式串，如 0.00%、#,##0；与 wps_excel_set_number_format 同义（D10 起一并声明）' },
@@ -119,7 +118,7 @@ export const setCellFormatHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置单元格格式失败: ${response.error}` }],
         error: response.error,
@@ -130,7 +129,7 @@ export const setCellFormatHandler: ToolHandler = async (
     const formatDesc = applied.length ? applied.join(', ') : Object.keys(merged).join(', ');
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -142,7 +141,7 @@ export const setCellFormatHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置单元格格式出错: ${errMsg}` }],
       error: errMsg,
@@ -220,7 +219,7 @@ export const setCellStyleHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `应用样式失败: ${response.error}` }],
         error: response.error,
@@ -228,7 +227,7 @@ export const setCellStyleHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -240,7 +239,7 @@ export const setCellStyleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `应用样式出错: ${errMsg}` }],
       error: errMsg,
@@ -313,7 +312,7 @@ export const setBorderHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置边框失败: ${response.error}` }],
         error: response.error,
@@ -321,7 +320,7 @@ export const setBorderHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -333,7 +332,7 @@ export const setBorderHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置边框出错: ${errMsg}` }],
       error: errMsg,
@@ -396,7 +395,7 @@ export const setNumberFormatHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置数字格式失败: ${response.error}` }],
         error: response.error,
@@ -404,7 +403,7 @@ export const setNumberFormatHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -416,7 +415,7 @@ export const setNumberFormatHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置数字格式出错: ${errMsg}` }],
       error: errMsg,
@@ -465,7 +464,7 @@ export const mergeCellsHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `合并单元格失败: ${response.error}` }],
         error: response.error,
@@ -473,7 +472,7 @@ export const mergeCellsHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -485,7 +484,7 @@ export const mergeCellsHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `合并单元格出错: ${errMsg}` }],
       error: errMsg,
@@ -534,7 +533,7 @@ export const unmergeCellsHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `拆分单元格失败: ${response.error}` }],
         error: response.error,
@@ -542,7 +541,7 @@ export const unmergeCellsHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -554,7 +553,7 @@ export const unmergeCellsHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `拆分单元格出错: ${errMsg}` }],
       error: errMsg,
@@ -601,7 +600,7 @@ export const setColumnWidthHandler: ToolHandler = async (
 
   if (width <= 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '列宽必须大于0' }],
       error: '列宽无效',
@@ -617,7 +616,7 @@ export const setColumnWidthHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置列宽失败: ${response.error}` }],
         error: response.error,
@@ -625,7 +624,7 @@ export const setColumnWidthHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -637,7 +636,7 @@ export const setColumnWidthHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置列宽出错: ${errMsg}` }],
       error: errMsg,
@@ -684,7 +683,7 @@ export const setRowHeightHandler: ToolHandler = async (
 
   if (row < 1) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '行号必须大于等于1' }],
       error: '行号无效',
@@ -693,7 +692,7 @@ export const setRowHeightHandler: ToolHandler = async (
 
   if (height <= 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '行高必须大于0' }],
       error: '行高无效',
@@ -709,7 +708,7 @@ export const setRowHeightHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置行高失败: ${response.error}` }],
         error: response.error,
@@ -717,7 +716,7 @@ export const setRowHeightHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -729,7 +728,7 @@ export const setRowHeightHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置行高出错: ${errMsg}` }],
       error: errMsg,
@@ -812,7 +811,7 @@ export const setDataValidationHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置数据验证失败: ${response.error}` }],
         error: response.error,
@@ -820,7 +819,7 @@ export const setDataValidationHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -832,7 +831,7 @@ export const setDataValidationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置数据验证出错: ${errMsg}` }],
       error: errMsg,

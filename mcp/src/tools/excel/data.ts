@@ -21,7 +21,6 @@
  * 行的插入/删除在 row-column.ts。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -33,12 +32,63 @@ import {
 import { wpsClient } from '../../client/wps-client';
 import { WpsAppType } from '../../types/wps';
 
+const MAX_SHEET_ROWS = 1_048_576;
+const MAX_SHEET_COLS = 16_384;
+
+function columnNumber(letters: string): number {
+  let n = 0;
+  for (const ch of letters.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n;
+}
+
+function columnLetters(n: number): string {
+  let out = '';
+  for (let v = n; v > 0; v = Math.floor((v - 1) / 26)) {
+    out = String.fromCharCode(65 + ((v - 1) % 26)) + out;
+  }
+  return out;
+}
+
+/** Parse an A1 range (cell range, whole columns, whole rows) into absolute sheet bounds. */
+function parseRangeBounds(raw: string): { firstCol: number; lastCol: number; firstRow: number; lastRow: number } | null {
+  const range = String(raw || '').trim();
+  let m = /^\$?([A-Za-z]{1,3})\$?(\d+)(?::\$?([A-Za-z]{1,3})\$?(\d+))?$/.exec(range);
+  if (m) {
+    const c1 = columnNumber(m[1]);
+    const r1 = Number(m[2]);
+    const c2 = m[3] ? columnNumber(m[3]) : c1;
+    const r2 = m[4] ? Number(m[4]) : r1;
+    if (r1 < 1 || r2 < 1 || c1 < 1 || c2 < 1 || r1 > MAX_SHEET_ROWS || r2 > MAX_SHEET_ROWS || c1 > MAX_SHEET_COLS || c2 > MAX_SHEET_COLS) return null;
+    return { firstCol: Math.min(c1, c2), lastCol: Math.max(c1, c2), firstRow: Math.min(r1, r2), lastRow: Math.max(r1, r2) };
+  }
+  m = /^\$?([A-Za-z]{1,3}):\$?([A-Za-z]{1,3})$/.exec(range);
+  if (m) {
+    const c1 = columnNumber(m[1]);
+    const c2 = columnNumber(m[2]);
+    if (c1 < 1 || c2 < 1 || c1 > MAX_SHEET_COLS || c2 > MAX_SHEET_COLS) return null;
+    return { firstCol: Math.min(c1, c2), lastCol: Math.max(c1, c2), firstRow: 1, lastRow: MAX_SHEET_ROWS };
+  }
+  m = /^(\d+):(\d+)$/.exec(range);
+  if (m) {
+    const r1 = Number(m[1]);
+    const r2 = Number(m[2]);
+    if (r1 < 1 || r2 < 1 || r1 > MAX_SHEET_ROWS || r2 > MAX_SHEET_ROWS) return null;
+    return { firstCol: 1, lastCol: MAX_SHEET_COLS, firstRow: Math.min(r1, r2), lastRow: Math.max(r1, r2) };
+  }
+  return null;
+}
+
+function cellText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '\\n');
+}
+
 /**
  * 读取指定范围的单元格数据
  */
 export const readRangeDefinition: ToolDefinition = {
   name: 'wps_excel_read_range',
-  description: '读取Excel指定范围的单元格数据。用 startRow/maxRows 分页，避免一次把大表全部读进上下文；返回的是格式化文本（不是 JSON 二维数组）。',
+  description: '读取Excel指定范围的单元格数据。startRow/maxRows 只读取并返回请求的子区间（真正的分页，预算按子区间计算）；返回格式化文本（不是 JSON 数组）。',
   category: ToolCategory.SPREADSHEET,
   inputSchema: {
     type: 'object',
@@ -53,7 +103,7 @@ export const readRangeDefinition: ToolDefinition = {
       },
       include_header: {
         type: 'boolean',
-        description: '是否将返回的第一行作为表头返回，默认false',
+        description: '是否把范围的第一行作为表头输出（仅 startRow=1 时；分页到后续行时不会吞掉该页第一行数据），默认false',
       },
       startRow: {
         type: 'number',
@@ -80,55 +130,76 @@ export const readRangeHandler: ToolHandler = async (
   };
 
   try {
-    const response = await wpsClient.getRangeData(sheet, range);
+    const requestedStart = typeof startRow === 'number' && Number.isFinite(startRow) ? Math.floor(startRow) : 1;
+    const cap = typeof maxRows === 'number' && Number.isFinite(maxRows) ? Math.min(5000, Math.max(1, Math.floor(maxRows))) : 500;
+    const bounds = parseRangeBounds(range);
+    let totalRows: number;
+    let from: number;
+    let rows: unknown[][];
 
-    if (!response || response.length === 0) {
-      return {
-        id: uuidv4(),
-        success: true,
-        content: [
-          {
-            type: 'text',
-            text: `范围 ${range} 是空的，没有数据`,
-          },
-        ],
-      };
+    if (bounds) {
+      // True pagination: translate startRow/maxRows into a real subrange so the bridge's 50,000-cell
+      // budget applies to THIS PAGE, not to the whole table. This also avoids serializing every row.
+      totalRows = bounds.lastRow - bounds.firstRow + 1;
+      from = Math.max(1, Math.min(requestedStart, totalRows));
+      const want = Math.min(cap, totalRows - from + 1);
+      const firstRow = bounds.firstRow + from - 1;
+      const query = `${columnLetters(bounds.firstCol)}${firstRow}:${columnLetters(bounds.lastCol)}${firstRow + want - 1}`;
+      const page = await wpsClient.getRangeData(sheet, query);
+      rows = Array.isArray(page) ? (page as unknown[][]).slice(0, want) : [];
+    } else {
+      // Unusual address syntax (e.g. 3D references): preserve the old read-then-slice fallback;
+      // the bridge will enforce its full-range budget.
+      const response = await wpsClient.getRangeData(sheet, range);
+      totalRows = Array.isArray(response) ? response.length : 0;
+      if (totalRows === 0) {
+        return {
+          id: '',
+          success: true,
+          content: [{ type: 'text', text: `范围 ${range} 是空的，没有数据` }],
+        };
+      }
+      from = Math.max(1, Math.min(requestedStart, totalRows));
+      rows = (response as unknown[][]).slice(from - 1, from - 1 + cap);
     }
 
-    const totalRows = response.length;
-    const from = Math.min(Math.max(1, Math.floor(startRow ?? 1)), totalRows);
-    const cap = Math.min(5000, Math.max(1, Math.floor(maxRows ?? 500)));
-    const slice = response.slice(from - 1, from - 1 + cap);
-    const truncated = from - 1 + slice.length < totalRows;
-    const nextStartRow = truncated ? from + slice.length : null;
+    if (rows.length === 0) {
+      return {
+        id: '',
+        success: true,
+        content: [{ type: 'text', text: `范围 ${range} 在本次请求的页码内没有数据（总行数 ${totalRows}，startRow=${from}）` }],
+      };
+    }
+    const truncated = from - 1 + rows.length < totalRows;
+    const nextStartRow = truncated ? from + rows.length : null;
 
-    // 格式化输出（说明：工具描述曾承诺"二维数组"，实际是文本表格 —— 这里把真实形状写清楚）。
-    let output = `范围 ${range} 的数据（共 ${totalRows} 行 x ${response[0]?.length || 0} 列；本次返回第 ${from}-${from + slice.length - 1} 行${truncated ? '，已截断' : ''}）：\n\n`;
+    // 格式化输出（真实形状是文本表格；转义 |、反斜杠与换行，避免单元格内容破坏列对齐）。
+    let output = `范围 ${range} 的数据（共 ${totalRows} 行 x ${rows[0]?.length || 0} 列；本次返回第 ${from}-${from + rows.length - 1} 行${truncated ? '，已截断' : ''}）：\n\n`;
     if (truncated) output += `truncated=true nextStartRow=${nextStartRow}（继续读取请传 startRow=${nextStartRow}）\n\n`;
 
-    if (include_header && slice.length > 0) {
-      const headers = slice[0] as unknown[];
-      output += `表头: ${headers.join(' | ')}\n`;
+    // Header mode only applies to the actual first row of the range. A later page must not treat
+    // its first data row as a header and drop it.
+    if (include_header === true && from === 1) {
+      output += `表头: ${(rows[0] as unknown[]).map(cellText).join(' | ')}\n`;
       output += '-'.repeat(50) + '\n';
-
-      for (let i = 1; i < slice.length; i++) {
-        output += `第${from + i}行: ${(slice[i] as unknown[]).join(' | ')}\n`;
+      for (let i = 1; i < rows.length; i++) {
+        output += `第${from + i}行: ${(rows[i] as unknown[]).map(cellText).join(' | ')}\n`;
       }
     } else {
-      slice.forEach((row, index) => {
-        output += `第${from + index}行: ${(row as unknown[]).join(' | ')}\n`;
+      rows.forEach((row, index) => {
+        output += `第${from + index}行: ${(row as unknown[]).map(cellText).join(' | ')}\n`;
       });
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [{ type: 'text', text: output }],
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `读取数据出错: ${errMsg}` }],
       error: errMsg,
@@ -142,7 +213,7 @@ export const readRangeHandler: ToolHandler = async (
  */
 export const writeRangeDefinition: ToolDefinition = {
   name: 'wps_excel_write_range',
-  description: '向Excel指定范围写入数据。数据格式为二维数组，从指定单元格开始向右下方填充。',
+  description: '向Excel指定范围写入数据。data 为二维数组，从指定单元格向右下方填充；单元格值可为字符串、数字或布尔值。',
   category: ToolCategory.SPREADSHEET,
   inputSchema: {
     type: 'object',
@@ -157,7 +228,7 @@ export const writeRangeDefinition: ToolDefinition = {
         items: {
           type: 'array',
           items: {
-            type: 'string',
+            type: ['string', 'number', 'boolean'],
           },
         },
       },
@@ -181,11 +252,12 @@ export const writeRangeHandler: ToolHandler = async (
 
   // 数据校验
   if (!Array.isArray(data) || data.length === 0) {
+    const message = '写入数据不能为空，请提供有效的二维数组数据';
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
-      content: [{ type: 'text', text: '写入数据不能为空，请提供有效的二维数组数据' }],
-      error: '数据为空',
+      content: [{ type: 'text', text: message }],
+      error: message,
     };
   }
 
@@ -194,7 +266,7 @@ export const writeRangeHandler: ToolHandler = async (
 
     if (success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -204,17 +276,18 @@ export const writeRangeHandler: ToolHandler = async (
         ],
       };
     } else {
+      const message = '写入数据失败（未返回具体原因，请检查范围、工作表与只读状态）';
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
-        content: [{ type: 'text', text: '写入数据失败' }],
-        error: '写入失败',
+        content: [{ type: 'text', text: message }],
+        error: message,
       };
     }
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `写入数据出错: ${errMsg}` }],
       error: errMsg,
@@ -280,7 +353,7 @@ export const cleanDataHandler: ToolHandler = async (
 
   if (invalidOps.length > 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [
         {
@@ -309,7 +382,7 @@ export const cleanDataHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `数据清洗失败: ${response.error}` }],
         error: response.error,
@@ -325,14 +398,14 @@ export const cleanDataHandler: ToolHandler = async (
     });
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [{ type: 'text', text: output }],
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `数据清洗出错: ${errMsg}` }],
       error: errMsg,
@@ -403,7 +476,7 @@ export const removeDuplicatesHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `删除重复行失败: ${response.error}` }],
         error: response.error,
@@ -413,7 +486,7 @@ export const removeDuplicatesHandler: ToolHandler = async (
     const result = response.data;
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -428,7 +501,7 @@ export const removeDuplicatesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `删除重复行出错: ${errMsg}` }],
       error: errMsg,
@@ -481,7 +554,7 @@ export const sortRangeHandler: ToolHandler = async (
     sheet?: string;
   };
   if ((!keys || keys.length === 0) && column === undefined) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '单键排序需要 column；多键排序需要 keys' }], error: '缺少排序键' };
+    return { id: '', success: false, content: [{ type: 'text', text: '单键排序需要 column；多键排序需要 keys' }], error: '缺少排序键' };
   }
   try {
     const params: Record<string, unknown> = { range };
@@ -494,13 +567,13 @@ export const sortRangeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `排序失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `排序失败: ${response.error}` }], error: response.error };
     }
     const desc = keys && keys.length ? `多键（${keys.length} 键）` : `第${column}列${ascending !== false ? '升序' : '降序'}`;
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `排序完成！范围: ${range}，${desc}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `排序完成！范围: ${range}，${desc}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `排序出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `排序出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -544,13 +617,13 @@ export const findReplaceHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `查找替换失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `查找替换失败: ${response.error}` }], error: response.error };
     }
     const cells = response.data?.cells ?? 0;
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `查找替换完成！将"${find}"替换为"${replace}"，涉及 ${cells} 个单元格` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `查找替换完成！将"${find}"替换为"${replace}"，涉及 ${cells} 个单元格` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `查找替换出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `查找替换出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -584,12 +657,12 @@ export const addCommentHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `添加批注失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `添加批注失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `批注添加成功！单元格: ${cell}${impactText(response.data?.impact)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `批注添加成功！单元格: ${cell}${impactText(response.data?.impact)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `添加批注出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `添加批注出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -622,12 +695,12 @@ export const protectSheetHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `${doProtect ? '保护' : '取消保护'}工作表失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `${doProtect ? '保护' : '取消保护'}工作表失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `工作表${doProtect ? '保护' : '取消保护'}成功！` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `工作表${doProtect ? '保护' : '取消保护'}成功！` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `${doProtect ? '保护' : '取消保护'}工作表出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `${doProtect ? '保护' : '取消保护'}工作表出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -680,13 +753,13 @@ export const setConditionalFormatHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置条件格式失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `设置条件格式失败: ${response.error}` }], error: response.error };
     }
     const summary = [type || 'cellValue', condition ? `条件 ${condition}` : '', format ? `格式 ${format}` : ''].filter(Boolean).join('，');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `条件格式设置成功！范围: ${range}，${summary}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `条件格式设置成功！范围: ${range}，${summary}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置条件格式出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置条件格式出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -718,12 +791,12 @@ export const protectWorkbookHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `${protect ? '保护' : '取消保护'}工作簿失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `${protect ? '保护' : '取消保护'}工作簿失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `工作簿${protect ? '保护' : '取消保护'}成功！` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `工作簿${protect ? '保护' : '取消保护'}成功！` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `${protect ? '保护' : '取消保护'}工作簿出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `${protect ? '保护' : '取消保护'}工作簿出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -748,7 +821,7 @@ export const setZoomHandler: ToolHandler = async (
 ): Promise<ToolCallResult> => {
   const { percent } = args as { percent: number };
   if (percent < 10 || percent > 400) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '缩放比例必须在10-400之间' }], error: '缩放比例超出范围' };
+    return { id: '', success: false, content: [{ type: 'text', text: '缩放比例必须在10-400之间' }], error: '缩放比例超出范围' };
   }
   try {
     const response = await wpsClient.executeMethod<{ message: string }>(
@@ -757,12 +830,12 @@ export const setZoomHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置缩放失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `设置缩放失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `缩放比例已设置为${percent}%` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `缩放比例已设置为${percent}%` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置缩放出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置缩放出错: ${errMsg}` }], error: errMsg };
   }
 };
 

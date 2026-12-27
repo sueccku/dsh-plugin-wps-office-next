@@ -49,6 +49,7 @@ const originalEnv = {
   USERPROFILE: process.env.USERPROFILE,
   LOG_LEVEL: process.env.LOG_LEVEL,
   MCP_CONSOLE_LOG: process.env.MCP_CONSOLE_LOG,
+  WPS_OFFICE_LOG_DIR: process.env.WPS_OFFICE_LOG_DIR,
 };
 const home = mkdtempSync(join(tmpdir(), 'wps-logging-safety-'));
 const logDir = join(home, '.wps-office-mcp', 'logs');
@@ -62,6 +63,9 @@ try {
   process.env.HOME = home;
   process.env.USERPROFILE = home;
   process.env.LOG_LEVEL = 'info';
+  // Other test runners isolate logs with WPS_OFFICE_LOG_DIR; this file specifically verifies the
+  // default (<HOME>/.wps-office-mcp/logs), so clear the override for its own logger import.
+  delete process.env.WPS_OFFICE_LOG_DIR;
   delete process.env.MCP_CONSOLE_LOG;
   const require = createRequire(import.meta.url);
   loggerMod = require('../mcp/dist/utils/logger.js');

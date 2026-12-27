@@ -14,7 +14,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.tableTools = exports.setPptTableFormatHandler = exports.setPptTableFormatDefinition = exports.getPptTableCellHandler = exports.getPptTableCellDefinition = exports.setPptTableCellHandler = exports.setPptTableCellDefinition = exports.insertPptTableHandler = exports.insertPptTableDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -75,7 +74,7 @@ const insertPptTableHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertPptTable', { slideIndex, rows, cols, left, top, data }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -87,7 +86,7 @@ const insertPptTableHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入表格失败: ${response.error}` }],
                 error: response.error,
@@ -97,7 +96,7 @@ const insertPptTableHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入表格出错: ${errMsg}` }],
             error: errMsg,
@@ -151,7 +150,7 @@ const setPptTableCellHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setPptTableCell', { slideIndex, tableIndex, row, col, text }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -163,7 +162,7 @@ const setPptTableCellHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置单元格文本失败: ${response.error}` }],
                 error: response.error,
@@ -173,7 +172,7 @@ const setPptTableCellHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置单元格文本出错: ${errMsg}` }],
             error: errMsg,
@@ -224,7 +223,7 @@ const getPptTableCellHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('getPptTableCell', { slideIndex, tableIndex, row, col }, wps_1.WpsAppType.PRESENTATION);
         if (response.success && response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -236,7 +235,7 @@ const getPptTableCellHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `获取单元格内容失败: ${response.error}` }],
                 error: response.error,
@@ -246,7 +245,7 @@ const getPptTableCellHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取单元格内容出错: ${errMsg}` }],
             error: errMsg,
@@ -290,16 +289,16 @@ const setPptTableFormatHandler = async (args) => {
             fontSize: args.fontSize, bold: args.bold, left: args.left, top: args.top, width: args.width, height: args.height,
         }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置表格外观失败: ' + response.error }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: '设置表格外观失败: ' + response.error }], error: response.error };
         }
         const d = response.data || {};
         const applied = d.applied || [];
         const scopeName = d.scope === 'cell' ? '单元格' : d.scope === 'row' ? '整行' : d.scope === 'table' ? '整张表' : '仅位置尺寸';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表格 ' + String(d.name || '') + ' 已更新（作用域 ' + scopeName + '，已应用 ' + applied.join(', ') + '）' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表格 ' + String(d.name || '') + ' 已更新（作用域 ' + scopeName + '，已应用 ' + applied.join(', ') + '）' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置表格外观出错: ' + errMsg }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: '设置表格外观出错: ' + errMsg }], error: errMsg };
     }
 };
 exports.setPptTableFormatHandler = setPptTableFormatHandler;

@@ -4,6 +4,7 @@ exports.closestParamName = closestParamName;
 exports.actualType = actualType;
 exports.findShapeProblem = findShapeProblem;
 exports.findArgumentProblem = findArgumentProblem;
+exports.applySchemaDefaults = applySchemaDefaults;
 /** 编辑距离：只用来给"未知参数"提一句"是不是想传 X"，不做任何语义判断。 */
 function editDistance(a, b) {
     const prev = new Array(b.length + 1);
@@ -82,6 +83,49 @@ function findShapeProblem(schema, value, path) {
     if (!shapeOk) {
         return { kind: 'shape', path, expected: expectedTypes.join(' | '), actual };
     }
+    // Semantic constraints. Invalid enum/range values are rejected before the handler or bridge
+    // (previously they fell through and were only sometimes caught by the bridge, often with a
+    // wrong or generic error).
+    if (schema.enum && !Array.isArray(value) && typeof value !== 'object') {
+        const okEnum = schema.enum.some((item) => item === value || String(item) === String(value));
+        if (!okEnum)
+            return { kind: 'value', path, expected: schema.enum.map(String).join(' | '), actual: String(value), expectedValues: schema.enum };
+    }
+    if (typeof schema.minimum === 'number' || typeof schema.maximum === 'number') {
+        const numeric = typeof value === 'number' ? value : (typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN);
+        if (!Number.isFinite(numeric)) {
+            return { kind: 'value', path, expected: 'a finite number', actual: String(value) };
+        }
+        if ((typeof schema.minimum === 'number' && numeric < schema.minimum) ||
+            (typeof schema.maximum === 'number' && numeric > schema.maximum)) {
+            return {
+                kind: 'value', path,
+                expected: (typeof schema.minimum === 'number' ? '>= ' + schema.minimum + ' ' : '') +
+                    (typeof schema.maximum === 'number' ? '<= ' + schema.maximum : '').trim(),
+                actual: String(value),
+            };
+        }
+    }
+    if (schema.pattern && typeof value === 'string') {
+        let re = null;
+        try {
+            re = new RegExp(schema.pattern);
+        }
+        catch {
+            re = null;
+        }
+        if (re && !re.test(value))
+            return { kind: 'value', path, expected: schema.pattern, actual: value };
+    }
+    if (actual === 'array') {
+        const items = value;
+        if (typeof schema.minItems === 'number' && items.length < schema.minItems) {
+            return { kind: 'value', path, expected: 'at least ' + schema.minItems + ' item(s)', actual: String(items.length) };
+        }
+        if (typeof schema.maxItems === 'number' && items.length > schema.maxItems) {
+            return { kind: 'value', path, expected: 'at most ' + schema.maxItems + ' item(s)', actual: String(items.length) };
+        }
+    }
     if (actual === 'object') {
         const record = value;
         const nestedRequired = (schema.required || []).filter((key) => record[key] === undefined || record[key] === null);
@@ -133,5 +177,24 @@ function findArgumentProblem(schema, args) {
             return problem;
     }
     return null;
+}
+/** Recursively fill schema defaults into a copy; handlers still see explicit values unchanged. */
+function applySchemaDefaults(schema, args) {
+    if (!schema)
+        return args;
+    const out = { ...(args || {}) };
+    const fill = (node, target) => {
+        for (const [key, child] of Object.entries(node.properties || {})) {
+            if (target[key] === undefined && child.default !== undefined)
+                target[key] = child.default;
+            const value = target[key];
+            if (value && typeof value === 'object' && !Array.isArray(value) && child.properties) {
+                target[key] = { ...value };
+                fill(child, target[key]);
+            }
+        }
+    };
+    fill(schema, out);
+    return out;
 }
 //# sourceMappingURL=arg-shape.js.map

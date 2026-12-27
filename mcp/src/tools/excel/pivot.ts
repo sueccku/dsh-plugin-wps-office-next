@@ -12,7 +12,6 @@
  * @date 2026-01-24
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -156,7 +155,7 @@ export const createPivotTableHandler: ToolHandler = async (
   // 参数校验：必填项检查
   if (!config.sourceRange || config.sourceRange.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '数据源范围(sourceRange)不能为空' }],
       error: '参数错误：sourceRange为空',
@@ -165,7 +164,7 @@ export const createPivotTableHandler: ToolHandler = async (
 
   if (!config.destinationCell || config.destinationCell.trim() === '') {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '放置位置(destinationCell)不能为空' }],
       error: '参数错误：destinationCell为空',
@@ -174,7 +173,7 @@ export const createPivotTableHandler: ToolHandler = async (
 
   if (!config.rowFields || config.rowFields.length === 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '行字段(rowFields)至少需要一个字段' }],
       error: '参数错误：rowFields为空',
@@ -183,7 +182,7 @@ export const createPivotTableHandler: ToolHandler = async (
 
   if (!config.valueFields || config.valueFields.length === 0) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '值字段(valueFields)至少需要一个字段' }],
       error: '参数错误：valueFields为空',
@@ -195,7 +194,7 @@ export const createPivotTableHandler: ToolHandler = async (
   for (const vf of config.valueFields) {
     if (!vf.field || vf.field.trim() === '') {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: '值字段的field不能为空，请指定要汇总的字段名' }],
         error: '参数错误：valueFields中field为空',
@@ -203,7 +202,7 @@ export const createPivotTableHandler: ToolHandler = async (
     }
     if (!vf.aggregation || !validAggregations.includes(vf.aggregation)) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{
           type: 'text',
@@ -239,7 +238,7 @@ export const createPivotTableHandler: ToolHandler = async (
     if (response.success && response.data) {
       const result = response.data;
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -261,7 +260,7 @@ export const createPivotTableHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `创建透视表失败: ${response.error}` }],
         error: response.error,
@@ -270,7 +269,7 @@ export const createPivotTableHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `创建透视表出错: ${errMsg}` }],
       error: errMsg,
@@ -423,7 +422,7 @@ export const updatePivotTableHandler: ToolHandler = async (
   // 至少要有一种方式定位透视表
   if (!pivotTableName && !pivotTableCell) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{
         type: 'text',
@@ -448,7 +447,7 @@ export const updatePivotTableHandler: ToolHandler = async (
 
   if (!hasOperations) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{
         type: 'text',
@@ -465,7 +464,7 @@ export const updatePivotTableHandler: ToolHandler = async (
     for (const vf of fields) {
       if (!vf.field || vf.field.trim() === '') {
         return {
-          id: uuidv4(),
+          id: '',
           success: false,
           content: [{ type: 'text', text: `${fieldName}中的field不能为空` }],
           error: `参数错误：${fieldName}中field为空`,
@@ -473,7 +472,7 @@ export const updatePivotTableHandler: ToolHandler = async (
       }
       if (!vf.aggregation || !validAggregations.includes(vf.aggregation)) {
         return {
-          id: uuidv4(),
+          id: '',
           success: false,
           content: [{
             type: 'text',
@@ -530,13 +529,13 @@ export const updatePivotTableHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `更新透视表失败: ${response.error}` }],
         error: response.error,
@@ -545,7 +544,7 @@ export const updatePivotTableHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `更新透视表出错: ${errMsg}` }],
       error: errMsg,

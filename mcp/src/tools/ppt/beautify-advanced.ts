@@ -9,7 +9,6 @@
  * - wps_ppt_set_background_gradient: 设置渐变背景
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -79,7 +78,7 @@ export const setBackgroundGradientHandler: ToolHandler = async (
       const c2 = color2 ?? (g?.color2 as string | undefined);
       const colorText = c1 || c2 ? `\n颜色: ${c1 ?? '?'} → ${c2 ?? '?'}` : '';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -90,7 +89,7 @@ export const setBackgroundGradientHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置渐变背景失败: ${response.error}` }],
         error: response.error,
@@ -99,7 +98,7 @@ export const setBackgroundGradientHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置渐变背景出错: ${errMsg}` }],
       error: errMsg,

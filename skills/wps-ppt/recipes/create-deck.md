@@ -6,8 +6,8 @@
 ## 1. 定位目标与画布
 
 ```
-wps_ppt_get_open_presentations        # 多份打开时先看清
-wps_ppt_create_presentation           # 新建（也可以 open_presentation {path}）
+wps_call {tool:"wps_ppt_get_open_presentations", args:{}}   # 多份打开时先看清（未广告）
+wps_call {tool:"wps_ppt_create_presentation", args:{}}      # 新建（也可以 wps_call open_presentation）
 wps_ppt_get_slide_info {slideIndex:1} # presentationName / presentationPath / 画布尺寸
 ```
 
@@ -44,6 +44,7 @@ wps_ppt_set_slide_content {slideIndex:2, content:"要点一\n要点二"}
 ```
 
 - 副标题只在 `title` 版式可用；正文只在带正文占位符的版式可用（见 `references/layout-and-shapes.md` §3）。
+- `content` 的多行文本每行拆成一个独立段落，各段沿用模板项目符号；`add_slide` 也接受同样的多行 `content`（`title` 版式写副标题，`titleContent` / `comparison` 写正文）。
 - `blank` 页没有占位符：`set_slide_title` 会**明确报错**，改用 `add_textbox`。
 
 ## 4. 图片 / 表格 / 图表

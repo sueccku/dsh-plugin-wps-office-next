@@ -16,7 +16,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.chartTools = exports.exportRangeAsImageHandler = exports.exportRangeAsImageDefinition = exports.exportChartAsImageHandler = exports.exportChartAsImageDefinition = exports.updateChartHandler = exports.updateChartDefinition = exports.createChartHandler = exports.createChartDefinition = exports.ChartType = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -148,7 +147,7 @@ const createChartHandler = async (args) => {
     // 校验数据范围格式
     if (!range || !/^[A-Z]+[0-9]+(:[A-Z]+[0-9]+)?$/i.test(range)) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [
                 {
@@ -163,7 +162,7 @@ const createChartHandler = async (args) => {
     const validChartTypes = Object.values(ChartType);
     if (!validChartTypes.includes(chartType)) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [
                 {
@@ -194,7 +193,7 @@ const createChartHandler = async (args) => {
         }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [
                     { type: 'text', text: `创建图表失败: ${response.error || '未知错误'}` },
@@ -205,7 +204,7 @@ const createChartHandler = async (args) => {
         const result = response.data;
         const pos = result.position || { left: 0, top: 0, width: 400, height: 300 };
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -226,7 +225,7 @@ const createChartHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `创建图表出错: ${errMsg}` }],
             error: errMsg,
@@ -307,7 +306,7 @@ const updateChartHandler = async (args) => {
     // 必须指定图表索引或名称
     if (chartIndex === undefined && !chartName) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [
                 {
@@ -323,7 +322,7 @@ const updateChartHandler = async (args) => {
         const validChartTypes = Object.values(ChartType);
         if (!validChartTypes.includes(chartType)) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [
                     {
@@ -341,7 +340,7 @@ const updateChartHandler = async (args) => {
         const invalidColors = colors.filter((c) => !colorRegex.test(c));
         if (invalidColors.length > 0) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [
                     {
@@ -381,7 +380,7 @@ const updateChartHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('updateChart', updateParams, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success || !response.data) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [
                     { type: 'text', text: `更新图表失败: ${response.error || '未知错误'}` },
@@ -391,7 +390,7 @@ const updateChartHandler = async (args) => {
         }
         const result = response.data;
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -406,7 +405,7 @@ const updateChartHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `更新图表出错: ${errMsg}` }],
             error: errMsg,
@@ -447,8 +446,7 @@ exports.exportChartAsImageDefinition = {
 - outputPath 必须是绝对路径
 - 目标图片已存在时默认拒绝（不覆盖已有文件）；确认覆盖才传 overwrite:true
 - chartName 可以给**名字**（"Chart 1"、"图表 1"）或**序号**（从 1 开始）；整张表只有一张图时可以**省略**
-- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可
-- macOS 上建议输出到 ~/Downloads 等用户可写目录，避免沙箱权限拒绝`,
+- 名字找不到时不会给一句裸 COM 报错，而是**列出这张表上现有的图表名**，照着重试即可`,
     category: tools_1.ToolCategory.SPREADSHEET,
     inputSchema: {
         type: 'object',
@@ -505,14 +503,14 @@ const exportChartAsImageHandler = async (args) => {
                 (sheet ? `\n工作表: ${sheet}` : '') +
                 (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `导出图表为图片失败: ${response.error}` }],
                 error: response.error,
@@ -522,7 +520,7 @@ const exportChartAsImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `导出图表为图片出错: ${errMsg}` }],
             error: errMsg,
@@ -604,7 +602,7 @@ const exportRangeAsImageHandler = async (args) => {
     // 校验 range 格式（与 createChart 保持一致）
     if (!range || !/^[A-Z]+[0-9]+(:[A-Z]+[0-9]+)?$/i.test(range)) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [
                 {
@@ -634,14 +632,14 @@ const exportRangeAsImageHandler = async (args) => {
                 (sheet ? `\n工作表: ${sheet}` : '') +
                 (response.data?.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `导出区域为图片失败: ${response.error}` }],
                 error: response.error,
@@ -651,7 +649,7 @@ const exportRangeAsImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `导出区域为图片出错: ${errMsg}` }],
             error: errMsg,

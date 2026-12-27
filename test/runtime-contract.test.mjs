@@ -246,11 +246,11 @@ const {
   check('JSON bridge body is classified from its error fields', errorCodeFor(JSON.stringify({ success: false, errorType: 'TARGET_MISMATCH', error: 'x' })) === 'TARGET_MISMATCH' && errorCodeFor(JSON.stringify({ success: false, error: 'No active workbook' })) === 'NO_ACTIVE_WORKBOOK', '');
   check('partial shortfall headline beats keywords inside the shortfall items', errorCodeFor('部分未生效（动作：wps_x）目标文件已存在：a；下一步：重试') === 'SHORTFALL', '');
 
-  const retryableTrue = ['TIMEOUT', 'STATE_UNKNOWN', 'LEASE_BUSY', 'HOST_EXITED'];
+  const retryableTrue = ['TIMEOUT', 'STATE_UNKNOWN', 'LEASE_BUSY', 'HOST_EXITED', 'COM_BUSY'];
   const retryBad = ERROR_CODES.filter((code) => errorMetaFor(code).retryable !== retryableTrue.includes(code));
-  check('only TIMEOUT/STATE_UNKNOWN/LEASE_BUSY/HOST_EXITED are retryable', retryBad.length === 0, retryBad.join(', '));
+  check('only TIMEOUT/STATE_UNKNOWN/LEASE_BUSY/HOST_EXITED/COM_BUSY are retryable', retryBad.length === 0, retryBad.join(', '));
   const stateUnknownCodes = ERROR_CODES.filter((code) => errorMetaFor(code).stateUnknown === true);
-  check('only TIMEOUT/STATE_UNKNOWN set stateUnknown', same(stateUnknownCodes, ['TIMEOUT', 'STATE_UNKNOWN']), stateUnknownCodes.join(', '));
+  check('HOST_EXITED/TIMEOUT/STATE_UNKNOWN set stateUnknown', same(stateUnknownCodes, ['HOST_EXITED', 'TIMEOUT', 'STATE_UNKNOWN']), stateUnknownCodes.join(', '));
   check('unknown custom code is non-retryable without stateUnknown', same(errorMetaFor('SOME_FUTURE_CODE'), { retryable: false }), j(errorMetaFor('SOME_FUTURE_CODE')));
 }
 
@@ -311,10 +311,10 @@ const {
   const toolCount = opsByTool.size;
   check('operations topology classifies all 310 tools with known effects', toolCount === 310 && ops.every((op) => ['read', 'write', 'delete', 'lifecycle', 'export'].includes(op.effect)) && TOOL_EFFECTS.size === toolCount, toolCount + ' tools, ' + TOOL_EFFECTS.size + ' effects');
   check('sample effect lookups', effectForTool('wps_excel_read_range') === 'read' && effectForTool('wps_excel_write_range') === 'write' && effectForTool('wps_excel_delete_rows') === 'delete' && effectForTool('wps_excel_open_workbook') === 'lifecycle' && effectForTool('wps_ppt_export_pdf') === 'export' && effectForTool('wps_no_such_tool') === undefined, '');
-  check('action→effect uses the strictest bridge tool: getOpenPresentations=write (read+write), deleteRows=delete, getAppInfo=read, unknown=undefined', effectForAction('getOpenPresentations') === 'write' && effectForAction('deleteRows') === 'delete' && effectForAction('getAppInfo') === 'read' && effectForAction('  saveAs  ') === 'lifecycle' && effectForAction('nopeAction') === undefined && effectForAction('') === undefined, j({ gop: effectForAction('getOpenPresentations'), del: effectForAction('deleteRows'), saveAs: effectForAction('saveAs') }));
+  check('action→effect: getOpenPresentations is read (set_active_target is engine=local), deleteRows=delete, getAppInfo=read, unknown=undefined', effectForAction('getOpenPresentations') === 'read' && effectForAction('deleteRows') === 'delete' && effectForAction('getAppInfo') === 'read' && effectForAction('  saveAs  ') === 'lifecycle' && effectForAction('nopeAction') === undefined && effectForAction('') === undefined, j({ gop: effectForAction('getOpenPresentations'), del: effectForAction('deleteRows'), saveAs: effectForAction('saveAs') }));
   check('action→effect ignores local/opaque ops carrying a bridge action name (export_notes getSlideNotes=export must not pollute; getSlideNotes stays read)', effectForAction('getSlideNotes') === 'read' && effectForTool('wps_ppt_export_notes') === 'export' && effectForTool('wps_ppt_get_slide_notes') === 'read' && effectForAction('getSlideNotes') !== effectForTool('wps_ppt_export_notes'), j({ action: effectForAction('getSlideNotes'), exportNotes: effectForTool('wps_ppt_export_notes') }));
   check('stricterEffect ordering: delete > export > write > lifecycle > read', stricterEffect('read', 'lifecycle') === 'lifecycle' && stricterEffect('lifecycle', 'write') === 'write' && stricterEffect('write', 'export') === 'export' && stricterEffect('export', 'delete') === 'delete' && stricterEffect('delete', 'read') === 'delete', '');
-  check('ACTION_EFFECTS built from all mapped actions', ACTION_EFFECTS.size > 250 && ACTION_EFFECTS.get('deleteRows') === 'delete' && ACTION_EFFECTS.get('getOpenPresentations') === 'write', String(ACTION_EFFECTS.size));
+  check('ACTION_EFFECTS built from all mapped actions', ACTION_EFFECTS.size > 250 && ACTION_EFFECTS.get('deleteRows') === 'delete' && ACTION_EFFECTS.get('getOpenPresentations') === 'read', String(ACTION_EFFECTS.size));
 
   const rEmpty = resolveCapability(undefined);
   const rStandard = resolveCapability('standard');
@@ -358,7 +358,7 @@ const {
   const emWrite = checkCapability('wps_execute_method', { method: 'save' }, { mode: 'readonly' });
   check('readonly wps_execute_method denies write/lifecycle action with CAPABILITY_DENIED + action + effect', emWrite.allowed === false && emWrite.code === 'CAPABILITY_DENIED' && /CAPABILITY_DENIED/.test(emWrite.message) && /readonly/.test(emWrite.message) && /"save"/.test(emWrite.message) && /effect=lifecycle/.test(emWrite.message) && /下一步/.test(emWrite.message), emWrite.allowed ? '' : emWrite.message.slice(0, 120));
   const emGop = checkCapability('wps_execute_method', { method: 'getOpenPresentations' }, { mode: 'readonly' });
-  check('action mapped to lifecycle+write uses the strictest effect (getOpenPresentations => write) and is denied', emGop.allowed === false && /effect=write/.test(emGop.message), emGop.allowed ? '' : emGop.message.slice(0, 110));
+  check('getOpenPresentations is read-only for raw execute_method too (set_active_target itself stays a local write tool)', emGop.allowed === true, emGop.allowed ? '' : emGop.message.slice(0, 110));
   const emUnknown = checkCapability('wps_execute_method', { method: 'notARealAction' }, { mode: 'readonly' });
   const emInternal = checkCapability('wps_execute_method', { method: '__shutdown' }, { mode: 'readonly' });
   const emMissing = checkCapability('wps_execute_method', {}, { mode: 'readonly' });
@@ -397,8 +397,8 @@ const {
   const aExport = annotationsMod.annotationsFor('export');
   check('annotationsFor(read) = {readOnlyHint:true,destructiveHint:false}', aRead.readOnlyHint === true && aRead.destructiveHint === false && !('idempotentHint' in aRead) && !('openWorldHint' in aRead), j(aRead));
   check('annotationsFor(delete) = {destructiveHint:true}', aDelete.destructiveHint === true && !('readOnlyHint' in aDelete) && !('idempotentHint' in aDelete) && Object.keys(aDelete).length === 1, j(aDelete));
-  check('annotationsFor(write/lifecycle/export) = {destructiveHint:false} only', [aWrite, aLife, aExport].every((a) => a.destructiveHint === false && Object.keys(a).length === 1), j([aWrite, aLife, aExport]));
-  check('annotationsFor: generic dispatchers (wps_call/wps_batch/wps_execute_method) are destructiveHint:true regardless of their write effect', ['wps_call', 'wps_batch', 'wps_execute_method'].every((name) => same(annotationsMod.annotationsFor('write', name), { destructiveHint: true })) && same(annotationsMod.annotationsFor('read', 'wps_status'), { readOnlyHint: true, destructiveHint: false }) && same(annotationsMod.annotationsFor('write', 'wps_excel_write_range'), { destructiveHint: false }), j([annotationsMod.annotationsFor('write', 'wps_call'), annotationsMod.annotationsFor('read', 'wps_help'), annotationsMod.annotationsFor('write', 'wps_excel_write_range')]));
+  check('annotationsFor: write is destructive by default; lifecycle/export are additive; close_* lifecycle is destructive', aWrite.destructiveHint === true && aLife.destructiveHint === false && aExport.destructiveHint === false && same(annotationsMod.annotationsFor('lifecycle', 'wps_excel_close_workbook'), { destructiveHint: true }) && same(annotationsMod.annotationsFor('write', 'wps_ppt_add_slide'), { destructiveHint: false }), j([aWrite, aLife, aExport]));
+  check('annotationsFor: generic dispatchers and overwriting writes are destructive', ['wps_call', 'wps_batch', 'wps_execute_method'].every((name) => same(annotationsMod.annotationsFor('write', name), { destructiveHint: true })) && same(annotationsMod.annotationsFor('read', 'wps_status'), { readOnlyHint: true, destructiveHint: false }) && same(annotationsMod.annotationsFor('write', 'wps_excel_write_range'), { destructiveHint: true }), j([annotationsMod.annotationsFor('write', 'wps_call'), annotationsMod.annotationsFor('read', 'wps_help'), annotationsMod.annotationsFor('write', 'wps_excel_write_range')]));
 
   const long = '查询某个东西的详细说明，第一句话用于用途介绍。' + '第二句补充描述，'.repeat(8);
   const shortText = '短描述。';
@@ -412,6 +412,11 @@ const {
   check('helpSummary: a keyword beyond the 40-char boundary is not in the summary...', sumKeywords.length <= 40 && !sumKeywords.includes(keyword), j(sumKeywords));
   const tokens = tokenizeHelpQuery(keyword);
   check('...but ranking still scores the full description, not the summary', scoreToolHelpMatchExpanded('wps_example_tool', longDesc, keyword, tokens) > 0 && compactDescription(longDesc, 300).includes(keyword), '');
+  const desc600 = '用途说明。' + '补充。'.repeat(190);
+  check('compactDescription default keeps descriptions up to 800 chars verbatim (FIXES 135)', desc600.length > 300 && desc600.length <= 800 && compactDescription(desc600) === desc600 && compactDescription(desc600, 300).length <= 300 && compactDescription(desc600, 300).length < desc600.length, 'len=' + desc600.length);
+  const addSlideDesc = (specTools.find((t) => t.name === 'wps_ppt_add_slide') || {}).description || '';
+  const addSlideFlat = flat(addSlideDesc);
+  check('wps_ppt_add_slide default advertised description keeps layout list and write rules (FIXES 134/135)', addSlideFlat.length <= 800 && compactDescription(addSlideDesc) === addSlideFlat && compactDescription(addSlideDesc).includes('titleOnly') && compactDescription(addSlideDesc).includes('title 版式'), 'len=' + addSlideFlat.length);
   check('help defaults: app page 30, query page 8', HELP_APP_DEFAULT_LIMIT === 30 && HELP_QUERY_DEFAULT_LIMIT === 8, '');
 
   // 场景/同义词结构（工具是否注册、recipe 是否存在、是否直达，在 full server 段用真实 310 工具对照）。
@@ -530,7 +535,7 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
   check('every advertised tool carries annotations', missingAnn.length === 0, missingAnn.slice(0, 5).join(', ') || tools.length + ' tools');
   check('advertised annotations match the effect ledger (read/delete/others)', wrongAnn.length === 0, wrongAnn.slice(0, 5).join(', ') || '');
   check('annotations use only the compact helper keys (no idempotentHint/openWorldHint)', tools.every((t) => t.annotations && Object.keys(t.annotations).every((k) => k === 'readOnlyHint' || k === 'destructiveHint')), '');
-  check('specific annotations: read_range readOnly, write_range not readOnly, delete_rows destructive', same((byName.get('wps_excel_read_range') || {}).annotations, { readOnlyHint: true, destructiveHint: false }) && same((byName.get('wps_excel_write_range') || {}).annotations, { destructiveHint: false }) && same((byName.get('wps_excel_delete_rows') || {}).annotations, { destructiveHint: true }), j([(byName.get('wps_excel_read_range') || {}).annotations, (byName.get('wps_excel_write_range') || {}).annotations, (byName.get('wps_excel_delete_rows') || {}).annotations]));
+  check('specific annotations: read_range readOnly, write_range destructive, delete_rows destructive, add_slide additive', same((byName.get('wps_excel_read_range') || {}).annotations, { readOnlyHint: true, destructiveHint: false }) && same((byName.get('wps_excel_write_range') || {}).annotations, { destructiveHint: true }) && same((byName.get('wps_excel_delete_rows') || {}).annotations, { destructiveHint: true }) && same((byName.get('wps_ppt_add_slide') || {}).annotations, { destructiveHint: false }), j([(byName.get('wps_excel_read_range') || {}).annotations, (byName.get('wps_excel_write_range') || {}).annotations, (byName.get('wps_excel_delete_rows') || {}).annotations]));
   check('advertised generic dispatchers are marked destructive (wps_call/wps_batch; wps_help is readOnly)', same((byName.get('wps_call') || {}).annotations, { destructiveHint: true }) && same((byName.get('wps_batch') || {}).annotations, { destructiveHint: true }) && same((byName.get('wps_help') || {}).annotations, { readOnlyHint: true, destructiveHint: false }) && same((byName.get('wps_status') || {}).annotations, { readOnlyHint: true, destructiveHint: false }), j([(byName.get('wps_call') || {}).annotations, (byName.get('wps_batch') || {}).annotations, (byName.get('wps_help') || {}).annotations]));
   const bytes = Buffer.byteLength(JSON.stringify(tools), 'utf8');
   check('standard tools/list stays within the 120,000-byte budget with annotations', bytes <= 120000, bytes + ' B');
@@ -617,7 +622,7 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
   {
     const hsFull = await helpTool('wps_status');
     const listDesc = (byName.get('wps_status') || {}).description || '';
-    check('help {tool} returns the full description while tools/list uses the compacted one', hsFull && hsFull.description.length > listDesc.length && hsFull.description.includes('targetBindings') && hsFull.description.length > 200 && listDesc.length > 0, 'help=' + (hsFull && hsFull.description.length) + ' list=' + listDesc.length);
+    check('help {tool} returns the full description and tools/list keeps it verbatim up to the 800-char default (wps_status)', hsFull && flat(hsFull.description) === listDesc && hsFull.description.includes('targetBindings') && hsFull.description.length > 200 && listDesc.length > 200, 'help=' + (hsFull && hsFull.description.length) + ' list=' + listDesc.length);
     // 找第一页里被截断的一行：目录摘要 ≤40 且带 …，而 help {tool} 给的是完整描述（>40）。
     const truncatedRow = (excel.tools || []).find((t) => t.description.endsWith('…'));
     const fullTruncated = truncatedRow ? await helpTool(truncatedRow.name) : null;
@@ -656,13 +661,13 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
 
   // --- wps_call 失败/错误码 ---
   const callUnknown = await call('wps_call', { tool: 'wps_no_such_tool', args: {} });
-  check('wps_call unknown tool: isError + text 未知工具 + envelope UNKNOWN_TOOL', isErr(callUnknown) && /未知工具 wps_no_such_tool/.test(textOf(callUnknown)) && sc(callUnknown).ok === false && sc(callUnknown).status === 'failed' && sc(callUnknown).error.code === 'UNKNOWN_TOOL' && sc(callUnknown).error.message === textOf(callUnknown) && sc(callUnknown).error.retryable === false && !('stateUnknown' in sc(callUnknown).error), j(sc(callUnknown)).slice(0, 130));
+  check('wps_call unknown tool: isError + model-visible code line + text 未知工具 + envelope UNKNOWN_TOOL', isErr(callUnknown) && /^错误码：UNKNOWN_TOOL（retryable=false）\n/.test(textOf(callUnknown)) && /未知工具 wps_no_such_tool/.test(textOf(callUnknown)) && sc(callUnknown).ok === false && sc(callUnknown).status === 'failed' && sc(callUnknown).error.code === 'UNKNOWN_TOOL' && /未知工具 wps_no_such_tool/.test(sc(callUnknown).error.message) && sc(callUnknown).error.retryable === false && !('stateUnknown' in sc(callUnknown).error), j(sc(callUnknown)).slice(0, 130));
   const callFacade = await call('wps_call', { tool: 'wps_call', args: { tool: 'wps_excel_read_range', args: {} } });
   check('wps_call facade recursion still rejected with UNSUPPORTED code (text unchanged)', isErr(callFacade) && /门面工具 wps_call 不能通过 wps_call 调用/.test(textOf(callFacade)) && sc(callFacade).error.code === 'UNSUPPORTED', textOf(callFacade).slice(0, 50));
   const callMissing = await call('wps_call', { tool: '   ' });
   check('wps_call blank tool => INVALID_PARAMS envelope with 缺少 tool 参数', isErr(callMissing) && /缺少 tool 参数/.test(textOf(callMissing)) && sc(callMissing).error.code === 'INVALID_PARAMS', textOf(callMissing).slice(0, 40));
   const missingParam = await call('wps_call', { tool: 'wps_excel_write_range', args: { range: 'A1' } });
-  check('missing required parameter => INVALID_PARAMS envelope (text keeps Missing required parameter)', isErr(missingParam) && /Missing required parameter: data/.test(textOf(missingParam)) && sc(missingParam).ok === false && sc(missingParam).status === 'failed' && sc(missingParam).error.code === 'INVALID_PARAMS' && sc(missingParam).error.message === textOf(missingParam) && !('data' in sc(missingParam)), j(sc(missingParam)).slice(0, 120));
+  check('missing required parameter => INVALID_PARAMS envelope (code visible in text, original message kept)', isErr(missingParam) && /^错误码：INVALID_PARAMS（retryable=false）\n/.test(textOf(missingParam)) && /Missing required parameter: data/.test(textOf(missingParam)) && sc(missingParam).ok === false && sc(missingParam).status === 'failed' && sc(missingParam).error.code === 'INVALID_PARAMS' && /Missing required parameter: data/.test(sc(missingParam).error.message) && !('data' in sc(missingParam)), j(sc(missingParam)).slice(0, 120));
   const unknownParam = await call('wps_call', { tool: 'wps_excel_read_range', args: { range: 'A1', bogus: true } });
   check('unknown parameter => PARAM_UNKNOWN envelope (text keeps 未知参数)', isErr(unknownParam) && /未知参数: bogus/.test(textOf(unknownParam)) && sc(unknownParam).error.code === 'PARAM_UNKNOWN' && /是不是想传|可选参数/.test(textOf(unknownParam)), textOf(unknownParam).slice(0, 70));
   const badShape = await call('wps_call', { tool: 'wps_common_save_as', args: { outputPath: 'x.docx', createDirs: 'false' } });
@@ -767,7 +772,7 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
   const directWrite = await call('wps_excel_write_range', { range: 'A1', data: [['x']] });
   {
     const env = sc(directWrite);
-    check('readonly: direct write tool denied with isError + CAPABILITY_DENIED envelope', isErr(directWrite) && env.ok === false && env.status === 'failed' && env.error.code === 'CAPABILITY_DENIED' && env.error.retryable === false && !('stateUnknown' in env.error) && env.error.message === textOf(directWrite) && !('data' in env) && !('warnings' in env), j(env).slice(0, 150));
+    check('readonly: direct write tool denied with isError + CAPABILITY_DENIED envelope and code visible in text', isErr(directWrite) && env.ok === false && env.status === 'failed' && env.error.code === 'CAPABILITY_DENIED' && env.error.retryable === false && !('stateUnknown' in env.error) && /^错误码：CAPABILITY_DENIED（retryable=false）\n/.test(textOf(directWrite)) && /CAPABILITY_DENIED/.test(env.error.message) && !('data' in env) && !('warnings' in env), j(env).slice(0, 150));
     check('readonly denial text names mode, tool, effect and next step', /CAPABILITY_DENIED/.test(textOf(directWrite)) && /readonly/.test(textOf(directWrite)) && /wps_excel_write_range/.test(textOf(directWrite)) && /effect=write/.test(textOf(directWrite)) && /下一步/.test(textOf(directWrite)), textOf(directWrite).slice(0, 100));
   }
   const denyDelete = await call('wps_excel_delete_rows', {}); // 参数缺失也在能力门之后：先报 CAPABILITY_DENIED
@@ -791,7 +796,7 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
   const emDelete = await call('wps_execute_method', { method: 'deleteRows', params: {} });
   check('readonly: execute_method delete action denied (effect=delete)', isErr(emDelete) && sc(emDelete).error.code === 'CAPABILITY_DENIED' && /effect=delete/.test(textOf(emDelete)), textOf(emDelete).slice(0, 70));
   const emStrict = await call('wps_execute_method', { method: 'getOpenPresentations', params: {} });
-  check('readonly: execute_method action with lifecycle+write tools uses strictest effect (write) and is denied', isErr(emStrict) && sc(emStrict).error.code === 'CAPABILITY_DENIED' && /effect=write/.test(textOf(emStrict)), textOf(emStrict).slice(0, 70));
+  check('readonly: getOpenPresentations is a read action for execute_method too (no longer misclassified as write)', !isErr(emStrict) && payloadOf(emStrict).success === true, textOf(emStrict).slice(0, 70));
   const emUnknown = await call('wps_execute_method', { method: 'notARealAction', params: {} });
   const emInternal = await call('wps_execute_method', { method: '__shutdown', params: {} });
   check('readonly: execute_method unknown action and __shutdown are rejected (CAPABILITY_DENIED; never reach the bridge)', isErr(emUnknown) && sc(emUnknown).error.code === 'CAPABILITY_DENIED' && /未知 action/.test(textOf(emUnknown)) && isErr(emInternal) && sc(emInternal).error.code === 'CAPABILITY_DENIED' && /未知 action/.test(textOf(emInternal)) && !/leaked/.test(textOf(emInternal)), textOf(emUnknown).slice(0, 80));
@@ -855,8 +860,8 @@ const isEnvelope = (env) => !!env && typeof env.ok === 'boolean' && ['ok', 'part
   const counts = { read: 0, delete: 0, other: 0 };
   for (const t of allTools) { if (t.annotations && t.annotations.readOnlyHint === true) counts.read++; else if (t.annotations && t.annotations.destructiveHint === true) counts.delete++; else counts.other++; }
   const readEffects = [...effects.values()].filter((e) => e === 'read').length;
-  const deleteEffects = [...effects.values()].filter((e) => e === 'delete').length;
-  check('full annotations: every read tool is readOnly; destructive = delete tools + the 3 generic dispatchers', counts.read === readEffects && counts.delete === deleteEffects + 3 && counts.read + counts.delete + counts.other === 310, j({ counts, readEffects, deleteEffects, dispatchers: 3 }));
+  const expectedDestructive = allTools.filter((t) => annotationsMod.annotationsFor(effects.get(t.name), t.name).destructiveHint === true).length;
+  check('full annotations: every read tool is readOnly; destructive count matches annotationsFor per tool', counts.read === readEffects && counts.delete === expectedDestructive && counts.read + counts.delete + counts.other === 310, j({ counts, readEffects, expectedDestructive }));
   const scenarioTools = [...new Set(HELP_SCENARIOS.flatMap((scenario) => scenario.tools))];
   const unregisteredScenarioTools = scenarioTools.filter((name) => !names.has(name));
   check('HELP_SCENARIOS: every listed tool is registered (checked against live full tools/list)', unregisteredScenarioTools.length === 0 && scenarioTools.length >= 15, unregisteredScenarioTools.join(', ') || scenarioTools.length + ' distinct tools registered');

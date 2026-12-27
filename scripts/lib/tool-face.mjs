@@ -2,6 +2,8 @@
 // 为什么不用 spec 推：spec 是「应该长什么样」，tools/list 是「模型实际收到什么」——
 // 预算门禁与 README 的数字都必须以后者为准（FIXES 91）。
 import { spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 function measure(mode, entry, env) {
@@ -47,11 +49,26 @@ function measure(mode, entry, env) {
 export async function measureTiers() {
   const ROOT = process.cwd();
   const entry = path.join(ROOT, 'mcp', 'dist', 'index.js');
-  const env = {
+  const runtimeDir = mkdtempSync(path.join(tmpdir(), 'wps-tool-face-'));
+  const env = { ...process.env };
+  for (const key of ['WPS_OFFICE_CAPABILITY', 'WPS_OFFICE_DISABLE_EXECUTE_METHOD', 'WPS_OFFICE_OUTPUT_ROOTS', 'WPS_OFFICE_FAULT_INJECT', 'LOG_LEVEL', 'DEBUG', 'MCP_CONSOLE_LOG']) delete env[key];
+  Object.assign(env, {
+    HOME: path.join(runtimeDir, 'home'),
+    USERPROFILE: path.join(runtimeDir, 'home'),
+    WPS_OFFICE_LOG_DIR: path.join(runtimeDir, 'logs'),
+    WPS_OFFICE_STATE_DIR: path.join(runtimeDir, 'state'),
+    WPS_OFFICE_MUTEX_NAME: 'Local\\dsh-tool-face-' + process.pid + '-' + Date.now(),
     WPS_OFFICE_MCP_ENTRY: entry,
     WPS_OFFICE_HOST_SCRIPT: path.join(ROOT, 'host', 'wps-com-host.ps1'),
-  };
+  });
+  mkdirSync(env.HOME, { recursive: true });
+  mkdirSync(env.WPS_OFFICE_LOG_DIR, { recursive: true });
+  mkdirSync(env.WPS_OFFICE_STATE_DIR, { recursive: true });
   const out = {};
-  for (const mode of ['minimal', 'standard', 'full']) out[mode] = await measure(mode, entry, env);
+  try {
+    for (const mode of ['minimal', 'standard', 'full']) out[mode] = await measure(mode, entry, env);
+  } finally {
+    try { rmSync(runtimeDir, { recursive: true, force: true }); } catch { /* best effort */ }
+  }
   return out;
 }

@@ -248,10 +248,11 @@ function descriptionUnits(text) {
  *   1. 首句（工具用途）必留；
  *   2. 带硬约束关键词的句子/条目（DESCRIPTION_CONSTRAINT_RE）优先保留（单句过长/放不下才放弃）；
  *   3. 开头段落里其余的短句（用途/上下文）在预算内补回；
- *   4. 超出 max 时在句号处收尾；只有整个单元放不下才硬截断。默认 max 从 110 提到 300：
- *      描述 <= 300 字符的工具原样展示（不再截断），超过的才抽取；standard 面总字节仍须 <= 120,000。
+ *   4. 超出 max 时在句号处收尾；只有整个单元放不下才硬截断。默认 max 历史：110 → 300（2026-12-20 审计）
+ *      → 800（2026-12-26，FIXES 135：300 让 wps_ppt_add_slide 新增写入规则后展平 318 字被抽成 30 字）：
+ *      描述 <= 800 字符的工具原样展示（不再截断），超过的才抽取；standard 面总字节仍须 <= 120,000。
  */
-function compactDescription(text, max = 300) {
+function compactDescription(text, max = 800) {
     const original = (text || '').replace(/\r\n?/g, '\n').trim();
     const flat = original.replace(/\s+/g, ' ').trim();
     if (flat.length <= max)
@@ -319,16 +320,24 @@ function helpSummary(text, max = exports.HELP_SUMMARY_MAX) {
         return flat;
     if (max <= 1)
         return flat.slice(0, Math.max(0, max));
-    let summary = compactDescription(flat, max);
-    if (summary.length < flat.length && !summary.endsWith('…')) {
-        summary = summary.replace(/[。！？；;，,、\s]+$/u, '');
-        if (summary.length >= max)
-            summary = summary.slice(0, max - 1);
-        summary += '…';
+    // Help summaries are 40-char labels, not summaries of key constraints. Use complete sentences
+    // while they fit, then cut at a punctuation boundary (never mid-phrase when a comma exists).
+    const sentences = flat.match(/[^。！？；]+[。！？；]?/gu) || [flat];
+    let out = '';
+    for (const sentence of sentences) {
+        const candidate = out + sentence;
+        if (candidate.length <= max - 1)
+            out = candidate;
+        else
+            break;
     }
-    if (summary.length > max)
-        summary = summary.slice(0, max - 1) + '…';
-    return summary;
+    if (out.trim())
+        return out.trim() + '…';
+    const room = max - 1;
+    const window = flat.slice(0, room);
+    const boundary = Math.max(window.lastIndexOf('，'), window.lastIndexOf('；'), window.lastIndexOf('、'), window.lastIndexOf('。'), window.lastIndexOf('！'), window.lastIndexOf('？'));
+    const cut = boundary >= Math.floor(room * 0.4) ? boundary + 1 : room;
+    return flat.slice(0, cut).trimEnd() + '…';
 }
 /**
  * Split a wps_help free-text query into searchable tokens.
@@ -353,7 +362,11 @@ function tokenizeHelpQuery(query) {
  */
 function scoreToolHelpMatch(name, description, query, tokens) {
     const toolName = (name || '').toLowerCase();
-    const toolDescription = (description || '').toLowerCase();
+    // Negated capability mentions ("不可撤销", "无法恢复") must not match a positive search for
+    // 撤销/恢复. Otherwise wps_help {query:"撤销"} ranks delete_sheet first as if it could undo.
+    const toolDescription = (description || '')
+        .toLowerCase()
+        .replace(/(?:不可|无法|不能|不支持|不会|not\s+(?:support|be\s+able\s+to))[^。；;\n]{0,10}(?:撤销|撤回|恢复|undo|revert)/gu, ' ');
     const phrase = (query || '').trim().toLowerCase();
     if (!phrase)
         return 0;

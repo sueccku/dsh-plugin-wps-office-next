@@ -136,6 +136,7 @@ check('嵌套未知键的近似建议', closestParamName('toll', ['tool', 'args'
 // ---- ② 真实 schema 自洽扫描 ---------------------------------------------
 function sample(schema) {
   if (!schema) return undefined;
+  if (Array.isArray(schema.enum) && schema.enum.length) return schema.enum[0];
   const types = Array.isArray(schema.type) ? schema.type : [schema.type];
   const pick = types.includes('object') ? 'object' : types.includes('array') ? 'array' : types[0];
   if (pick === 'object') {
@@ -143,8 +144,17 @@ function sample(schema) {
     for (const [key, child] of Object.entries(schema.properties || {})) obj[key] = sample(child);
     return obj;
   }
-  if (pick === 'array') return schema.items ? [sample(schema.items)] : [];
-  if (pick === 'number') return 1;
+  if (pick === 'array') {
+    if (!schema.items) return [];
+    const count = Math.max(1, Number(schema.minItems) || 0);
+    return Array.from({ length: count }, () => sample(schema.items));
+  }
+  if (pick === 'number') {
+    let value = 1;
+    if (typeof schema.minimum === 'number') value = Math.max(value, schema.minimum);
+    if (typeof schema.maximum === 'number') value = Math.min(value, schema.maximum);
+    return value;
+  }
   if (pick === 'boolean') return true;
   return 'x';
 }

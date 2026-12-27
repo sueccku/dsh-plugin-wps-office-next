@@ -20,7 +20,7 @@ wps_ppt_get_slide_info {slideIndex:1}
 
 | 参数 | 单位 | 说明 |
 |---|---|---|
-| `add_shape` / `add_textbox` 的 `left/top/width/height` | **磅** | 直接写 COM 的 `Shape.Left/Top/Width/Height` |
+| `add_shape` / `add_textbox` 的 `left/top/width/height` | **磅** | 直接写 COM 的 `Shape.Left/Top/Width/Height`；`add_textbox` 关闭文字自动收缩（AutoSize=0），请求的宽高固定保留 —— 文字超出不会自动缩小，按 §6 留余量 |
 | `set_shape_position` 的 `left/top/width/height` | **磅** | 同上；支持小数 |
 | `insert_table` / `insert_ppt_image` 的 `left/top/width/height` | **磅** | 同上 |
 | `set_table_format` 的 `left/top` | **磅** | |

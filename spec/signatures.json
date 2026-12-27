@@ -16,7 +16,7 @@
  },
  {
   "tool": "wps_common_get_selected_text",
-  "signature": "common_get_selected_text()",
+  "signature": "common_get_selected_text(appType?)",
   "effect": "read"
  },
  {
@@ -36,7 +36,7 @@
  },
  {
   "tool": "wps_common_set_selected_text",
-  "signature": "common_set_selected_text(text*)",
+  "signature": "common_set_selected_text(text*, appType?)",
   "effect": "write"
  },
  {
@@ -546,7 +546,7 @@
  },
  {
   "tool": "wps_excel_set_print_area",
-  "signature": "excel_set_print_area(range*, sheet?)",
+  "signature": "excel_set_print_area(range?, sheet?)",
   "effect": "write"
  },
  {

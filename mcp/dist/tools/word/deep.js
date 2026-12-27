@@ -8,14 +8,13 @@ exports.wordDeepTools = exports.convertTableToTextHandler = exports.convertTable
  *      实测缺口：水印（表头 Shapes 全不支持）与文档属性（集合是坏壳）在 WPS 里做不到，见 docs/FIXES.md。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
 const tableParam = { type: 'number', description: '第几张表（从 1 开始）；不填则用第 1 张' };
 function deepFail(prefix, error) {
-    return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+    return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 /** 书签 */
 exports.getBookmarksDefinition = {
@@ -31,9 +30,9 @@ const getBookmarksHandler = async (_args) => {
             return deepFail('读取书签失败', response.error);
         const bookmarks = response.data?.bookmarks || [];
         if (!bookmarks.length)
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '这个文档里没有书签。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有书签。' }] };
         const lines = bookmarks.map((b) => '  ' + (b.name || '?') + '（位置 ' + String(b.start) + '-' + String(b.end) + '）');
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '书签（' + bookmarks.length + ' 个）:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '书签（' + bookmarks.length + ' 个）:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -55,13 +54,13 @@ const getCommentsHandler = async (_args) => {
             return deepFail('读取批注失败', response.error);
         const comments = response.data?.comments || [];
         if (!comments.length)
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '这个文档里没有批注。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有批注。' }] };
         const lines = comments.map((c) => {
             const text = String(c.text || '').replace(/[\r\n\x07]+/g, ' ').trim();
             const who = c.author ? '（' + c.author + (c.date ? ' ' + c.date : '') + '）' : '';
             return '  ' + String(c.index) + '. ' + text + who;
         });
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '批注（' + comments.length + ' 条）:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '批注（' + comments.length + ' 条）:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -87,7 +86,7 @@ const getDocumentStatsHandler = async (_args) => {
         lines.push('  段落 ' + String(d.paragraphs) + '；行数 ' + String(d.lines));
         if (d.path)
             lines.push('  路径: ' + d.path);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -114,7 +113,7 @@ const insertHyperlinkHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertHyperlink', { url: args.url, text: args.text }, wps_1.WpsAppType.WRITER);
         if (!response.success)
             return deepFail('插入超链接失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已插入超链接：' + (response.data?.text || '') + ' → ' + (response.data?.url || String(args.url)) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已插入超链接：' + (response.data?.text || '') + ' → ' + (response.data?.url || String(args.url)) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -136,9 +135,9 @@ const getTablesHandler = async (_args) => {
             return deepFail('读取表格失败', response.error);
         const tables = response.data?.tables || [];
         if (!tables.length)
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '这个文档里没有表格。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有表格。' }] };
         const lines = tables.map((t) => '  ' + String(t.index) + '. ' + String(t.rows) + ' 行 x ' + String(t.columns) + ' 列' + (t.style ? '，样式 ' + t.style : '') + (t.text ? '\n     ' + t.text.replace(/[\r\n\x07]+/g, ' / ') : ''));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表格（' + tables.length + ' 张）:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表格（' + tables.length + ' 张）:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -161,7 +160,7 @@ const getTableDataHandler = async (args) => {
         const d = response.data || {};
         const rows = d.data || [];
         const lines = rows.map((row, i) => '  第' + (i + 1) + '行: ' + row.join(' | '));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + '（' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列）:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + '（' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列）:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -191,7 +190,7 @@ const setTableCellHandler = async (args) => {
         if (!response.success)
             return deepFail('写入单元格失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 第 ' + String(d.row) + ' 行第 ' + String(d.column) + ' 列已写入: ' + String(d.text) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 第 ' + String(d.row) + ' 行第 ' + String(d.column) + ' 列已写入: ' + String(d.text) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -222,7 +221,7 @@ const addTableLinesHandler = async (args) => {
             return deepFail('增加行列失败', response.error);
         const d = response.data || {};
         const what = d.kind === 'column' ? '列' : '行';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已增加 ' + String(d.added) + ' ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已增加 ' + String(d.added) + ' ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -252,7 +251,7 @@ const deleteTableLineHandler = async (args) => {
             return deepFail('删除行列失败', response.error);
         const d = response.data || {};
         const what = d.kind === 'column' ? '列' : '行';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已删除 1 ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + (0, impact_1.impactText)(d.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已删除 1 ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + (0, impact_1.impactText)(d.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -283,7 +282,7 @@ const mergeTableCellsHandler = async (args) => {
         if (!response.success)
             return deepFail('合并单元格失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: (d.message || '已合并单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: (d.message || '已合并单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -314,7 +313,7 @@ const splitTableCellHandler = async (args) => {
         if (!response.success)
             return deepFail('拆分单元格失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: (d.message || '已拆分单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: (d.message || '已拆分单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -352,7 +351,7 @@ const setTableFormatHandler = async (args) => {
         const applied = d.applied || [];
         const head = applied.length ? '表 ' + String(d.table) + ' 已更新（' + applied.join(', ') + '）' : '表 ' + String(d.table) + ' 没有变化';
         const repeat = d.headerRepeat ? '；表头行跨页重复已开' : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '；' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + repeat }] };
+        return { id: '', success: true, content: [{ type: 'text', text: head + '；' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + repeat }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -378,7 +377,7 @@ const convertTableToTextHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('convertTableToText', { table: args.table, separator: args.separator }, wps_1.WpsAppType.WRITER);
         if (!response.success)
             return deepFail('表格转文本失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '表格已转成文本；文档里还剩 ' + String(response.data?.tablesRemaining ?? 0) + ' 张表' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '表格已转成文本；文档里还剩 ' + String(response.data?.tablesRemaining ?? 0) + ' 张表' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

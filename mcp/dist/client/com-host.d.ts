@@ -20,7 +20,21 @@ export interface WpsActionOutcome {
     success: boolean;
     data?: unknown;
     error?: string;
+    /** Set by the host when the action actually reached WPS COM. Used to clear suspect safely. */
+    errorType?: string;
+    code?: string;
     [key: string]: unknown;
+}
+/** Internal target guard carried in its own protocol field, never in the action's params bag. */
+export interface TargetGuard {
+    app: string;
+    name: string;
+}
+export interface InvokeOptions {
+    signal?: AbortSignal;
+    /** Absolute epoch-ms deadline for the whole caller request. */
+    deadlineAt?: number;
+    guard?: TargetGuard;
 }
 /**
  * 按行切帧的 UTF-8 读取器。
@@ -62,6 +76,8 @@ export declare class ComHost {
      * and clear the flag.
      */
     private suspect;
+    /** Once stopped, this host is intentionally final: queued/new calls must not respawn WPS work. */
+    private stopping;
     /**
      * The host killed most recently, kept until its process is really gone. The next spawn waits for
      * that exit, because the host holds a single-instance lease over WPS and a successor that arrives
@@ -73,8 +89,12 @@ export declare class ComHost {
     /** True while WPS is presumed blocked after a timeout (short-timeout mode). */
     get isSuspect(): boolean;
     /** Invoke one WPS action through the resident host. */
-    invoke(action: string, params?: Record<string, unknown>): Promise<WpsActionOutcome>;
-    /** Stop the host; the next invoke starts a fresh one. */
+    invoke(action: string, params?: Record<string, unknown>, options?: InvokeOptions): Promise<WpsActionOutcome>;
+    /** Reject one queued call as soon as its caller's abort/deadline fires, without blocking the chain. */
+    private withLimits;
+    /** Error if this call is already cancelled or past its whole-request deadline. */
+    private limitError;
+    /** Stop the host for good; queued/new calls are rejected instead of respawning a fresh host. */
     stop(): Promise<void>;
     private dispatch;
     private ensureStarted;

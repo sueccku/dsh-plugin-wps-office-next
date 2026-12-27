@@ -202,7 +202,7 @@ export const operations: OperationSpec[] = [
   op({ tool: 'wps_ppt_remove_slide_transition', action: 'removeSlideTransition', app: 'ppt', effect: 'delete' }),
   op({ tool: 'wps_ppt_replace_ppt_image', action: 'replacePptImage', app: 'ppt', effect: 'write' }),
   op({ tool: 'wps_ppt_replace_ppt_text', action: 'replacePptText', app: 'ppt', effect: 'write' }),
-  op({ tool: 'wps_ppt_set_active_target', action: 'getOpenPresentations', app: 'ppt', effect: 'write', localParams: ['name', 'clear'] }),
+  op({ tool: 'wps_ppt_set_active_target', action: 'getOpenPresentations', app: 'ppt', effect: 'write', engine: 'local', localParams: ['name', 'clear'] }),
   op({ tool: 'wps_ppt_set_animation_order', action: 'setAnimationOrder', app: 'ppt', effect: 'write' }),
   op({ tool: 'wps_ppt_set_background_color', action: 'setBackgroundColor', app: 'ppt', effect: 'write' }),
   op({ tool: 'wps_ppt_set_background_gradient', action: 'setBackgroundGradient', app: 'ppt', effect: 'write', containers: ['gradient'] }),

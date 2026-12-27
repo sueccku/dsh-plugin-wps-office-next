@@ -7,7 +7,6 @@ exports.wordProduceTools = exports.deleteCommentHandler = exports.deleteCommentD
  * Pos: Word 文档生产族（P3-3）。支持面已用裸 COM 量过（见 test/.artifacts/e2e/word-probe*.ps1）。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -19,7 +18,7 @@ const REVISION_NAMES = {
     9: '替换', 10: '段落属性', 11: '表格属性', 12: '节属性', 16: '单元格插入', 17: '单元格删除', 18: '单元格合并',
 };
 function produceFail(prefix, error) {
-    return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+    return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 /** 页码 */
 exports.insertPageNumbersDefinition = {
@@ -74,7 +73,7 @@ const insertPageNumbersHandler = async (args) => {
         const style = d.numberStyle ? '，编号格式 ' + (styleCn[d.numberStyle] || d.numberStyle) : '';
         const restart = d.restartSection === true ? '，本节从 1 重新开始'
             : d.restartSection === false ? '，接着上一节数（续前节）' : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '第 ' + String(d.section) + ' 节' + where + '已插入页码（' + align + style + restart + '，该处共 ' + String(d.pageNumbers ?? 0) + ' 个页码域' + total + '）' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '第 ' + String(d.section) + ' 节' + where + '已插入页码（' + align + style + restart + '，该处共 ' + String(d.pageNumbers ?? 0) + ' 个页码域' + total + '）' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -102,7 +101,7 @@ const getHeaderFooterHandler = async (args) => {
         const d = response.data || {};
         const names = (list) => (list || []).length ? (list || []).map((f) => f.type).join(', ') : '无';
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [{
                     type: 'text',
@@ -141,7 +140,7 @@ const setColumnsHandler = async (args) => {
         const applied = d.applied || [];
         // 单栏时 WPS 的 TextColumns.Spacing 是哨兵值 9999999，印出来像 bug，所以只在分栏时报告间距。
         const spacing = Number(d.count) > 1 ? '，栏间距 ' + String(d.spacing) + ' 磅' : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '第 ' + String(d.section) + ' 节现在是 ' + String(d.count) + ' 栏（已应用 ' + applied.join(', ') + spacing + '）' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '第 ' + String(d.section) + ' 节现在是 ' + String(d.count) + ' 栏（已应用 ' + applied.join(', ') + spacing + '）' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -165,9 +164,9 @@ const getRevisionsHandler = async (_args) => {
         const revisions = d.revisions || [];
         const head = '修订跟踪: ' + (d.trackChanges ? '已打开' : '已关闭');
         if (!revisions.length)
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '；文档里没有修订。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: head + '；文档里没有修订。' }] };
         const lines = revisions.map((r) => '  ' + String(r.index) + '. ' + (REVISION_NAMES[Number(r.type)] || ('类型 ' + String(r.type))) + '：' + String(r.text || '') + (r.author ? '（' + r.author + '）' : ''));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '；修订（' + revisions.length + ' 处）:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: head + '；修订（' + revisions.length + ' 处）:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -188,7 +187,7 @@ const acceptRevisionsHandler = async (args) => {
         if (!response.success)
             return produceFail('接受修订失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已接受 ' + String(d.accepted ?? 0) + ' 处修订；还剩 ' + String(d.remaining ?? 0) + ' 处' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已接受 ' + String(d.accepted ?? 0) + ' 处修订；还剩 ' + String(d.remaining ?? 0) + ' 处' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -209,7 +208,7 @@ const rejectRevisionsHandler = async (args) => {
         if (!response.success)
             return produceFail('拒绝修订失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已拒绝 ' + String(d.rejected ?? 0) + ' 处修订；还剩 ' + String(d.remaining ?? 0) + ' 处' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已拒绝 ' + String(d.rejected ?? 0) + ' 处修订；还剩 ' + String(d.remaining ?? 0) + ' 处' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -230,7 +229,7 @@ const deleteCommentHandler = async (args) => {
         if (!response.success)
             return produceFail('删除批注失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已删除 ' + String(d.deleted ?? 0) + ' 条批注；还剩 ' + String(d.remaining ?? 0) + ' 条' + (0, impact_1.impactText)(d.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已删除 ' + String(d.deleted ?? 0) + ' 条批注；还剩 ' + String(d.remaining ?? 0) + ' 条' + (0, impact_1.impactText)(d.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

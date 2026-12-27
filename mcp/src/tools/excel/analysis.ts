@@ -3,7 +3,6 @@
  * Output: P1-5（2026-10-21）工具结果
  * Pos: 图标集/趋势线/CSV 导入/透视计算字段/高级筛选/组合图次轴；默认隐藏。
  */
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -15,7 +14,7 @@ import { wpsClient } from '../../client/wps-client';
 import { WpsAppType } from '../../types/wps';
 
 const fail = (label: string, error?: string): ToolCallResult => ({
-  id: uuidv4(), success: false,
+  id: '', success: false,
   content: [{ type: 'text', text: `${label}: ${error}` }],
   error,
 });
@@ -43,7 +42,7 @@ export const addIconSetHandler: ToolHandler = async (args: Record<string, unknow
       'addIconSet', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('添加图标集失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `图标集已添加；区域条件格式共 ${response.data?.count ?? 0} 条` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `图标集已添加；区域条件格式共 ${response.data?.count ?? 0} 条` }] };
   } catch (error) {
     return fail('添加图标集出错', error instanceof Error ? error.message : String(error));
   }
@@ -75,7 +74,7 @@ export const addTrendlineHandler: ToolHandler = async (args: Record<string, unkn
       'addTrendline', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('添加趋势线失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `趋势线已添加: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `趋势线已添加: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
   } catch (error) {
     return fail('添加趋势线出错', error instanceof Error ? error.message : String(error));
   }
@@ -104,7 +103,7 @@ export const importCsvHandler: ToolHandler = async (args: Record<string, unknown
       'importCsv', { path, delimiter, encoding }, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('导入 CSV 失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `CSV 已导入: ${response.data?.name}\n路径: ${response.data?.path}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `CSV 已导入: ${response.data?.name}\n路径: ${response.data?.path}` }] };
   } catch (error) {
     return fail('导入 CSV 出错', error instanceof Error ? error.message : String(error));
   }
@@ -134,7 +133,7 @@ export const addPivotCalculatedFieldHandler: ToolHandler = async (args: Record<s
       'addPivotCalculatedField', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('添加透视计算字段失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `计算字段已添加: ${response.data?.name}（透视表 ${response.data?.pivotTable}）` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `计算字段已添加: ${response.data?.name}（透视表 ${response.data?.pivotTable}）` }] };
   } catch (error) {
     return fail('添加透视计算字段出错', error instanceof Error ? error.message : String(error));
   }
@@ -167,7 +166,7 @@ export const advancedFilterHandler: ToolHandler = async (args: Record<string, un
       'advancedFilter', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('高级筛选失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `高级筛选完成: ${response.data?.action} (${response.data?.range})` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `高级筛选完成: ${response.data?.action} (${response.data?.range})` }] };
   } catch (error) {
     return fail('高级筛选出错', error instanceof Error ? error.message : String(error));
   }
@@ -196,7 +195,7 @@ export const setSeriesAxisHandler: ToolHandler = async (args: Record<string, unk
       'setSeriesAxis', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('设置组合图系列失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `系列已更新: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `系列已更新: 图表 ${response.data?.chartIndex} / 系列 ${response.data?.seriesIndex}` }] };
   } catch (error) {
     return fail('设置组合图系列出错', error instanceof Error ? error.message : String(error));
   }
@@ -225,7 +224,7 @@ export const groupPivotDatesHandler: ToolHandler = async (args: Record<string, u
       'groupPivotDates', args, WpsAppType.SPREADSHEET
     );
     if (!response.success) return fail('日期分组失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `日期字段已分组: ${response.data?.field}（${response.data?.pivotTable}）` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `日期字段已分组: ${response.data?.field}（${response.data?.pivotTable}）` }] };
   } catch (error) {
     return fail('日期分组出错', error instanceof Error ? error.message : String(error));
   }

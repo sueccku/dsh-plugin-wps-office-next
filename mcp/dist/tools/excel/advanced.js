@@ -7,7 +7,6 @@ exports.advancedTools = exports.setChartLabelsHandler = exports.setChartLabelsDe
  * Pos: Excel 高级项工具（P2-4）。全部先用裸 COM 量过支持面；切片器与场景管理器按实测主动推迟（FIXES 43）。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-const uuid_1 = require("uuid");
 const impact_1 = require("../impact");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
@@ -15,7 +14,7 @@ const wps_1 = require("../../types/wps");
 const sheetParam = { type: 'string', description: '工作表名或序号；不填则用当前活动工作表' };
 const chartParam = { type: 'string', description: '图表名（如 Chart 1）或该表上的序号；只有一张图时可省略' };
 function advancedFail(prefix, error) {
-    return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+    return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 /** 透视表列表 */
 exports.getPivotTablesDefinition = {
@@ -31,7 +30,7 @@ const getPivotTablesHandler = async (args) => {
             return advancedFail('读取透视表失败', response.error);
         const tables = response.data?.tables || [];
         if (!tables.length)
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '这个范围内没有透视表。' }] };
+            return { id: '', success: true, content: [{ type: 'text', text: '这个范围内没有透视表。' }] };
         const lines = tables.map((t) => {
             const parts = ['  ' + String(t.index) + '. 「' + (t.name || '?') + '」（工作表 ' + (t.sheet || '?') + '，' + (t.range || '?') + '）'];
             if (t.rowField)
@@ -40,7 +39,7 @@ const getPivotTablesHandler = async (args) => {
                 parts.push('数据字段 ' + t.dataField);
             return parts.join('，');
         });
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张透视表:\n' + lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张透视表:\n' + lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -69,7 +68,7 @@ const refreshPivotTablesHandler = async (args) => {
         const names = response.data?.names || [];
         const n = response.data?.refreshed ?? names.length;
         const detail = names.length ? '：' + names.join(', ') : '';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已刷新 ' + n + ' 张透视表' + detail }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已刷新 ' + n + ' 张透视表' + detail }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -98,7 +97,7 @@ const clearPivotTableHandler = async (args) => {
             return advancedFail('清除透视表失败', response.error);
         const d = response.data || {};
         const head = '已清除透视表「' + (d.name || String(args.pivotTable)) + '」的报表区域（原区域 ' + (d.rangeBefore || '?') + '）';
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: head + '\n' + (d.message || '') + '（当前工作表上还有 ' + String(d.remaining ?? 0) + ' 个透视表对象）' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: head + '\n' + (d.message || '') + '（当前工作表上还有 ' + String(d.remaining ?? 0) + ' 个透视表对象）' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -118,7 +117,7 @@ const refreshAllDataHandler = async (_args) => {
         const response = await wps_client_1.wpsClient.executeMethod('refreshAllData', {}, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return advancedFail('全部刷新失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: response.data?.message || '已全部刷新' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: response.data?.message || '已全部刷新' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -151,7 +150,7 @@ const goalSeekHandler = async (args) => {
         const lines = ['单变量求解: ' + (d.solved ? '求出解' : '未收敛到解')];
         lines.push('  ' + String(d.changingCell) + ' = ' + String(d.changingValue));
         lines.push('  ' + String(d.cell) + ' 现在 = ' + String(d.resultValue) + '（目标 ' + String(d.goal) + '）');
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -182,7 +181,7 @@ const addSparklineHandler = async (args) => {
         if (!response.success)
             return advancedFail('添加迷你图失败', response.error);
         const d = response.data || {};
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已在 ' + (d.location || String(args.location)) + ' 添加 ' + (d.sparklineType || 'line') + ' 迷你图（数据 ' + (d.range || String(args.range)) + '，共 ' + String(d.groups ?? 0) + ' 组）' }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已在 ' + (d.location || String(args.location)) + ' 添加 ' + (d.sparklineType || 'line') + ' 迷你图（数据 ' + (d.range || String(args.range)) + '，共 ' + String(d.groups ?? 0) + ' 组）' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -208,7 +207,7 @@ const clearSparklineHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('clearSparkline', { sheet: args.sheet, location: args.location }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return advancedFail('清除迷你图失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: (response.data?.location || String(args.location)) + ' 上的迷你图已清除（剩余 ' + String(response.data?.groups ?? 0) + ' 组）' + (0, impact_1.impactText)(response.data?.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: (response.data?.location || String(args.location)) + ' 上的迷你图已清除（剩余 ' + String(response.data?.groups ?? 0) + ' 组）' + (0, impact_1.impactText)(response.data?.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -231,7 +230,7 @@ const deleteChartHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('deleteChart', { sheet: args.sheet, chart: args.chart }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success)
             return advancedFail('删除图表失败', response.error);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: '已删除图表 ' + (response.data?.deleted || '') + '（该表还剩 ' + String(response.data?.remaining ?? 0) + ' 张）' + (0, impact_1.impactText)(response.data?.impact) }] };
+        return { id: '', success: true, content: [{ type: 'text', text: '已删除图表 ' + (response.data?.deleted || '') + '（该表还剩 ' + String(response.data?.remaining ?? 0) + ' 张）' + (0, impact_1.impactText)(response.data?.impact) }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
@@ -268,7 +267,7 @@ const setChartLabelsHandler = async (args) => {
             lines.push('  横轴: ' + d.categoryAxisTitle);
         if (d.valueAxisTitle)
             lines.push('  纵轴: ' + d.valueAxisTitle);
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);

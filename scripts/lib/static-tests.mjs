@@ -34,6 +34,7 @@ export const STATIC_TESTS = [
   "test/runtime-contract.test.mjs",
   "test/target-binding-unit.test.mjs",
   "test/harness-usage-gate.test.mjs",
+  "test/review-fixes-static.test.mjs",
   "test/eval-smoke-static.test.mjs",
   "test/skilleval/benchmark80.mjs",
 ];

@@ -3,7 +3,6 @@
  * Output: P1（2026-10-19）新增的 Excel 半步工具结果
  * Pos: 工具默认隐藏；COM 细节在 wps-com.ps1 的 allowEditRange/getWorkbookLinks/insertPageBreak。
  */
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -36,11 +35,11 @@ export const allowEditRangeHandler: ToolHandler = async (args: Record<string, un
     const response = await wpsClient.executeMethod<{ title: string; range: string }>(
       'allowEditRange', { range, title, password, sheet }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置允许编辑区域失败: ${response.error}` }], error: response.error };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `允许编辑区域已设置: ${response.data?.title} (${response.data?.range})` }] };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `设置允许编辑区域失败: ${response.error}` }], error: response.error };
+    return { id: '', success: true, content: [{ type: 'text', text: `允许编辑区域已设置: ${response.data?.title} (${response.data?.range})` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置允许编辑区域出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置允许编辑区域出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -56,12 +55,12 @@ export const getLinksHandler: ToolHandler = async (): Promise<ToolCallResult> =>
     const response = await wpsClient.executeMethod<{ count: number; links: string[] }>(
       'getWorkbookLinks', {}, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取外部链接失败: ${response.error}` }], error: response.error };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `读取外部链接失败: ${response.error}` }], error: response.error };
     const d = response.data || { count: 0, links: [] };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `外部链接 (${d.count}):\n${d.links.join('\n') || '无'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `外部链接 (${d.count}):\n${d.links.join('\n') || '无'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取外部链接出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `读取外部链接出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -85,11 +84,11 @@ export const insertPageBreakHandler: ToolHandler = async (args: Record<string, u
     const response = await wpsClient.executeMethod<{ row: number }>(
       'insertExcelPageBreak', { row, sheet }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入分页符失败: ${response.error}` }], error: response.error };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已在第 ${response.data?.row} 行插入分页符` }] };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `插入分页符失败: ${response.error}` }], error: response.error };
+    return { id: '', success: true, content: [{ type: 'text', text: `已在第 ${response.data?.row} 行插入分页符` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入分页符出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `插入分页符出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -110,11 +109,11 @@ export const disconnectLinkHandler: ToolHandler = async (args: Record<string, un
     const response = await wpsClient.executeMethod<{ source: string }>(
       'disconnectLink', { source }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `断开链接失败: ${response.error}` }], error: response.error };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已断开链接: ${response.data?.source}` }] };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `断开链接失败: ${response.error}` }], error: response.error };
+    return { id: '', success: true, content: [{ type: 'text', text: `已断开链接: ${response.data?.source}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `断开链接出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `断开链接出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -138,11 +137,11 @@ export const changeLinkHandler: ToolHandler = async (args: Record<string, unknow
     const response = await wpsClient.executeMethod<{ oldSource: string; newSource: string }>(
       'changeLink', { oldSource, newSource }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `更改链接失败: ${response.error}` }], error: response.error };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `链接已改到: ${response.data?.newSource}` }] };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `更改链接失败: ${response.error}` }], error: response.error };
+    return { id: '', success: true, content: [{ type: 'text', text: `链接已改到: ${response.data?.newSource}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `更改链接出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `更改链接出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -163,12 +162,12 @@ export const getChartsHandler: ToolHandler = async (args: Record<string, unknown
     const response = await wpsClient.executeMethod<{ count: number; charts: Array<Record<string, unknown>> }>(
       'listCharts', { sheet }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取图表失败: ${response.error}` }], error: response.error };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `读取图表失败: ${response.error}` }], error: response.error };
     const d = response.data || { count: 0, charts: [] };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `图表 (${d.count}):\n${JSON.stringify(d.charts, null, 2)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `图表 (${d.count}):\n${JSON.stringify(d.charts, null, 2)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `读取图表出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `读取图表出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -198,11 +197,11 @@ export const setChartAxisHandler: ToolHandler = async (args: Record<string, unkn
     const response = await wpsClient.executeMethod<{ chartIndex: number; axis: string }>(
       'setChartAxis', { chartIndex, axis, hasTitle, title, numberFormat, minimum, maximum, sheet }, WpsAppType.SPREADSHEET
     );
-    if (!response.success) return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置坐标轴失败: ${response.error}` }], error: response.error };
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `坐标轴已设置: 图表 ${response.data?.chartIndex} / ${response.data?.axis}` }] };
+    if (!response.success) return { id: '', success: false, content: [{ type: 'text', text: `设置坐标轴失败: ${response.error}` }], error: response.error };
+    return { id: '', success: true, content: [{ type: 'text', text: `坐标轴已设置: 图表 ${response.data?.chartIndex} / ${response.data?.axis}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置坐标轴出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置坐标轴出错: ${errMsg}` }], error: errMsg };
   }
 };
 

@@ -38,27 +38,42 @@ let id = 10;
 const call = (name, args) => req(id++, "tools/call", { name, arguments: args });
 const viaAction = (method, params) => call("wps_call", { tool: "wps_execute_method", args: { method, params: params || {} } });
 const raw = async (method, params) => payload(await viaAction(method, params));
-async function closeAll(method, appType) {
-  let closed = 0;
-  for (let i = 0; i < 10; i++) {
-    const res = await call("wps_call", { tool: "wps_execute_method", args: { method, params: { save: false }, appType } });
-    if (!ok(res)) break;
-    closed++;
+const listNames = async (method, key) => {
+  const p = payload(await viaAction(method, {}));
+  return p.success ? (p.data?.[key] || []).map((item) => String(item.name)) : [];
+};
+async function closeCreated(closeMethod, names) {
+  // Close newest first: after two creates the session binding is the newest one, then the older
+  // becomes unguarded once the bound one is closed. Closing in list order would hit TARGET_MISMATCH.
+  for (const name of [...names].filter(Boolean).reverse()) {
+    await viaAction(closeMethod, { name, save: false });
   }
-  return closed;
 }
 
 // --- Excel -----------------------------------------------------------------
-await closeAll("closeWorkbook", "et");
+if (rawOpen("Ket.Application", "Workbooks") !== 0) {
+  check("precondition: no user workbook is open before this destructive test", false, "raw=" + rawOpen("Ket.Application", "Workbooks"));
+  console.log("TARGET AMBIGUITY TESTS FAILED (precondition: close your own workbooks/presentations first; the test will not touch them)");
+  process.exit(1);
+}
 const one = await raw("createWorkbook", {});
 check("one workbook open", one.success === true, JSON.stringify(one).slice(0, 80));
+const createdWb1 = (await listNames("getOpenWorkbooks", "workbooks"))[0];
 const solo = await raw("getRangeData", { range: "A1" });
 check("a single workbook raises no ambiguity warning", !hasWarn(solo, /个打开的工作簿/), JSON.stringify(solo.warnings || []).slice(0, 120));
 
 const two = await raw("createWorkbook", {});
 check("second workbook open", two.success === true, JSON.stringify(two).slice(0, 80));
+const createdWb2 = (await listNames("getOpenWorkbooks", "workbooks")).find((name) => name !== createdWb1);
 // ---- 独立 oracle：前置计数经裸 COM 交叉验证 ----
-check("raw COM confirms exactly two workbooks are open", rawOpen("Ket.Application", "Workbooks") === 2, "raw=" + rawOpen("Ket.Application", "Workbooks"));
+const twoWbConfirmed = !!createdWb1 && !!createdWb2 && rawOpen("Ket.Application", "Workbooks") === 2;
+check("raw COM confirms exactly two workbooks are open and both are ours", twoWbConfirmed, "raw=" + rawOpen("Ket.Application", "Workbooks") + " ours=" + JSON.stringify([createdWb1, createdWb2]));
+if (!twoWbConfirmed) {
+  await closeCreated("closeWorkbook", [createdWb1, createdWb2]);
+  child.kill();
+  console.log("TARGET AMBIGUITY TESTS FAILED (precondition: exactly two test workbooks; no user workbook was touched)");
+  process.exit(1);
+}
 const bare = await raw("getRangeData", { range: "A1" });
 check("no sheet + two workbooks -> warning", hasWarn(bare, /个打开的工作簿/), JSON.stringify(bare.warnings || []).slice(0, 160));
 check("the warning names the drift risk and the fix", hasWarn(bare, /活动工作表/), JSON.stringify(bare.warnings || []).slice(0, 160));
@@ -75,35 +90,49 @@ check("explicit sheet silences the ambiguity warning", !hasWarn(named, /个打�
 //   ① 不指定 sheet 时落在活动簿（歧义警告已在上面断言过）；
 //   ② 转置结果**只**落在活动簿；
 //   ③ **另一个簿绝不被碰**（非破坏性 —— 这是最要紧的一条）。
-const wbCell = (idx, cell) => String(com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); [string]$w.Workbooks.Item(" + idx + ").Sheets.Item(1).Range('" + cell + "').Text")).trim();
+const psQuote = (value) => String(value).replace(/'/g, "''");
+const wbCell = (name, cell) => String(com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); [string]$w.Workbooks.Item('" + psQuote(name) + "').Sheets.Item(1).Range('" + cell + "').Text")).trim();
 // 第 1 本簿用裸 COM 写标记（不依赖 switchWorkbook 的参数名；此刻活动的是第 2 本）
-com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); $s=$w.Workbooks.Item(1).Sheets.Item(1); $s.Range('A1').Value2='BOOK1'; $s.Range('A2').Value2='seed'")
+com("$w=[Runtime.InteropServices.Marshal]::GetActiveObject('Ket.Application'); $s=$w.Workbooks.Item('" + psQuote(createdWb1) + "').Sheets.Item(1); $s.Range('A1').Value2='BOOK1'; $s.Range('A2').Value2='seed'")
 const secondMark = await raw("setRangeData", { range: "A1", data: [["BOOK2"], ["seed"]] });
 check("C7: the active (second) workbook got its marker", secondMark.success === true, JSON.stringify(secondMark).slice(0, 80));
-check("C7: the two workbooks really hold different markers", wbCell(1, "A1") === "BOOK1" && wbCell(2, "A1") === "BOOK2", JSON.stringify([wbCell(1, "A1"), wbCell(2, "A1")]));
+check("C7: the two workbooks really hold different markers", wbCell(createdWb1, "A1") === "BOOK1" && wbCell(createdWb2, "A1") === "BOOK2", JSON.stringify([wbCell(createdWb1, "A1"), wbCell(createdWb2, "A1")]));
 const tr = await raw("transpose", { sourceRange: "A1:A2", destinationCell: "C1" });
 check("C7: transpose succeeds against the active workbook", tr.success === true, JSON.stringify(tr).slice(0, 90));
-check("C7: the transposed result landed in the ACTIVE workbook", wbCell(2, "C1") === "BOOK2" && wbCell(2, "D1") === "seed", JSON.stringify([wbCell(2, "C1"), wbCell(2, "D1")]));
-check("C7: the OTHER workbook was NOT touched (non-destructive)", wbCell(1, "C1") === "" && wbCell(1, "D1") === "", JSON.stringify([wbCell(1, "C1"), wbCell(1, "D1")]));
+check("C7: the transposed result landed in the ACTIVE workbook", wbCell(createdWb2, "C1") === "BOOK2" && wbCell(createdWb2, "D1") === "seed", JSON.stringify([wbCell(createdWb2, "C1"), wbCell(createdWb2, "D1")]));
+check("C7: the OTHER workbook was NOT touched (non-destructive)", wbCell(createdWb1, "C1") === "" && wbCell(createdWb1, "D1") === "", JSON.stringify([wbCell(createdWb1, "C1"), wbCell(createdWb1, "D1")]));
 
-await closeAll("closeWorkbook", "et");
+await closeCreated("closeWorkbook", [createdWb1, createdWb2]);
 
 // --- PowerPoint ------------------------------------------------------------
-await closeAll("closePresentation", "wpp");
+if (rawOpen("Kwpp.Application", "Presentations") !== 0) {
+  check("precondition: no user presentation is open before this destructive test", false, "raw=" + rawOpen("Kwpp.Application", "Presentations"));
+  console.log("TARGET AMBIGUITY TESTS FAILED (precondition: close your own presentations first; the test will not touch them)");
+  process.exit(1);
+}
 const pOne = await raw("createPresentation", {});
 check("one presentation open", pOne.success === true, JSON.stringify(pOne).slice(0, 80));
+const createdPpt1 = (await listNames("getOpenPresentations", "presentations"))[0];
 const pSolo = await raw("getActivePresentation", {});
 check("a single presentation raises no ambiguity warning", !hasWarn(pSolo, /个打开的演示文稿/), JSON.stringify(pSolo.warnings || []).slice(0, 120));
 
 const pTwo = await raw("createPresentation", {});
 check("second presentation open", pTwo.success === true, JSON.stringify(pTwo).slice(0, 80));
-check("raw COM confirms exactly two presentations are open", rawOpen("Kwpp.Application", "Presentations") === 2, "raw=" + rawOpen("Kwpp.Application", "Presentations"));
+const createdPpt2 = (await listNames("getOpenPresentations", "presentations")).find((name) => name !== createdPpt1);
+const twoPptConfirmed = !!createdPpt1 && !!createdPpt2 && rawOpen("Kwpp.Application", "Presentations") === 2;
+check("raw COM confirms exactly two presentations are open and both are ours", twoPptConfirmed, "raw=" + rawOpen("Kwpp.Application", "Presentations") + " ours=" + JSON.stringify([createdPpt1, createdPpt2]));
+if (!twoPptConfirmed) {
+  await closeCreated("closePresentation", [createdPpt1, createdPpt2]);
+  child.kill();
+  console.log("TARGET AMBIGUITY TESTS FAILED (precondition: exactly two test presentations; no user presentation was touched)");
+  process.exit(1);
+}
 const pBare = await raw("getActivePresentation", {});
 check("no presentationName + two presentations -> warning", hasWarn(pBare, /个打开的演示文稿/), JSON.stringify(pBare.warnings || []).slice(0, 160));
 const pName = "wps-plugin-target-probe";
 const pNamed = await raw("getActivePresentation", { presentationName: pName });
 check("an explicit presentationName raises no ambiguity warning", !hasWarn(pNamed, /个打开的演示文稿/) && pNamed.success !== true, JSON.stringify(pNamed).slice(0, 100));
-await closeAll("closePresentation", "wpp");
+await closeCreated("closePresentation", [createdPpt1, createdPpt2]);
 
 child.kill();
 const failed = results.filter((r) => !r.ok).length;

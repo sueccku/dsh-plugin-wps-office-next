@@ -10,7 +10,7 @@ import path from "node:path";
 // FIXES 95（W1-4）：这个文件有 38 条裸 ok() —— "参数被接受了"不等于"效果落地了"
 // （同一个缝里已经藏过一个真 bug：Excel 的 set_border 静默空转，见 FIXES 98）。
 // 这里挑三样最能代表"写进去了没有"的，存盘后直接读 pptx 的 part 核对。
-import { zipScan } from "./lib/oracle.mjs";
+import { py, zipScan } from "./lib/oracle.mjs";
 
 const PROBE_PNG = "test/.artifacts/probe.png";
 if (!existsSync(PROBE_PNG)) writeFileSync(PROBE_PNG, Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000a49444154789c6360000002000100ffff03000006000557bfabd40000000049454e44ae426082", "hex"));
@@ -184,6 +184,24 @@ const rrApplied = ok(rrSet);
 // 文案会随平台结论更新（A5 之后就改成了「WPS 上不可用」），钉措辞的断言会假红。
 const rrReported = /未生效|不一致|短欠|不可用|无法/.test(text(rrSet));
 check("roundness either really applies, or is honestly reported as unfulfilled", rrApplied !== rrReported, "applied=" + rrApplied + " reported=" + rrReported + " | " + text(rrSet).replace(/\s+/g, " ").slice(0, 110));
+
+// ---- FIXES 134：界面比对回归（用户实际看到的 PPT 内容/段落/尺寸） ----
+// 1) title 版式传入 content 曾静默丢失：副标题仍是“单击此处添加副标题”。
+const titleContentRes = await call("wps_ppt_add_slide", { layout: "title", title: "封面内容回归", content: "SUBTITLE-CONTENT-134" });
+const titleContentIdx = await slideCount();
+check("add_slide(title) accepts content", ok(titleContentRes), text(titleContentRes).replace(/\s+/g, " ").slice(0, 90));
+// 2) 换行若原样写 LF 会变成段内软换行：三行只有第一行带项目符号。add_slide 与 set_slide_content 两条路径都要分段。
+const multiAddRes = await call("wps_ppt_add_slide", { layout: "titleContent", title: "多行正文回归", content: "POINT-A-134\nPOINT-B-134\nPOINT-C-134" });
+const multiAddIdx = await slideCount();
+check("add_slide(titleContent) accepts multiline content", ok(multiAddRes), text(multiAddRes).replace(/\s+/g, " ").slice(0, 90));
+await call("wps_ppt_add_slide", { layout: "titleContent", title: "设置正文换行回归" });
+const multiSetIdx = await slideCount();
+const multiSetRes = await call("wps_ppt_set_slide_content", { slideIndex: multiSetIdx, content: "SET-A-134\nSET-B-134" });
+check("set_slide_content accepts multiline content", ok(multiSetRes), text(multiSetRes).replace(/\s+/g, " ").slice(0, 90));
+// 3) WPS 写入 24pt 字体会把请求 56pt 高的文本框自动收缩到 36.25pt；尺寸必须保留。
+const heightBoxRes = await call("wps_ppt_add_textbox", { slideIndex: 1, left: 80, top: 460, width: 520, height: 56, text: "TEXTBOX-HEIGHT-134", fontSize: 24, fontName: "微软雅黑" });
+check("add_textbox accepts explicit height with sized font", ok(heightBoxRes), text(heightBoxRes).replace(/\s+/g, " ").slice(0, 90));
+
 // teardown
 // ---- 独立 oracle：以磁盘上的 pptx 为准 ----
 const PCF = path.resolve("test/.artifacts/ppt-contract-fixes.pptx");
@@ -194,6 +212,51 @@ const fillScan = zipScan(PCF, "28A745", "ppt/slides/");
 check("file says the shape fill really landed", !!fillScan && fillScan.count >= 1, JSON.stringify(fillScan));
 const textScan = zipScan(PCF, "标题", "ppt/slides/");
 check("file says the textbox text really landed", !!textScan && textScan.count >= 1, JSON.stringify(textScan));
+const uiFacts = py(`
+from pptx import Presentation
+prs = Presentation(${JSON.stringify(PCF)})
+def slide_facts(i):
+    out = []
+    for sh in prs.slides[i].shapes:
+        pht = None
+        if sh.is_placeholder:
+            pht = getattr(sh.placeholder_format.type, "value", int(sh.placeholder_format.type))
+        out.append({
+            "name": sh.name,
+            "ph": pht,
+            "text": sh.text_frame.text if sh.has_text_frame else "",
+            "paragraphs": [p.text for p in sh.text_frame.paragraphs] if sh.has_text_frame else [],
+            "width_pt": round(sh.width.pt, 2),
+            "height_pt": round(sh.height.pt, 2),
+        })
+    return out
+result = {
+    "title": slide_facts(${titleContentIdx - 1}),
+    "add_multi": slide_facts(${multiAddIdx - 1}),
+    "set_multi": slide_facts(${multiSetIdx - 1}),
+    "slide1": slide_facts(0),
+}
+`);
+const subtitleFact = (uiFacts?.title || []).find((s) => s.ph === 4);
+check("title-layout content lands in the subtitle placeholder", !!subtitleFact && String(subtitleFact.text).includes("SUBTITLE-CONTENT-134"), JSON.stringify(subtitleFact));
+const addBodyFact = (uiFacts?.add_multi || []).find((s) => s.ph === 2);
+check(
+  "add_slide turns each content line into its own paragraph",
+  !!addBodyFact && JSON.stringify(addBodyFact.paragraphs) === JSON.stringify(["POINT-A-134", "POINT-B-134", "POINT-C-134"]),
+  JSON.stringify(addBodyFact && addBodyFact.paragraphs)
+);
+const setBodyFact = (uiFacts?.set_multi || []).find((s) => s.ph === 2);
+check(
+  "set_slide_content turns each content line into its own paragraph",
+  !!setBodyFact && JSON.stringify(setBodyFact.paragraphs) === JSON.stringify(["SET-A-134", "SET-B-134"]),
+  JSON.stringify(setBodyFact && setBodyFact.paragraphs)
+);
+const heightFact = (uiFacts?.slide1 || []).find((s) => s.text === "TEXTBOX-HEIGHT-134");
+check(
+  "add_textbox keeps the requested 520 x 56 pt geometry with a 24pt font",
+  !!heightFact && Math.abs(heightFact.width_pt - 520) <= 0.1 && Math.abs(heightFact.height_pt - 56) <= 0.1,
+  JSON.stringify(heightFact)
+);
 
 for (const [method, appType] of [["closeWorkbook", "et"], ["closeDocument", "wps"], ["closePresentation", "wpp"]]) {
   for (let i = 0; i < 6; i++) {

@@ -189,8 +189,8 @@ check(
 // --- 5. the shipped one-liner must satisfy the "no bare node" contract too ---
 check("package.json still points dsh at the patch", (() => {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-  return !!(pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch) && pkg.files.includes("scripts");
-})(), "the patch reads scripts/lib/mcp-node.mjs, so scripts/ must ship");
+  return !!(pkg.dsh && pkg.dsh.bundle && pkg.dsh.bundle.patch) && pkg.files.includes("scripts/lib/mcp-node.mjs");
+})(), "the patch reads scripts/lib/mcp-node.mjs, so that file must ship (not the whole scripts/ directory)");
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(failed === 0 ? "MCP NODE TESTS OK (" + results.length + ")" : "MCP NODE TESTS FAILED (" + failed + "/" + results.length + ")");

@@ -23,6 +23,9 @@ export interface ToolAnnotations {
  */
 const DESTRUCTIVE_FACADES = new Set(['wps_call', 'wps_batch', 'wps_execute_method']);
 
+/** Write-effect tools that only append/add a new entity and do not overwrite existing content. */
+const ADDITIVE_WRITE_TOOL = /(?:^|_)(add|append|insert|create|duplicate)_/;
+
 export function annotationsFor(effect: OperationEffect, toolName?: string): ToolAnnotations {
   // Generic dispatchers can reach delete actions even though their own topology
   // effect is "write"; do not advertise them as non-destructive.
@@ -30,5 +33,14 @@ export function annotationsFor(effect: OperationEffect, toolName?: string): Tool
   const readOnly = effect === 'read';
   if (readOnly) return { readOnlyHint: true, destructiveHint: false };
   if (effect === 'delete') return { destructiveHint: true };
+  // DSH ignores annotations today, but external MCP clients use them for confirmation. Do not call
+  // a tool that overwrites existing content "additive": writes are destructive unless the action
+  // is add/insert/append/create/duplicate. close_* discards or replaces a document and is
+  // destructive; other lifecycle/export actions create/target a file and are additive.
+  if (effect === 'write') {
+    if (toolName && ADDITIVE_WRITE_TOOL.test(toolName)) return { destructiveHint: false };
+    return { destructiveHint: true };
+  }
+  if (effect === 'lifecycle' && toolName && /(?:^|_)close_/.test(toolName)) return { destructiveHint: true };
   return { destructiveHint: false };
 }

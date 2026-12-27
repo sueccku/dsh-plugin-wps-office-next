@@ -26,9 +26,9 @@ import {
 import { createChildLogger } from '../utils/logger';
 import { runWithWarningCollector } from '../utils/tool-warnings';
 import { FaultInjector, injectedShortfallText, injectedTimeoutText } from '../utils/fault-inject';
-import { closestParamName, findArgumentProblem } from './arg-shape';
+import { applySchemaDefaults, closestParamName, findArgumentProblem } from './arg-shape';
 import { checkCapability } from './capability';
-import { errorCodeFor, errorCodeForError, resultErrorCode } from './result-envelope';
+import { errorCodeFor, errorCodeForError, resultErrorCode, exposeErrorCodeInContent } from './result-envelope';
 import {
   ToolNotFoundError,
   ToolExecutionError,
@@ -308,29 +308,30 @@ export class ToolRegistry {
    * 这是核心方法，处理Tool调用请求
    */
   async callTool(request: ToolCallRequest): Promise<ToolCallResult> {
-    const { id, name, arguments: args } = request;
+    const { id, name, arguments: rawArgs } = request;
     const startTime = Date.now();
 
-    logger.debug(`Calling tool: ${name}`, { id, args });
+    logger.debug(`Calling tool: ${name}`, { id, args: rawArgs });
 
     // 检查Tool是否存在
     const tool = this.tools.get(name);
     if (!tool) {
       throw new ToolNotFoundError(name);
     }
+    const args = applySchemaDefaults(tool.definition.inputSchema, rawArgs || {});
 
     // 能力边界：只读模式/逃生舱禁用时，在参数校验与 handler 之前统一裁决。
     // 拒绝是正常 ToolCallResult（isError:true），带稳定 errorCode；文案含模式/工具/下一步。
     const capability = checkCapability(name, args);
     if (!capability.allowed) {
       logger.warn(`Tool call denied by capability policy: ${name}`, { id, code: capability.code });
-      return {
+      return exposeErrorCodeInContent({
         id,
         success: false,
         content: [{ type: 'text', text: capability.message }],
         error: capability.message,
         errorCode: capability.code,
-      };
+      }, capability.code);
     }
 
     try {
@@ -351,7 +352,7 @@ export class ToolRegistry {
         };
         const injected = this.applyShortfalls(partialResult, [injectedShortfallText(label)], name);
         logger.info(`Fault injected (shortfall): ${name}`, { id });
-        return { ...injected, id };
+        return exposeErrorCodeInContent({ ...injected, id }, injected.errorCode);
       }
 
       // 执行handler，同时收集桥侧留下的 warnings / shortfalls
@@ -363,19 +364,22 @@ export class ToolRegistry {
       if (warnings.length) finalResult = { ...finalResult, warnings: [...warnings] };
       // 失败结果统一补稳定错误码（显式 errorCode 优先；shortfall 归 SHORTFALL；其余按文案映射）。
       if (!finalResult.success) finalResult = { ...finalResult, errorCode: resultErrorCode(finalResult) };
+      // DSH gives the model only content, so the code must also be visible there (JSON gets fields,
+      // plain text gets a first line). Do it after the shortfall/warning annotations are attached.
+      if (!finalResult.success) finalResult = exposeErrorCodeInContent(finalResult);
 
       if (fault === 'timeout') {
         // 动作已经执行完（可能已落盘），但调用方只看到"状态未知"—— 模型必须自己核对再决定是否重试。
         const label = typeof args?.tool === 'string' ? args.tool : name;
         const message = injectedTimeoutText(label);
         logger.info(`Fault injected (timeout after execution): ${name}`, { id });
-        return {
+        return exposeErrorCodeInContent({
           id,
           success: false,
           content: [{ type: 'text', text: message }],
           error: message,
           errorCode: errorCodeFor(message),
-        };
+        });
       }
 
       const duration = Date.now() - startTime;
@@ -390,13 +394,13 @@ export class ToolRegistry {
 
       if (error instanceof McpError) {
         logger.error(`Tool execution failed: ${name}`, error, { id, duration });
-        return {
+        return exposeErrorCodeInContent({
           id,
           success: false,
           content: [{ type: 'text', text: error.message }],
           error: error.message,
           errorCode: errorCodeForError(error),
-        };
+        });
       }
 
       const execError = new ToolExecutionError(
@@ -406,13 +410,13 @@ export class ToolRegistry {
 
       logger.error(`Tool execution failed: ${name}`, execError, { id, duration });
 
-      return {
+      return exposeErrorCodeInContent({
         id,
         success: false,
         content: [{ type: 'text', text: execError.message }],
         error: execError.message,
         errorCode: errorCodeForError(execError),
-      };
+      });
     }
   }
 
@@ -508,6 +512,14 @@ export class ToolRegistry {
       );
     }
 
+    if (problem.kind === 'value') {
+      throw new InvalidParamsError(
+        `参数 ${problem.path} 的值无效：收到 ${problem.actual}${problem.expected ? '，应为 ' + problem.expected : ''}` +
+        `（动作：${definition.name}）下一步：按允许值/范围修正后重试；本次未执行任何操作。`,
+        { toolName: definition.name, param: problem.path }
+      );
+    }
+
     throw new InvalidParamsError(
       `参数 ${problem.path} 的形状不对：需要 ${problem.expected}，实际收到 ${problem.actual}`,
       { toolName: definition.name, param: problem.path, expected: problem.expected, actual: problem.actual }
@@ -547,31 +559,5 @@ export class ToolRegistry {
 
 // 导出单例
 export const toolRegistry = ToolRegistry.getInstance();
-
-/**
- * 装饰器：注册Tool
- * 用法：@RegisterTool(definition)
- */
-export function RegisterTool(definition: ToolDefinition) {
-  return function (
-    _target: unknown,
-    _propertyKey: string,
-    descriptor: PropertyDescriptor
-  ): PropertyDescriptor {
-    const originalMethod = descriptor.value as ToolHandler;
-    toolRegistry.register(definition, originalMethod);
-    return descriptor;
-  };
-}
-
-/**
- * 快捷注册函数
- */
-export const registerTool = (
-  definition: ToolDefinition,
-  handler: ToolHandler
-): void => {
-  toolRegistry.register(definition, handler);
-};
 
 export default ToolRegistry;

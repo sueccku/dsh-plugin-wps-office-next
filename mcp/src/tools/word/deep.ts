@@ -5,7 +5,6 @@
  *      实测缺口：水印（表头 Shapes 全不支持）与文档属性（集合是坏壳）在 WPS 里做不到，见 docs/FIXES.md。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -20,7 +19,7 @@ import { WpsAppType } from '../../types/wps';
 const tableParam = { type: 'number' as const, description: '第几张表（从 1 开始）；不填则用第 1 张' };
 
 function deepFail(prefix: string, error?: string): ToolCallResult {
-  return { id: uuidv4(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+  return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 
 /** 书签 */
@@ -40,9 +39,9 @@ export const getBookmarksHandler: ToolHandler = async (_args: Record<string, unk
     );
     if (!response.success) return deepFail('读取书签失败', response.error);
     const bookmarks = response.data?.bookmarks || [];
-    if (!bookmarks.length) return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个文档里没有书签。' }] };
+    if (!bookmarks.length) return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有书签。' }] };
     const lines = bookmarks.map((b) => '  ' + (b.name || '?') + '（位置 ' + String(b.start) + '-' + String(b.end) + '）');
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '书签（' + bookmarks.length + ' 个）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '书签（' + bookmarks.length + ' 个）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('读取书签出错', errMsg);
@@ -66,13 +65,13 @@ export const getCommentsHandler: ToolHandler = async (_args: Record<string, unkn
     );
     if (!response.success) return deepFail('读取批注失败', response.error);
     const comments = response.data?.comments || [];
-    if (!comments.length) return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个文档里没有批注。' }] };
+    if (!comments.length) return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有批注。' }] };
     const lines = comments.map((c) => {
       const text = String(c.text || '').replace(/[\r\n\x07]+/g, ' ').trim();
       const who = c.author ? '（' + c.author + (c.date ? ' ' + c.date : '') + '）' : '';
       return '  ' + String(c.index) + '. ' + text + who;
     });
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '批注（' + comments.length + ' 条）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '批注（' + comments.length + ' 条）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('读取批注出错', errMsg);
@@ -100,7 +99,7 @@ export const getDocumentStatsHandler: ToolHandler = async (_args: Record<string,
     lines.push('  页数 ' + String(d.pages) + '；字数 ' + String(d.words) + '；字符数 ' + String(d.characters));
     lines.push('  段落 ' + String(d.paragraphs) + '；行数 ' + String(d.lines));
     if (d.path) lines.push('  路径: ' + d.path);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('读取文档统计出错', errMsg);
@@ -130,7 +129,7 @@ export const insertHyperlinkHandler: ToolHandler = async (args: Record<string, u
       WpsAppType.WRITER
     );
     if (!response.success) return deepFail('插入超链接失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已插入超链接：' + (response.data?.text || '') + ' → ' + (response.data?.url || String(args.url)) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已插入超链接：' + (response.data?.text || '') + ' → ' + (response.data?.url || String(args.url)) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('插入超链接出错', errMsg);
@@ -153,9 +152,9 @@ export const getTablesHandler: ToolHandler = async (_args: Record<string, unknow
     );
     if (!response.success) return deepFail('读取表格失败', response.error);
     const tables = response.data?.tables || [];
-    if (!tables.length) return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个文档里没有表格。' }] };
+    if (!tables.length) return { id: '', success: true, content: [{ type: 'text', text: '这个文档里没有表格。' }] };
     const lines = tables.map((t) => '  ' + String(t.index) + '. ' + String(t.rows) + ' 行 x ' + String(t.columns) + ' 列' + (t.style ? '，样式 ' + t.style : '') + (t.text ? '\n     ' + t.text.replace(/[\r\n\x07]+/g, ' / ') : ''));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表格（' + tables.length + ' 张）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表格（' + tables.length + ' 张）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('读取表格出错', errMsg);
@@ -181,7 +180,7 @@ export const getTableDataHandler: ToolHandler = async (args: Record<string, unkn
     const d = response.data || {};
     const rows = d.data || [];
     const lines = rows.map((row, i) => '  第' + (i + 1) + '行: ' + row.join(' | '));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + '（' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列）:\n' + lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + '（' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列）:\n' + lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('读取表格数据出错', errMsg);
@@ -214,7 +213,7 @@ export const setTableCellHandler: ToolHandler = async (args: Record<string, unkn
     );
     if (!response.success) return deepFail('写入单元格失败', response.error);
     const d = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 第 ' + String(d.row) + ' 行第 ' + String(d.column) + ' 列已写入: ' + String(d.text) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 第 ' + String(d.row) + ' 行第 ' + String(d.column) + ' 列已写入: ' + String(d.text) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('写入单元格出错', errMsg);
@@ -248,7 +247,7 @@ export const addTableLinesHandler: ToolHandler = async (args: Record<string, unk
     if (!response.success) return deepFail('增加行列失败', response.error);
     const d = response.data || {};
     const what = d.kind === 'column' ? '列' : '行';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已增加 ' + String(d.added) + ' ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已增加 ' + String(d.added) + ' ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('增加行列出错', errMsg);
@@ -280,7 +279,7 @@ export const deleteTableLineHandler: ToolHandler = async (args: Record<string, u
     if (!response.success) return deepFail('删除行列失败', response.error);
     const d = response.data || {};
     const what = d.kind === 'column' ? '列' : '行';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已删除 1 ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + impactText(d.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表 ' + String(d.table) + ' 已删除 1 ' + what + '，现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + impactText(d.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('删除行列出错', errMsg);
@@ -314,7 +313,7 @@ export const mergeTableCellsHandler: ToolHandler = async (args: Record<string, u
     );
     if (!response.success) return deepFail('合并单元格失败', response.error);
     const d = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (d.message || '已合并单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (d.message || '已合并单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('合并单元格出错', errMsg);
@@ -348,7 +347,7 @@ export const splitTableCellHandler: ToolHandler = async (args: Record<string, un
     );
     if (!response.success) return deepFail('拆分单元格失败', response.error);
     const d = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: (d.message || '已拆分单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: (d.message || '已拆分单元格') + '；表 ' + String(d.table) + ' 现在 ' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('拆分单元格出错', errMsg);
@@ -389,7 +388,7 @@ export const setTableFormatHandler: ToolHandler = async (args: Record<string, un
     const applied = d.applied || [];
     const head = applied.length ? '表 ' + String(d.table) + ' 已更新（' + applied.join(', ') + '）' : '表 ' + String(d.table) + ' 没有变化';
     const repeat = d.headerRepeat ? '；表头行跨页重复已开' : '';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: head + '；' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + repeat }] };
+    return { id: '', success: true, content: [{ type: 'text', text: head + '；' + String(d.rows) + ' 行 x ' + String(d.columns) + ' 列' + repeat }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('设置表格外观出错', errMsg);
@@ -418,7 +417,7 @@ export const convertTableToTextHandler: ToolHandler = async (args: Record<string
       WpsAppType.WRITER
     );
     if (!response.success) return deepFail('表格转文本失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表格已转成文本；文档里还剩 ' + String(response.data?.tablesRemaining ?? 0) + ' 张表' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表格已转成文本；文档里还剩 ' + String(response.data?.tablesRemaining ?? 0) + ' 张表' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return deepFail('表格转文本出错', errMsg);

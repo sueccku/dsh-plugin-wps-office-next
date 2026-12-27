@@ -16,7 +16,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.backgroundTools = exports.setSlideFooterHandler = exports.setSlideFooterDefinition = exports.setShapeZOrderHandler = exports.setShapeZOrderDefinition = exports.duplicateShapeHandler = exports.duplicateShapeDefinition = exports.setBackgroundImageHandler = exports.setBackgroundImageDefinition = exports.setBackgroundColorHandler = exports.setBackgroundColorDefinition = exports.setSlideBackgroundHandler = exports.setSlideBackgroundDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -71,7 +70,7 @@ const setSlideBackgroundHandler = async (args) => {
                 pattern: '图案',
             };
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -83,7 +82,7 @@ const setSlideBackgroundHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置幻灯片背景失败: ${response.error}` }],
                 error: response.error,
@@ -93,7 +92,7 @@ const setSlideBackgroundHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置幻灯片背景出错: ${errMsg}` }],
             error: errMsg,
@@ -149,7 +148,7 @@ const setBackgroundColorHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setBackgroundColor', params, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -161,7 +160,7 @@ const setBackgroundColorHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置背景颜色失败: ${response.error}` }],
                 error: response.error,
@@ -171,7 +170,7 @@ const setBackgroundColorHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置背景颜色出错: ${errMsg}` }],
             error: errMsg,
@@ -214,7 +213,7 @@ const setBackgroundImageHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('setBackgroundImage', { slideIndex, imagePath }, wps_1.WpsAppType.PRESENTATION);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -226,7 +225,7 @@ const setBackgroundImageHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置背景图片失败: ${response.error}` }],
                 error: response.error,
@@ -236,7 +235,7 @@ const setBackgroundImageHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置背景图片出错: ${errMsg}` }],
             error: errMsg,
@@ -284,14 +283,14 @@ const duplicateShapeHandler = async (args) => {
                 text += `\n新形状索引: ${response.data.newShapeIndex}`;
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `复制形状失败: ${response.error}` }],
                 error: response.error,
@@ -301,7 +300,7 @@ const duplicateShapeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `复制形状出错: ${errMsg}` }],
             error: errMsg,
@@ -360,7 +359,7 @@ const setShapeZOrderHandler = async (args) => {
                 backward: '下移一层',
             };
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -372,7 +371,7 @@ const setShapeZOrderHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `调整形状层级失败: ${response.error}` }],
                 error: response.error,
@@ -382,7 +381,7 @@ const setShapeZOrderHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `调整形状层级出错: ${errMsg}` }],
             error: errMsg,
@@ -418,18 +417,18 @@ const setSlideFooterHandler = async (args) => {
             showFooter: args.showFooter, showDate: args.showDate, dateFormat: args.dateFormat, autoUpdate: args.autoUpdate,
         }, wps_1.WpsAppType.PRESENTATION);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置页脚失败: ' + response.error }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: '设置页脚失败: ' + response.error }], error: response.error };
         }
         const d = response.data || {};
         const applied = d.applied || [];
         const lines = ['页脚已更新（' + applied.join(', ') + '）'];
         lines.push('  页脚: ' + (d.footerVisible ? '显示' : '隐藏') + '；文字: ' + (d.footerText ? d.footerText : '(空)'));
         lines.push('  幻灯片编号: ' + (d.slideNumberVisible ? '显示' : '隐藏') + '；日期: ' + (d.dateVisible ? '显示' : '隐藏'));
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+        return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '设置页脚出错: ' + errMsg }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: '设置页脚出错: ' + errMsg }], error: errMsg };
     }
 };
 exports.setSlideFooterHandler = setSlideFooterHandler;

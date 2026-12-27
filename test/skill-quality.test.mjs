@@ -324,7 +324,13 @@ function fencedExamples(raw) {
     }
     if (!fence) continue;
     const m = /^\s*(?:>\s*)?(wps_[a-z0-9_]+)\s*\{/.exec(lines[i]);
-    if (!m) continue;
+    if (!m) {
+      // No-brace calls (e.g. `wps_ppt_create_presentation   # comment`) used to be invisible to
+      // this gate, so hidden tools slipped through as direct commands. Collect them too.
+      const bare = /^\s*(?:>\s*)?(wps_[a-z0-9_]+)\s*(?:#.*)?$/.exec(lines[i]);
+      if (bare) out.push({ tool: bare[1], text: '{}', line: i + 1 });
+      continue;
+    }
     let text = lines[i].slice(m[0].length - 1);
     let j = i;
     for (let guard = 0; guard < 60 && braceBalanceFenced(text) > 0; guard++) {
@@ -520,17 +526,15 @@ for (const file of mdFiles) {
 // ---- 6b) 过期 playbook 已下架归档 -----------------------------------------------------------
 const OLD_PLAYBOOK = 'skills/wps-office-next/recipes/scenario-playbook.md';
 const ARCHIVED_PLAYBOOK = 'docs/archive/scenario-playbook.md';
-const stub = existsSync(OLD_PLAYBOOK) ? read(OLD_PLAYBOOK) : '';
 const archived = existsSync(ARCHIVED_PLAYBOOK) ? read(ARCHIVED_PLAYBOOK) : '';
 const archivedBytes = existsSync(ARCHIVED_PLAYBOOK) ? statSync(ARCHIVED_PLAYBOOK).size : 0;
-check('retired playbook stub exists', existsSync(OLD_PLAYBOOK), OLD_PLAYBOOK);
-check('retired playbook stub is short and points to archive', stub.length > 300 && stub.length <= 1500 && stub.includes('docs/archive/scenario-playbook.md') && /历史.*归档|已下架/.test(stub) && stub.includes('wps_help'), stub.length + ' B');
+check('retired playbook stub is removed from the shipped skills', !existsSync(OLD_PLAYBOOK), OLD_PLAYBOOK);
 check('playbook archive exists and is marked historical', archivedBytes > 10000 && archived.includes('历史归档') && archived.includes('勿作为工具能力依据'), archivedBytes + ' bytes');
 check('playbook archive keeps the original body', archived.includes('# 80 场景任务配方') && archived.includes('## Excel（E1–E8、XL1–XL20）') && archived.includes('## 通用收尾（每个场景都做）'), '');
-const oldPlaybookRefs = mdFiles.filter((f) => f.replace(/\\/g, '/') !== OLD_PLAYBOOK && read(f).includes('recipes/scenario-playbook.md'));
-check('no skill doc still routes to the retired playbook path', oldPlaybookRefs.length === 0, oldPlaybookRefs.join(', ') || 'clean');
+const oldPlaybookRefs = mdFiles.filter((f) => /recipes\/scenario-playbook\.md|docs\/archive\/scenario-playbook\.md/.test(read(f)));
+check('no skill doc still routes to the retired playbook or a repo-only archive path', oldPlaybookRefs.length === 0, oldPlaybookRefs.join(', ') || 'clean');
 const officeSkill = read('skills/wps-office-next/SKILL.md');
-check('office-next SKILL no longer advertises 80 live recipes', !officeSkill.includes('80 个真实任务配方') && officeSkill.includes('docs/archive/scenario-playbook.md'), '');
+check('office-next SKILL no longer advertises 80 live recipes or links outside the npm package', !officeSkill.includes('80 个真实任务配方') && !officeSkill.includes('docs/archive/scenario-playbook.md'), '');
 
 // ---- 7) 生成器 --check 只读且幂等 ---------------------------------------------------------
 const snapshot = new Map(allSkillFiles.filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(f)]));

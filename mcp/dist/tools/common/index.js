@@ -10,7 +10,7 @@
  * 主要包括文档转换、格式互转等跨应用功能
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.setSelectedTextHandler = exports.setSelectedTextDefinition = exports.getSelectedTextHandler = exports.getSelectedTextDefinition = exports.getAppInfoHandler = exports.getAppInfoDefinition = exports.wireCheckHandler = exports.wireCheckDefinition = exports.pingHandler = exports.pingDefinition = exports.saveAsHandler = exports.saveAsDefinition = exports.saveHandler = exports.saveDefinition = exports.getFormatCode = exports.getAppTypeByExtension = exports.convertFormatHandler = exports.convertFormatDefinition = exports.convertToPdfHandler = exports.convertToPdfDefinition = exports.generalTools = exports.convertTools = exports.commonTools = void 0;
+exports.setSelectedTextHandler = exports.setSelectedTextDefinition = exports.getSelectedTextHandler = exports.getSelectedTextDefinition = exports.getAppInfoHandler = exports.getAppInfoDefinition = exports.wireCheckHandler = exports.wireCheckDefinition = exports.pingHandler = exports.pingDefinition = exports.saveAsHandler = exports.saveAsDefinition = exports.saveHandler = exports.saveDefinition = exports.convertFormatHandler = exports.convertFormatDefinition = exports.convertToPdfHandler = exports.convertToPdfDefinition = exports.generalTools = exports.convertTools = exports.commonTools = void 0;
 const convert_1 = require("./convert");
 const general_1 = require("./general");
 /**
@@ -39,8 +39,6 @@ Object.defineProperty(exports, "convertToPdfDefinition", { enumerable: true, get
 Object.defineProperty(exports, "convertToPdfHandler", { enumerable: true, get: function () { return convert_3.convertToPdfHandler; } });
 Object.defineProperty(exports, "convertFormatDefinition", { enumerable: true, get: function () { return convert_3.convertFormatDefinition; } });
 Object.defineProperty(exports, "convertFormatHandler", { enumerable: true, get: function () { return convert_3.convertFormatHandler; } });
-Object.defineProperty(exports, "getAppTypeByExtension", { enumerable: true, get: function () { return convert_3.getAppTypeByExtension; } });
-Object.defineProperty(exports, "getFormatCode", { enumerable: true, get: function () { return convert_3.getFormatCode; } });
 // 导出通用操作工具的定义和处理器
 var general_3 = require("./general");
 Object.defineProperty(exports, "saveDefinition", { enumerable: true, get: function () { return general_3.saveDefinition; } });

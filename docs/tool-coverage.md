@@ -7,7 +7,7 @@
 
 ## 汇总
 
-| 应用 | 工具数 | 有专门测试 | 仅矩阵 ok/error | 仅矩阵 any | 广告面 |
+| 应用 | 工具数 | 非矩阵测试提及* | 仅矩阵 ok/error | 仅矩阵 any | 广告面 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Excel | 132 | 132 | 0 | 0 | 47 |
 | Word | 75 | 75 | 0 | 0 | 30 |
@@ -25,16 +25,16 @@
 | 工具 | 应用 | 桥 action | 广告 | 测试层级 | 名字出现过的文件 |
 | --- | --- | --- | :---: | --- | --- |
 | `wps_batch` | 其他 | — | ✅ | bespoke | arg-shape-guard.test.mjs, contract-drift.test.mjs, error-contract.test.mjs, +7 |
-| `wps_call` | 其他 | — | ✅ | bespoke | advertised-surface.test.mjs, cell-format.test.mjs, close-safety.test.mjs, +40 |
-| `wps_common_get_app_info` | 通用 | `getAppInfo` |  | bespoke | runtime-contract.test.mjs, word-common-coverage.test.mjs |
+| `wps_call` | 其他 | — | ✅ | bespoke | advertised-surface.test.mjs, cell-format.test.mjs, close-safety.test.mjs, +42 |
+| `wps_common_get_app_info` | 通用 | `getAppInfo` |  | bespoke | review-live-lifecycle.test.mjs, runtime-contract.test.mjs, word-common-coverage.test.mjs |
 | `wps_common_get_selected_text` | 通用 | `getSelectedText` |  | bespoke | word-common-coverage.test.mjs |
-| `wps_common_ping` | 通用 | `ping` |  | bespoke | error-contract.test.mjs, open-safety.test.mjs |
-| `wps_common_save` | 通用 | `save` | ✅ | bespoke | arg-shape-guard.test.mjs, cell-format.test.mjs, eval-smoke-static.test.mjs, +29 |
-| `wps_common_save_as` | 通用 | `saveAs` | ✅ | bespoke | arg-shape-guard.test.mjs, cell-format.test.mjs, eval-smoke-static.test.mjs, +29 |
+| `wps_common_ping` | 通用 | `ping` |  | bespoke | error-contract.test.mjs, open-safety.test.mjs, review-fixes-static.test.mjs |
+| `wps_common_save` | 通用 | `save` | ✅ | bespoke | arg-shape-guard.test.mjs, cell-format.test.mjs, eval-smoke-static.test.mjs, +30 |
+| `wps_common_save_as` | 通用 | `saveAs` | ✅ | bespoke | arg-shape-guard.test.mjs, cell-format.test.mjs, eval-smoke-static.test.mjs, +30 |
 | `wps_common_set_selected_text` | 通用 | `setSelectedText` |  | bespoke | word-common-coverage.test.mjs |
 | `wps_common_wire_check` | 通用 | `wireCheck` |  | bespoke | word-common-coverage.test.mjs |
 | `wps_convert_format` | 转换 | `convertFormat` | ✅ | bespoke | tool-schema-fixes.test.mjs, word-common-coverage.test.mjs |
-| `wps_convert_to_pdf` | 转换 | `convertToPDF` | ✅ | bespoke | arg-shape-guard.test.mjs, arg-shape-nested.test.mjs, file-ops.test.mjs, +3 |
+| `wps_convert_to_pdf` | 转换 | `convertToPDF` | ✅ | bespoke | arg-shape-guard.test.mjs, arg-shape-nested.test.mjs, file-ops.test.mjs, +4 |
 | `wps_excel_add_comment` | Excel | `addCellComment` |  | bespoke | destructive-guard.test.mjs, excel-contract-fixes.test.mjs |
 | `wps_excel_add_icon_set` | Excel | `addIconSet` |  | bespoke | p1-surface.test.mjs |
 | `wps_excel_add_list_row` | Excel | `addListRow` | ✅ | bespoke | excel-list-object.test.mjs |
@@ -55,7 +55,7 @@
 | `wps_excel_clear_pivot_table` | Excel | `clearPivotTable` | ✅ | bespoke | excel-advanced.test.mjs |
 | `wps_excel_clear_range` | Excel | `clearRange` | ✅ | bespoke | advertised-surface.test.mjs, destructive-guard.test.mjs |
 | `wps_excel_clear_sparkline` | Excel | `clearSparkline` |  | bespoke | destructive-guard.test.mjs, excel-advanced.test.mjs |
-| `wps_excel_close_workbook` | Excel | `closeWorkbook` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +16 |
+| `wps_excel_close_workbook` | Excel | `closeWorkbook` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +18 |
 | `wps_excel_consolidate` | Excel | `consolidate` |  | bespoke | excel-missing-halves-2.test.mjs |
 | `wps_excel_copy_format` | Excel | `copyFormat` | ✅ | bespoke | excel-missing-halves-2.test.mjs |
 | `wps_excel_copy_range` | Excel | `copyRange` | ✅ | bespoke | advertised-surface.test.mjs, excel-contract-fixes.test.mjs |
@@ -64,14 +64,14 @@
 | `wps_excel_create_list_object` | Excel | `createListObject` | ✅ | bespoke | destructive-guard.test.mjs, excel-list-object.test.mjs |
 | `wps_excel_create_pivot_table` | Excel | `createPivotTable` | ✅ | bespoke | excel-advanced.test.mjs, excel-coverage.test.mjs |
 | `wps_excel_create_sheet` | Excel | `createSheet` | ✅ | bespoke | destructive-guard.test.mjs, excel-missing-halves-2.test.mjs, excel-page-setup.test.mjs, +2 |
-| `wps_excel_create_workbook` | Excel | `createWorkbook` |  | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +16 |
+| `wps_excel_create_workbook` | Excel | `createWorkbook` |  | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +17 |
 | `wps_excel_delete_cell_comment` | Excel | `deleteCellComment` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_delete_chart` | Excel | `deleteChart` |  | bespoke | destructive-guard.test.mjs, excel-advanced.test.mjs |
 | `wps_excel_delete_columns` | Excel | `deleteColumns` |  | bespoke | excel-coverage.test.mjs, honest-reporting.test.mjs, merged-tools.test.mjs |
 | `wps_excel_delete_list_row` | Excel | `deleteListRow` |  | bespoke | destructive-guard.test.mjs, excel-list-object.test.mjs |
 | `wps_excel_delete_named_range` | Excel | `deleteNamedRange` |  | bespoke | excel-missing-halves.test.mjs |
 | `wps_excel_delete_rows` | Excel | `deleteRows` | ✅ | bespoke | advertised-surface.test.mjs, destructive-guard.test.mjs, merged-tools.test.mjs, +3 |
-| `wps_excel_delete_sheet` | Excel | `deleteSheet` |  | bespoke | destructive-guard.test.mjs, sheet-ops.test.mjs |
+| `wps_excel_delete_sheet` | Excel | `deleteSheet` |  | bespoke | destructive-guard.test.mjs, review-fixes-static.test.mjs, sheet-ops.test.mjs |
 | `wps_excel_diagnose_formula` | Excel | `diagnoseFormula` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_disconnect_link` | Excel | `disconnectLink` |  | bespoke | p1-surface.test.mjs |
 | `wps_excel_evaluate_formula` | Excel | `evaluateFormula` | ✅ | bespoke | advertised-surface.test.mjs, contract-gaps.test.mjs, excel-coverage.test.mjs |
@@ -113,11 +113,11 @@
 | `wps_excel_lock_cells` | Excel | `lockCells` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_merge_cells` | Excel | `mergeCells` |  | bespoke | advertised-surface.test.mjs, excel-coverage.test.mjs |
 | `wps_excel_move_sheet` | Excel | `moveSheet` |  | bespoke | sheet-ops.test.mjs |
-| `wps_excel_open_workbook` | Excel | `openWorkbook` | ✅ | bespoke | encrypted-preflight.test.mjs, file-ops.test.mjs, open-safety.test.mjs, +3 |
+| `wps_excel_open_workbook` | Excel | `openWorkbook` | ✅ | bespoke | encrypted-preflight.test.mjs, file-ops.test.mjs, open-safety.test.mjs, +4 |
 | `wps_excel_paste_range` | Excel | `pasteRange` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_protect_sheet` | Excel | `protectSheet` |  | bespoke | excel-contract-fixes.test.mjs, excel-coverage.test.mjs, honest-reporting.test.mjs |
 | `wps_excel_protect_workbook` | Excel | `protectWorkbook` |  | bespoke | excel-contract-fixes.test.mjs |
-| `wps_excel_read_range` | Excel | `getRangeData` | ✅ | bespoke | advertised-surface.test.mjs, arg-shape-guard.test.mjs, close-safety.test.mjs, +14 |
+| `wps_excel_read_range` | Excel | `getRangeData` | ✅ | bespoke | advertised-surface.test.mjs, arg-shape-guard.test.mjs, close-safety.test.mjs, +15 |
 | `wps_excel_refresh_all_data` | Excel | `refreshAllData` |  | bespoke | excel-advanced.test.mjs |
 | `wps_excel_refresh_links` | Excel | `refreshLinks` |  | bespoke | excel-missing-halves-2.test.mjs, honest-reporting.test.mjs |
 | `wps_excel_refresh_pivot_tables` | Excel | `refreshPivotTables` |  | bespoke | excel-advanced.test.mjs |
@@ -129,7 +129,7 @@
 | `wps_excel_resize_list_object` | Excel | `resizeListObject` |  | bespoke | excel-list-object.test.mjs |
 | `wps_excel_set_array_formula` | Excel | `setArrayFormula` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_set_border` | Excel | `setBorder` |  | bespoke | excel-contract-fixes.test.mjs |
-| `wps_excel_set_cell_format` | Excel | `setCellFormat` | ✅ | bespoke | cell-format.test.mjs, destructive-guard.test.mjs, excel-missing-halves-2.test.mjs, +1 |
+| `wps_excel_set_cell_format` | Excel | `setCellFormat` | ✅ | bespoke | cell-format.test.mjs, destructive-guard.test.mjs, excel-missing-halves-2.test.mjs, +2 |
 | `wps_excel_set_cell_style` | Excel | `setCellStyle` |  | bespoke | excel-contract-fixes.test.mjs |
 | `wps_excel_set_cell_value` | Excel | `setCellValue` |  | bespoke | arg-shape-guard.test.mjs, excel-coverage.test.mjs |
 | `wps_excel_set_chart_axis` | Excel | `setChartAxis` |  | bespoke | p1-surface.test.mjs |
@@ -166,23 +166,23 @@
 | `wps_excel_update_chart` | Excel | `updateChart` |  | bespoke | excel-coverage.test.mjs |
 | `wps_excel_update_list_object` | Excel | `updateListObject` |  | bespoke | excel-list-object.test.mjs |
 | `wps_excel_update_pivot_table` | Excel | `updatePivotTable` |  | bespoke | excel-coverage.test.mjs |
-| `wps_excel_write_range` | Excel | `setRangeData` | ✅ | bespoke | advertised-surface.test.mjs, arg-shape-guard.test.mjs, cell-format.test.mjs, +22 |
-| `wps_execute_method` | 逃生舱 | — |  | bespoke | cell-format.test.mjs, close-safety.test.mjs, contract-drift.test.mjs, +23 |
+| `wps_excel_write_range` | Excel | `setRangeData` | ✅ | bespoke | advertised-surface.test.mjs, arg-shape-guard.test.mjs, cell-format.test.mjs, +23 |
+| `wps_execute_method` | 逃生舱 | — |  | bespoke | cell-format.test.mjs, close-safety.test.mjs, contract-drift.test.mjs, +24 |
 | `wps_help` | 其他 | — | ✅ | bespoke | arg-shape-guard.test.mjs, contract-drift.test.mjs, deprecated.test.mjs, +7 |
 | `wps_ppt_add_animation` | PPT | `setAnimation` |  | bespoke | destructive-guard.test.mjs, mcp-runtime-rules.test.mjs, merged-tools.test.mjs, +3 |
 | `wps_ppt_add_master_element` | PPT | `addMasterElement` |  | matrix ok | ppt-coverage.test.mjs |
 | `wps_ppt_add_ppt_hyperlink` | PPT | `addPptHyperlink` |  | bespoke | ppt-contract-fixes.test.mjs |
 | `wps_ppt_add_section` | PPT | `addSection` |  | bespoke | p1-surface.test.mjs |
 | `wps_ppt_add_shape` | PPT | `addShape` |  | bespoke | destructive-guard.test.mjs, ppt-contract-fixes.test.mjs, ppt-coverage.test.mjs, +2 |
-| `wps_ppt_add_slide` | PPT | `addSlide` | ✅ | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, destructive-guard.test.mjs, +11 |
+| `wps_ppt_add_slide` | PPT | `addSlide` | ✅ | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, destructive-guard.test.mjs, +13 |
 | `wps_ppt_add_textbox` | PPT | `addTextBox` | ✅ | bespoke | destructive-guard.test.mjs, merged-tools.test.mjs, ppt-contract-fixes.test.mjs, +2 |
 | `wps_ppt_align_shapes` | PPT | `alignShapes` |  | bespoke | merged-tools.test.mjs |
 | `wps_ppt_apply_transition_to_all` | PPT | `applyTransitionToAll` |  | bespoke | ppt-contract-fixes.test.mjs |
 | `wps_ppt_beautify` | PPT | `beautifySlide` |  | matrix ok | ppt-coverage.test.mjs |
-| `wps_ppt_close_presentation` | PPT | `closePresentation` |  | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, honest-reporting.test.mjs, +5 |
+| `wps_ppt_close_presentation` | PPT | `closePresentation` |  | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, honest-reporting.test.mjs, +7 |
 | `wps_ppt_compress_images` | PPT | `compressImages` |  | bespoke | p1-surface.test.mjs, tool-schema-fixes.test.mjs |
 | `wps_ppt_copy_slide` | PPT | `duplicateSlide` |  | bespoke | merged-tools.test.mjs, ppt-contract-fixes.test.mjs |
-| `wps_ppt_create_presentation` | PPT | `createPresentation` |  | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, destructive-guard.test.mjs, +10 |
+| `wps_ppt_create_presentation` | PPT | `createPresentation` |  | bespoke | close-safety.test.mjs, contract-gaps.test.mjs, destructive-guard.test.mjs, +12 |
 | `wps_ppt_delete_ppt_image` | PPT | `deletePptImage` |  | bespoke | ppt-coverage.test.mjs |
 | `wps_ppt_delete_shape` | PPT | `deleteShape` |  | bespoke | ppt-coverage.test.mjs |
 | `wps_ppt_delete_slide` | PPT | `deleteSlide` |  | bespoke | ppt-coverage.test.mjs |
@@ -214,7 +214,7 @@
 | `wps_ppt_insert_slides_from_file` | PPT | `insertSlidesFromFile` |  | bespoke | ppt-coverage.test.mjs |
 | `wps_ppt_insert_table` | PPT | `insertPptTable` | ✅ | bespoke | p1-surface.test.mjs, ppt-coverage.test.mjs, ppt-shape-position.test.mjs, +1 |
 | `wps_ppt_move_slide` | PPT | `moveSlide` |  | bespoke | ppt-coverage.test.mjs, ppt-slide-index.test.mjs |
-| `wps_ppt_open_presentation` | PPT | `openPresentation` | ✅ | bespoke | encrypted-preflight.test.mjs, mcp-runtime-rules.test.mjs, ppt-coverage.test.mjs, +2 |
+| `wps_ppt_open_presentation` | PPT | `openPresentation` | ✅ | bespoke | encrypted-preflight.test.mjs, mcp-runtime-rules.test.mjs, ppt-coverage.test.mjs, +3 |
 | `wps_ppt_remove_animation` | PPT | `removeAnimation` |  | bespoke | ppt-contract-fixes.test.mjs |
 | `wps_ppt_remove_ppt_hyperlink` | PPT | `removePptHyperlink` |  | matrix ok | ppt-coverage.test.mjs |
 | `wps_ppt_remove_slide_transition` | PPT | `removeSlideTransition` |  | bespoke | ppt-coverage.test.mjs |
@@ -238,7 +238,7 @@
 | `wps_ppt_set_shape_text` | PPT | `setShapeText` | ✅ | bespoke | ppt-contract-fixes.test.mjs |
 | `wps_ppt_set_shape_z_order` | PPT | `setShapeZOrder` |  | bespoke | ppt-coverage.test.mjs |
 | `wps_ppt_set_slide_background` | PPT | `setSlideBackground` |  | bespoke | arg-shape-guard.test.mjs, merged-tools.test.mjs, ppt-contract-fixes.test.mjs |
-| `wps_ppt_set_slide_content` | PPT | `setSlideContent` | ✅ | bespoke | ppt-coverage.test.mjs |
+| `wps_ppt_set_slide_content` | PPT | `setSlideContent` | ✅ | bespoke | ppt-contract-fixes.test.mjs, ppt-coverage.test.mjs |
 | `wps_ppt_set_slide_footer` | PPT | `setSlideFooter` |  | bespoke | ppt-contract-fixes.test.mjs, ppt-slimming.test.mjs |
 | `wps_ppt_set_slide_hidden` | PPT | `setSlideHidden` |  | bespoke | p1-surface.test.mjs |
 | `wps_ppt_set_slide_layout` | PPT | `setSlideLayout` |  | bespoke | ppt-coverage.test.mjs, tool-schema-fixes.test.mjs |
@@ -265,10 +265,10 @@
 | `wps_word_add_footnote` | Word | `addFootnote` |  | bespoke | word-longtail.test.mjs |
 | `wps_word_add_table_lines` | Word | `addTableLines` |  | bespoke | word-deep.test.mjs |
 | `wps_word_apply_style` | Word | `applyStyle` | ✅ | bespoke | mcp-runtime-rules.test.mjs, word-common-coverage.test.mjs, word-page-setup-gaps.test.mjs, +1 |
-| `wps_word_close_document` | Word | `closeDocument` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +13 |
+| `wps_word_close_document` | Word | `closeDocument` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +15 |
 | `wps_word_compare_documents` | Word | `compareDocuments` | ✅ | bespoke | advertised-surface.test.mjs, mcp-runtime-rules.test.mjs, p1-surface.test.mjs, +1 |
 | `wps_word_convert_table_to_text` | Word | `convertTableToText` |  | bespoke | word-deep.test.mjs |
-| `wps_word_create_document` | Word | `createDocument` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +18 |
+| `wps_word_create_document` | Word | `createDocument` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +19 |
 | `wps_word_create_envelope` | Word | `createEnvelope` |  | bespoke | p1-surface.test.mjs |
 | `wps_word_create_labels` | Word | `createLabelSheet` |  | bespoke | p1-surface.test.mjs |
 | `wps_word_delete_comment` | Word | `deleteComment` |  | bespoke | word-produce.test.mjs |
@@ -308,10 +308,10 @@
 | `wps_word_insert_section_break` | Word | `insertSectionBreak` |  | bespoke | word-common-coverage.test.mjs, word-section-layout.test.mjs |
 | `wps_word_insert_table` | Word | `insertTable` |  | bespoke | destructive-guard.test.mjs, p1-surface.test.mjs, word-deep.test.mjs, +1 |
 | `wps_word_insert_table_of_figures` | Word | `insertTableOfFigures` |  | bespoke | p1-surface.test.mjs |
-| `wps_word_insert_text` | Word | `insertText` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +17 |
-| `wps_word_mail_merge` | Word | `mailMerge` | ✅ | bespoke | mcp-runtime-rules.test.mjs, output-safety.test.mjs, tool-schema-fixes.test.mjs, +1 |
+| `wps_word_insert_text` | Word | `insertText` | ✅ | bespoke | advertised-surface.test.mjs, close-safety.test.mjs, contract-gaps.test.mjs, +18 |
+| `wps_word_mail_merge` | Word | `mailMerge` | ✅ | bespoke | mcp-runtime-rules.test.mjs, output-safety.test.mjs, review-live-data.test.mjs, +2 |
 | `wps_word_merge_table_cells` | Word | `mergeTableCells` |  | bespoke | word-deep.test.mjs |
-| `wps_word_open_document` | Word | `openDocument` | ✅ | bespoke | encrypted-preflight.test.mjs, mcp-runtime-rules.test.mjs, open-safety.test.mjs, +3 |
+| `wps_word_open_document` | Word | `openDocument` | ✅ | bespoke | encrypted-preflight.test.mjs, mcp-runtime-rules.test.mjs, open-safety.test.mjs, +4 |
 | `wps_word_proofread_basic` | Word | — |  | bespoke | contract-drift.test.mjs, spec-reproduction.test.mjs, word-common-coverage.test.mjs |
 | `wps_word_protect` | Word | `protectDocument` | ✅ | bespoke | advertised-surface.test.mjs, mcp-runtime-rules.test.mjs, p1-surface.test.mjs, +1 |
 | `wps_word_reject_revisions` | Word | `rejectRevisions` |  | bespoke | word-produce.test.mjs |
@@ -359,6 +359,6 @@
 
 ## 说明
 
-- 测试层级由 `scripts/lib/coverage-tiers.mjs` 给出（唯一口径）：**bespoke** = 有非矩阵条目的代码点到它；**matrix ok/error** = 只在矩阵里、至少断言了成功或明确失败；**matrix any** = 只在矩阵里、只断言「没挂住」（最弱，棘轮只许降）。
+- 测试层级由 `scripts/lib/coverage-tiers.mjs` 给出（唯一口径）：**bespoke/非矩阵测试提及** = 非矩阵测试代码里出现该工具名（只是提及，不证明行为断言）；**matrix ok/error** = 只在矩阵里、至少断言了成功或明确失败；**matrix any** = 只在矩阵里、只断言「没挂住」（最弱，棘轮只许降）。
 - 「名字出现过的文件」只是定位用的索引（按字符串出现统计，含注释），不代表行为被断言。
 - 棘轮断言在 `test/spec-reproduction.test.mjs`；矩阵与实时冒烟也可用 `node scripts/smoke-tools.mjs` 查看。

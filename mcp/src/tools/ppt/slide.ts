@@ -14,7 +14,6 @@
  * 形状对齐/分布/组合在 shape-basic.ts。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -41,6 +40,10 @@ export const addSlideDefinition: ToolDefinition = {
 - titleOnly: 仅标题
 - blank: 空白页
 
+写入规则：
+- content 按换行拆成独立段落（每段沿用模板项目符号）
+- title 版式的 content 写入副标题；titleContent 等含正文占位符的版式写入正文
+
 使用场景：
 - "新建一页PPT"
 - "添加一个标题页"
@@ -64,7 +67,7 @@ export const addSlideDefinition: ToolDefinition = {
       },
       content: {
         type: 'string',
-        description: '幻灯片内容（针对有内容区域的布局）',
+        description: '幻灯片正文要点：titleContent 等写入正文占位符，title 版式写入副标题；换行（\\n）拆成独立段落，每段沿用模板项目符号',
       },
     },
     required: [],
@@ -114,7 +117,7 @@ export const addSlideHandler: ToolHandler = async (
       const layoutName = layoutNames[response.data.layout] || response.data.layout;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -125,7 +128,7 @@ export const addSlideHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `添加幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -134,7 +137,7 @@ export const addSlideHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `添加幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -260,13 +263,13 @@ export const beautifyHandler: ToolHandler = async (
       });
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `美化幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -275,7 +278,7 @@ export const beautifyHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `美化幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -358,7 +361,7 @@ export const unifyFontHandler: ToolHandler = async (
       const result = response.data;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -369,7 +372,7 @@ export const unifyFontHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `统一字体失败: ${response.error}` }],
         error: response.error,
@@ -378,7 +381,7 @@ export const unifyFontHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `统一字体出错: ${errMsg}` }],
       error: errMsg,
@@ -440,7 +443,7 @@ export const setFontColorHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -451,7 +454,7 @@ export const setFontColorHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置文字颜色失败: ${response.error}` }],
         error: response.error,
@@ -460,7 +463,7 @@ export const setFontColorHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置文字颜色出错: ${errMsg}` }],
       error: errMsg,

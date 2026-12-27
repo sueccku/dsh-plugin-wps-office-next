@@ -16,7 +16,15 @@ import type { ToolAnnotations } from '../spec/annotations';
 export interface ToolParameterSchema {
     type: 'string' | 'number' | 'boolean' | 'object' | 'array' | Array<'string' | 'number' | 'boolean' | 'object' | 'array'>;
     description?: string;
-    enum?: string[];
+    enum?: Array<string | number | boolean>;
+    /** Numeric constraints (checked by arg-shape before the handler/bridge). */
+    minimum?: number;
+    maximum?: number;
+    /** Regular expression a string value must match. */
+    pattern?: string;
+    /** Array length constraints. */
+    minItems?: number;
+    maxItems?: number;
     items?: ToolParameterSchema;
     properties?: Record<string, ToolParameterSchema>;
     required?: string[];

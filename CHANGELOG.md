@@ -10,6 +10,23 @@
 
 > **2026-12-25 DSH 兼容性与加载顺序更新**：DSH 最新版 `0.4.0-alpha.1` 静态核对 + MCP 握手 / 真实 Cordis+Loader 隔离探针通过（未做真机安装/e2e）；`plugin.js` 提供 `wpsOfficeNextRuntime` Cordis 服务，MCP 行改为 `inject` 该服务，不再依赖同组条目的创建顺序；`mcp-node.mjs` 的 Node 候选优先 `DSH_PRIMARY_RUNTIME`，其次 `~/.dsh/dsh-runtimes`。详见 [docs/FIXES.md](docs/FIXES.md) 第 133 条。
 
+## 0.11.0（2026-12-27：安全契约与生命周期加固 · 模型可见错误码与严格参数校验 · PPT 界面修复 · 真机回归扩展）
+
+> **建议升级。** 本版不新增或删除工具（仍 **100 广告 / 310 注册**），重点是让失败可读、状态诚实、写入更安全，并修复 PPT 界面显示及多轮真机暴露的回归。逐条证据见 [docs/FIXES.md](docs/FIXES.md) 第 134–138 条。
+
+### 用户可见修复与行为变化
+
+- **PPT 界面一致性**：`wps_ppt_add_slide` 在 `title` 版式把 `content` 写入副标题占位符；多行 `content` 按真实段落写入并继承项目符号（`add_slide` / `set_slide_content`）；`add_textbox` 保留调用方请求的宽高，不再被 WPS 自动收缩。`compactDescription` 默认上限 300→800，恢复 `wps_ppt_add_slide` 等标准档完整描述（FIXES 134–135）。
+- **错误更可读、参数更严格**：失败结果首行给出错误码、`retryable` 与 `stateUnknown`（JSON 正文保持合法）；schema 先校验枚举/范围/格式/默认值并明确列出参数名与允许值，非法值不再落到桥或 COM（例如未知 `paperSize` / `visible` / `borderStyle` / `layout` 返回 `INVALID_PARAMS`）；补齐/修正 `NAME_CONFLICT`、`UNSAVED_TARGET`、`COM_BUSY`、`PRECONDITION_NOT_MET`、`NO_SELECTION` 等分类（FIXES 136）。
+- **目标、只读与写入边界**：写前目标守卫移到协议顶层并拒绝 `params.__target*` 绕过；`save_as` 对 `.html` 等模糊扩展名不再从会话绑定猜测 `appType`；只读动作不再拉起 WPS、不写求值兜底；`setCellFormat` 先整体校验再写 COM；`mailMerge.splitDir` 在创建目录前校验 `WPS_OFFICE_OUTPUT_ROOTS`；`read_range` 按请求子区间真分页；`write_range` 支持布尔单元格；`cleanData` 预算按操作数计算并关闭 ScreenUpdating；`create*` 失败回滚；`set_print_area`、列增删 `count:0` 等参数语义修正（FIXES 136–137）。
+- **生命周期、超时与取消**：MCP 收到 stdin EOF、信号或 transport 关闭后幂等释放 COM 宿主；超时/取消明确回报状态未知，`suspect` 只在真实触达 WPS 成功后解除，`ping` 不会清除；`wps_batch` 增加墙钟预算与 `stoppedBy`/`notExecuted`；外部 WPS 的 `DisplayAlerts` 仅在留下污染标记时由下一宿主复位；孤儿台账改为原子写，只回收身份匹配且无未保存内容的实例，并修复“实例已退出仍保留台账”的问题（FIXES 136–138）。
+- **测试隔离与打包**：live 测试只清理自建文档/临时目录并使用私有互斥量，孤儿重启用例改为显式 opt-in；包只携带运行时需要的脚本，移除 `scripts/` 整目录与未使用的 `devDependencies`；`verify:package` 校验真实打包产物（含安装后 `apply()`、MCP 握手与包自身工具面）；lint、门禁生成器与 CLI 输出修正（FIXES 136）。
+
+### 验证与已知边界
+
+- 真机 `-Tier full`：**80 文件 / 3039 断言全绿**，`ORPHANS_LEFT=0`；显式 `orphan-identity` 22/22、`orphan-reclaim` 18/18；`accept-install` 14/14。
+- **未完成**：`e2e` 已执行到模型入口，安装、夹具与独立 COM 校验通过，但 headless 模型调用因缺少 `DEEPSEEK_API_KEY` 返回 `MISSING_CREDENTIAL: llm-deepseek`（18/29，0 次工具调用）；真实模型轮次同样未执行。发布记录如实标注，不视为通过。
+
 ## 0.10.0（2026-12-25：100 工具 / 310 注册 · 默认只读与目标守卫 · 日志脱敏与结构化结果 · P1/P2 能力补齐）
 
 > 依据 80 场景评估（`docs/scenario-review-270-tools-v2.md`）。广告面 **95 → 100**，注册面 **270 → 310**（40 个隐藏工具）；D1 上限按用户 2026-10-21 决定：**120 工具 / 80,000 字节**。

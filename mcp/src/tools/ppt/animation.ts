@@ -15,7 +15,6 @@
  * - wps_ppt_add_animation: 添加动画（预设入场 / 强调 / 入场退场三合一）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -80,7 +79,7 @@ export const removeAnimationHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -91,7 +90,7 @@ export const removeAnimationHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `移除动画失败: ${response.error}` }],
         error: response.error,
@@ -100,7 +99,7 @@ export const removeAnimationHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `移除动画出错: ${errMsg}` }],
       error: errMsg,
@@ -159,7 +158,7 @@ export const getAnimationsHandler: ToolHandler = async (
       const animations = response.data.animations;
       if (!animations || animations.length === 0) {
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [
             {
@@ -182,13 +181,13 @@ export const getAnimationsHandler: ToolHandler = async (
       });
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取动画列表失败: ${response.error}` }],
         error: response.error,
@@ -197,7 +196,7 @@ export const getAnimationsHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取动画列表出错: ${errMsg}` }],
       error: errMsg,
@@ -260,7 +259,7 @@ export const setAnimationOrderHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -271,7 +270,7 @@ export const setAnimationOrderHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `调整动画顺序失败: ${response.error}` }],
         error: response.error,
@@ -280,7 +279,7 @@ export const setAnimationOrderHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `调整动画顺序出错: ${errMsg}` }],
       error: errMsg,
@@ -373,13 +372,13 @@ export const setSlideTransitionHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置切换效果失败: ${response.error}` }],
         error: response.error,
@@ -388,7 +387,7 @@ export const setSlideTransitionHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置切换效果出错: ${errMsg}` }],
       error: errMsg,
@@ -439,7 +438,7 @@ export const removeSlideTransitionHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -450,7 +449,7 @@ export const removeSlideTransitionHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `移除切换效果失败: ${response.error}` }],
         error: response.error,
@@ -459,7 +458,7 @@ export const removeSlideTransitionHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `移除切换效果出错: ${errMsg}` }],
       error: errMsg,
@@ -522,7 +521,7 @@ export const applyTransitionToAllHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -533,7 +532,7 @@ export const applyTransitionToAllHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `应用切换效果失败: ${response.error}` }],
         error: response.error,
@@ -542,7 +541,7 @@ export const applyTransitionToAllHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `应用切换效果出错: ${errMsg}` }],
       error: errMsg,
@@ -587,16 +586,16 @@ export const setAnimationHandler: ToolHandler = async (args: Record<string, unkn
       WpsAppType.PRESENTATION
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '添加动画失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '添加动画失败: ' + response.error }], error: response.error };
     }
     const d = response.data || {};
     const lines = ['动画已添加（' + (d.mode === 'preset' ? '整页预设' : d.mode === 'emphasis' ? '强调' : '入场/退场') + '）'];
     if (d.mode === 'preset') lines.push('  预设: ' + String(d.preset) + '；作用形状数: ' + String(d.animatedShapes ?? 0));
     else lines.push('  形状: ' + String(d.shape) + '；效果: ' + String(d.effect));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '添加动画出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '添加动画出错: ' + errMsg }], error: errMsg };
   }
 };
 

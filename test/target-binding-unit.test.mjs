@@ -2,15 +2,16 @@
 //
 // 覆盖：
 //   ① 纯函数 appFromAppType / appFromLifecycleMethod / isTargetGuardBypass；
-//   ② targetInjectionFor：哪些动作注入 __target*、哪些豁免（open/switch/create）、显式 __target* 不覆盖、
-//      appType 推导优先级（生命周期名 > params.appType > 第三参）、无绑定/无法确定 app 不注入；
+//   ② targetGuardFor：哪些动作附带协议顶层 guard、哪些豁免（open/switch/create 与纯读）、
+//      appType 推导优先级（生命周期名 > params.appType > 第三参）、无绑定/无法确定 app 不附带；
 //   ③ nextBindingsAfter：open/switch/create/saveAs/convertFormat/close*/隐式切换活动对象、失败不动、不修改入参；
 //   ④ executeMethod（in-process 桩 comHost）：open→open→写 的绑定跟随、close 清除、raw 无 appType 的生命周期按
 //      method 名推导 app、createPresentation 的补查、PPT 绑定与 pptTargetName 同步、presentationName 只对桥键表
 //      接受它的动作注入（对照 host/wps-actions.ps1 的 ActionParamKeys）；
 //   ⑤ open_* handler 成功文案回显“生效模式”，且默认 readOnly 仍是 true；
 //   ⑥ wps_ppt_set_active_target handler 把锁定/清除同步进绑定（校验失败也照记）；
-//   ⑦ 静态一致性：客户端豁免名单 == host `$script:TargetGuardBypass`；host 脚本保留 BOM/CRLF 且先剥键再派发。
+//   ⑦ 静态一致性：客户端豁免名单 == host `$script:TargetGuardBypass`；host 脚本保留 BOM/CRLF；
+//      守卫从协议顶层 guard 读取、拒绝 params 里的 __target*。
 //
 // Run: node test/target-binding-unit.test.mjs
 import { createRequire } from 'node:module';
@@ -35,7 +36,9 @@ const {
   appFromAppType,
   appFromLifecycleMethod,
   isTargetGuardBypass,
-  targetInjectionFor,
+  targetGuardFor,
+  targetAppsFor,
+  isReadOnlyAction,
   nextBindingsAfter,
   getTargetBindings,
   setTargetBinding,
@@ -72,18 +75,19 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
   check('isTargetGuardBypass: create* non-lifecycle writes are NOT exempt', ['createChart', 'createPivotTable', 'createListObject', 'createSheet', 'openFile'].every((m) => isTargetGuardBypass(m) === false));
 }
 
-// ==================== ② targetInjectionFor ====================
+// ==================== ② targetGuardFor ====================
 {
   const B = { word: 'D.docx', excel: 'A.xlsx', ppt: 'P.pptx' };
-  check('no binding for the app -> no injection', targetInjectionFor('setCellValue', {}, {}, 'et') === null && targetInjectionFor('setCellValue', {}, { word: 'D.docx' }, 'et') === null);
-  check('undeterminable app -> no injection (raw save without appType)', targetInjectionFor('save', {}, B) === null && targetInjectionFor('convertToPDF', { outputPath: 'x.pdf' }, B) === null);
-  check('third-arg appType (first-party handlers) injects the bound target', eq(targetInjectionFor('setCellValue', { sheet: 'S', row: 1, col: 1 }, B, 'et'), { __targetApp: 'excel', __targetName: 'A.xlsx' }));
-  check('params.appType (raw save/saveAs) injects the bound target', eq(targetInjectionFor('save', { appType: 'word' }, B, 'et'), { __targetApp: 'word', __targetName: 'D.docx' }) && eq(targetInjectionFor('saveAs', { appType: 'ppt', outputPath: 'x.pptx' }, B), { __targetApp: 'ppt', __targetName: 'P.pptx' }));
-  check('open/switch/create are bypassed for guard injection even with a binding', ['openWorkbook', 'openDocument', 'openPresentation', 'switchWorkbook', 'switchDocument', 'switchPresentation', 'createWorkbook', 'createDocument', 'createPresentation'].every((m) => targetInjectionFor(m, {}, B, 'et') === null));
-  check('close* is NOT bypassed: closeWorkbook with an excel binding gets the expected target', eq(targetInjectionFor('closeWorkbook', { save: false }, B, 'et'), { __targetApp: 'excel', __targetName: 'A.xlsx' }));
-  check('lifecycle method name beats a conflicting params.appType/appType', eq(targetInjectionFor('openWorkbook', { appType: 'word' }, B, 'wpp'), null) && eq(targetInjectionFor('closeWorkbook', { appType: 'word' }, B, 'wpp'), { __targetApp: 'excel', __targetName: 'A.xlsx' }));
-  check('explicit __targetApp / __targetName are never overridden (either or both)', targetInjectionFor('setCellValue', { __targetApp: 'excel', __targetName: 'X.xlsx' }, B, 'et') === null && targetInjectionFor('setCellValue', { __targetName: 'X.xlsx' }, B, 'et') === null && targetInjectionFor('setCellValue', { __targetApp: 'excel' }, B, 'et') === null);
-  check('binding names are trimmed; blank binding means no binding', eq(targetInjectionFor('setCellValue', {}, { excel: '  A.xlsx  ' }, 'et'), { __targetApp: 'excel', __targetName: 'A.xlsx' }) && targetInjectionFor('setCellValue', {}, { excel: '   ' }, 'et') === null);
+  check('no binding for the app -> no guard', targetGuardFor('setCellValue', {}, {}, 'et') === null && targetGuardFor('setCellValue', {}, { word: 'D.docx' }, 'et') === null);
+  check('undeterminable app -> no single guard (raw save/convertToPDF span apps)', targetGuardFor('save', {}, B) === null && targetGuardFor('convertToPDF', { outputPath: 'x.pdf' }, B) === null && targetAppsFor('save', {}, undefined).length === 3);
+  check('third-arg appType (first-party handlers) attaches the bound target', eq(targetGuardFor('setCellValue', { sheet: 'S', row: 1, col: 1 }, B, 'et'), { app: 'excel', name: 'A.xlsx' }));
+  check('params.appType (raw save/saveAs) attaches the bound target', eq(targetGuardFor('save', { appType: 'word' }, B, 'et'), { app: 'word', name: 'D.docx' }) && eq(targetGuardFor('saveAs', { appType: 'ppt', outputPath: 'x.pptx' }, B), { app: 'ppt', name: 'P.pptx' }));
+  check('open/switch/create are bypassed for guard even with a binding', ['openWorkbook', 'openDocument', 'openPresentation', 'switchWorkbook', 'switchDocument', 'switchPresentation', 'createWorkbook', 'createDocument', 'createPresentation'].every((m) => targetGuardFor(m, {}, B, 'et') === null));
+  check('read-only actions are never guarded (list/read while the user views another window)', targetGuardFor('getOpenWorkbooks', {}, B, 'et') === null && targetGuardFor('getRangeData', {}, B, 'et') === null && targetGuardFor('getOpenPresentations', {}, B, 'wpp') === null && isReadOnlyAction('getSlideInfo'));
+  check('close* is NOT bypassed: closeWorkbook with an excel binding gets the expected target', eq(targetGuardFor('closeWorkbook', { save: false }, B, 'et'), { app: 'excel', name: 'A.xlsx' }));
+  check('lifecycle method name beats a conflicting params.appType/appType', eq(targetGuardFor('openWorkbook', { appType: 'word' }, B, 'wpp'), null) && eq(targetGuardFor('closeWorkbook', { appType: 'word' }, B, 'wpp'), { app: 'excel', name: 'A.xlsx' }));
+  check('caller-supplied __target* never overrides the guard', eq(targetGuardFor('setCellValue', { __targetApp: 'excel', __targetName: 'X.xlsx' }, B, 'et'), { app: 'excel', name: 'A.xlsx' }) && targetAppsFor('insertText', {}, undefined)[0] === 'word');
+  check('binding names are trimmed; blank binding means no binding', eq(targetGuardFor('setCellValue', {}, { excel: '  A.xlsx  ' }, 'et'), { app: 'excel', name: 'A.xlsx' }) && targetGuardFor('setCellValue', {}, { excel: '   ' }, 'et') === null);
 }
 
 // ==================== ③ nextBindingsAfter ====================
@@ -135,8 +139,8 @@ const originalInvoke = comHost.invoke;
 const originalExecute = wpsClient.executeMethod;
 let calls = [];
 let responder = async () => ({ success: true, data: {} });
-comHost.invoke = async (action, params) => {
-  calls.push({ action, params: clone(params || {}) });
+comHost.invoke = async (action, params, options) => {
+  calls.push({ action, params: clone(params || {}), guard: options && options.guard ? clone(options.guard) : undefined });
   return responder(action, params);
 };
 try {
@@ -148,20 +152,21 @@ try {
   calls = [];
   responder = async () => ({ success: true, data: { name: 'B.xlsx', path: 'C:\\t\\B.xlsx' } });
   await wpsClient.executeMethod('openWorkbook', { path: 'C:\\t\\B.xlsx' }); // raw: no appType/params.appType
-  check('raw openWorkbook (no appType) is bypassed and moves the binding to B.xlsx', calls.length === 1 && calls[0].params.__targetApp === undefined && calls[0].params.__targetName === undefined && getTargetBindings().excel === 'B.xlsx', JSON.stringify(calls[0] && calls[0].params));
+  check('raw openWorkbook (no appType) is bypassed and moves the binding to B.xlsx', calls.length === 1 && calls[0].guard === undefined && getTargetBindings().excel === 'B.xlsx', JSON.stringify(calls[0]));
   calls = [];
   responder = async () => ({ success: true, data: {} });
   await wpsClient.executeMethod('setCellValue', { sheet: 'Sheet1', row: 1, col: 1, value: 'x' }, 'et');
-  check('a first-party write injects the excel binding into the bridge params (without touching real params)', eq(calls[0].params, { sheet: 'Sheet1', row: 1, col: 1, value: 'x', __targetApp: 'excel', __targetName: 'B.xlsx' }));
+  check('a first-party write sends the guard in the protocol field, never in params', eq(calls[0].params, { sheet: 'Sheet1', row: 1, col: 1, value: 'x' }) && eq(calls[0].guard, { app: 'excel', name: 'B.xlsx' }));
   calls = [];
-  await wpsClient.executeMethod('setCellValue', { row: 1, col: 1, value: 'x', __targetApp: 'excel', __targetName: 'Explicit.xlsx' }, 'et');
-  check('explicit __target* from the caller is not overwritten', calls[0].params.__targetApp === 'excel' && calls[0].params.__targetName === 'Explicit.xlsx');
+  let reservedErr = null;
+  try { await wpsClient.executeMethod('setCellValue', { row: 1, col: 1, value: 'x', __targetApp: 'excel', __targetName: 'Explicit.xlsx' }, 'et'); } catch (e) { reservedErr = e; }
+  check('caller-supplied __target* is rejected and never reaches the host', !!reservedErr && calls.length === 0, String(reservedErr && reservedErr.message).slice(0, 90));
   calls = [];
   await wpsClient.executeMethod('save', { appType: 'excel' });
-  check('raw save with params.appType gets the binding guard', calls[0].params.__targetApp === 'excel' && calls[0].params.__targetName === 'B.xlsx');
+  check('raw save with params.appType gets the binding guard', eq(calls[0].guard, { app: 'excel', name: 'B.xlsx' }));
   calls = [];
   await wpsClient.executeMethod('save', {});
-  check('raw save without any appType cannot be attributed -> no guard injected', calls[0].params.__targetApp === undefined && calls[0].params.__targetName === undefined);
+  check('raw save without appType infers the only bound app and sends it to the bridge', calls[0].params.appType === 'excel' && eq(calls[0].guard, { app: 'excel', name: 'B.xlsx' }), JSON.stringify(calls[0]));
   calls = [];
   responder = async () => ({ success: false, error: 'boom' });
   await wpsClient.executeMethod('openWorkbook', { path: 'C:\\t\\C.xlsx' });
@@ -169,7 +174,7 @@ try {
   responder = async () => ({ success: true, data: { closed: 'B.xlsx', saved: false, saveRequested: false } });
   calls = [];
   await wpsClient.executeMethod('closeWorkbook', { save: false }); // raw: no appType
-  check('raw closeWorkbook (no appType) is guarded with the method-derived app and clears the binding after closing it', calls[0].params.__targetApp === 'excel' && calls[0].params.__targetName === 'B.xlsx' && getTargetBindings().excel === undefined, JSON.stringify(calls[0] && calls[0].params));
+  check('raw closeWorkbook (no appType) is guarded with the method-derived app and clears the binding after closing it', eq(calls[0].guard, { app: 'excel', name: 'B.xlsx' }) && getTargetBindings().excel === undefined, JSON.stringify(calls[0]));
   // saveAs via executeMethod updates the binding from the response
   responder = async () => ({ success: true, data: { path: 'C:\\t\\renamed.xlsx', outputPath: 'C:\\t\\renamed.xlsx', appType: 'excel', app: 'excel' } });
   await wpsClient.executeMethod('saveAs', { outputPath: 'C:\\t\\renamed.xlsx', overwrite: true });
@@ -179,11 +184,11 @@ try {
   calls = [];
   responder = async () => ({ success: true, data: { data: [['ok']] } });
   const grid = await wpsClient.getRangeData(undefined, 'A1');
-  check('legacy getRangeData (read_range) now goes through executeMethod and gets the binding guard', eq(grid, [['ok']]) && calls[0].action === 'getRangeData' && calls[0].params.__targetApp === 'excel' && calls[0].params.__targetName === 'renamed.xlsx' && calls[0].params.range === 'A1', JSON.stringify(calls[0] && calls[0].params));
+  check('legacy getRangeData (read_range) goes through executeMethod with no write guard (reads stay allowed)', eq(grid, [['ok']]) && calls[0].action === 'getRangeData' && calls[0].guard === undefined && calls[0].params.range === 'A1', JSON.stringify(calls[0]));
   calls = [];
   responder = async () => ({ success: true, data: {} });
   const wrote = await wpsClient.setRangeData(undefined, 'A1', [['v']]);
-  check('legacy setRangeData (write_range) now goes through executeMethod and gets the binding guard', wrote === true && calls[0].action === 'setRangeData' && calls[0].params.__targetApp === 'excel' && calls[0].params.__targetName === 'renamed.xlsx' && eq(calls[0].params.data, [['v']]), JSON.stringify(calls[0] && calls[0].params));
+  check('legacy setRangeData (write_range) goes through executeMethod and gets the binding guard', wrote === true && calls[0].action === 'setRangeData' && eq(calls[0].guard, { app: 'excel', name: 'renamed.xlsx' }) && eq(calls[0].params.data, [['v']]), JSON.stringify(calls[0]));
   calls = [];
   responder = async () => ({ success: false, error: 'TARGET_MISMATCH：当前活动工作簿是「Other.xlsx」，会话锁定目标是「renamed.xlsx」，本次动作未执行，文件未被修改。（动作：setRangeData）下一步：用 wps_excel_switch_workbook 切回「renamed.xlsx」后再试。', errorType: 'TARGET_MISMATCH' });
   let mismatchErr = null;
@@ -192,8 +197,8 @@ try {
   calls = [];
   responder = async () => ({ success: false, error: 'some other bridge failure' });
   let generic = null;
-  try { generic = await wpsClient.setRangeData(undefined, 'A1', [['v']]); } catch (e) { generic = 'THREW:' + e.message; }
-  check('a non-guard setRangeData failure keeps the old boolean-false contract', generic === false);
+  try { await wpsClient.setRangeData(undefined, 'A1', [['v']]); } catch (e) { generic = e.message; }
+  check('a non-guard setRangeData failure throws the bridge reason instead of returning bare false', generic === 'some other bridge failure', String(generic));
   calls = [];
   let readErr = null;
   try { await wpsClient.getRangeData(undefined, 'A1'); } catch (e) { readErr = e; }
@@ -204,33 +209,33 @@ try {
   calls = [];
   responder = async (action) => (action === 'openPresentation' ? { success: true, data: { name: 'P1.pptx', path: 'C:\\t\\P1.pptx' } } : { success: true, data: {} });
   await wpsClient.executeMethod('openPresentation', { path: 'C:\\t\\P1.pptx', readOnly: true }, 'wpp');
-  check('openPresentation does not receive presentationName / __target* (lifecycle bypass)', calls[0].params.presentationName === undefined && calls[0].params.__targetApp === undefined && calls[0].params.__targetName === undefined, JSON.stringify(calls[0].params));
+  check('openPresentation does not receive presentationName or a guard (lifecycle bypass)', calls[0].params.presentationName === undefined && calls[0].guard === undefined, JSON.stringify(calls[0]));
   check('openPresentation auto-syncs both the ppt binding and pptTargetName', getTargetBindings().ppt === 'P1.pptx' && getPptTarget() === 'P1.pptx');
   calls = [];
   await wpsClient.executeMethod('addSlide', { layout: 'blank' }, 'wpp');
-  check('a PPT content action gets both presentationName=P1 and the guard __target*', calls[0].params.presentationName === 'P1.pptx' && calls[0].params.__targetApp === 'ppt' && calls[0].params.__targetName === 'P1.pptx', JSON.stringify(calls[0].params));
+  check('a PPT content action gets both presentationName=P1 and the protocol guard', calls[0].params.presentationName === 'P1.pptx' && eq(calls[0].guard, { app: 'ppt', name: 'P1.pptx' }), JSON.stringify(calls[0]));
   calls = [];
   await wpsClient.executeMethod('addSlide', { layout: 'blank', presentationName: 'Explicit.pptx' }, 'wpp');
-  check('explicit presentationName is preserved while the guard still uses the binding', calls[0].params.presentationName === 'Explicit.pptx' && calls[0].params.__targetName === 'P1.pptx');
+  check('explicit presentationName is preserved while the guard still uses the binding (host checks the explicit target)', calls[0].params.presentationName === 'Explicit.pptx' && eq(calls[0].guard, { app: 'ppt', name: 'P1.pptx' }));
   calls = [];
   responder = async (action) => (action === 'openPresentation' ? { success: true, data: { name: 'P2.pptx', path: 'C:\\t\\P2.pptx' } } : { success: true, data: {} });
   await wpsClient.executeMethod('openPresentation', { path: 'C:\\t\\P2.pptx' }, 'wpp');
-  check('opening P2 moves BOTH the ppt binding and pptTargetName (no stale P1 lock)', getTargetBindings().ppt === 'P2.pptx' && getPptTarget() === 'P2.pptx' && calls[0].params.presentationName === undefined && calls[0].params.__targetName === undefined, JSON.stringify({ b: getTargetBindings(), p: getPptTarget(), c: calls[0].params }));
+  check('opening P2 moves BOTH the ppt binding and pptTargetName (no stale P1 lock)', getTargetBindings().ppt === 'P2.pptx' && getPptTarget() === 'P2.pptx' && calls[0].params.presentationName === undefined && calls[0].guard === undefined, JSON.stringify({ b: getTargetBindings(), p: getPptTarget(), c: calls[0] }));
   calls = [];
   await wpsClient.executeMethod('getSlideCount', {}, 'wpp');
-  check('after lock P1 -> open P2, the next PPT action injects P2 (not the stale P1)', calls[0].params.presentationName === 'P2.pptx' && calls[0].params.__targetName === 'P2.pptx');
+  check('after lock P1 -> open P2, the next PPT read injects P2 presentationName without a write guard', calls[0].params.presentationName === 'P2.pptx' && calls[0].guard === undefined, JSON.stringify(calls[0]));
   calls = [];
   await wpsClient.executeMethod('getOpenPresentations', {}, 'wpp');
-  check('getOpenPresentations is guarded but never receives presentationName (bridge key table rejects it)', calls[0].params.__targetName === 'P2.pptx' && calls[0].params.presentationName === undefined, JSON.stringify(calls[0].params));
+  check('getOpenPresentations is read-only: no guard and never receives presentationName (bridge key table rejects it)', calls[0].guard === undefined && calls[0].params.presentationName === undefined, JSON.stringify(calls[0]));
   calls = [];
   await wpsClient.executeMethod('endSlideShow', {}, 'wpp');
-  check('endSlideShow never receives presentationName', calls[0].params.presentationName === undefined && calls[0].params.__targetName === 'P2.pptx');
+  check('endSlideShow never receives presentationName but keeps the guard', calls[0].params.presentationName === undefined && eq(calls[0].guard, { app: 'ppt', name: 'P2.pptx' }));
   calls = [];
   await wpsClient.executeMethod('save', { appType: 'ppt' });
-  check('raw save with appType=ppt is guarded but does not receive presentationName (unknown parameter for save)', calls[0].params.__targetName === 'P2.pptx' && calls[0].params.presentationName === undefined);
+  check('raw save with appType=ppt is guarded but does not receive presentationName (unknown parameter for save)', eq(calls[0].guard, { app: 'ppt', name: 'P2.pptx' }) && calls[0].params.presentationName === undefined);
   calls = [];
   await wpsClient.executeMethod('saveAs', { appType: 'ppt', outputPath: 'C:\\t\\deck2.pptx', overwrite: true });
-  check('raw saveAs with appType=ppt is guarded but does not receive presentationName', calls[0].params.__targetName === 'P2.pptx' && calls[0].params.presentationName === undefined);
+  check('raw saveAs with appType=ppt is guarded but does not receive presentationName', eq(calls[0].guard, { app: 'ppt', name: 'P2.pptx' }) && calls[0].params.presentationName === undefined);
   calls = [];
   await wpsClient.executeMethod('getAppInfo', {}, 'wpp');
   check('raw getAppInfo with appType=wpp is not given presentationName', calls[0].params.presentationName === undefined);
@@ -238,14 +243,14 @@ try {
   calls = [];
   responder = async () => ({ success: true, data: { closed: 'P2.pptx', saved: false, saveRequested: false } });
   await wpsClient.executeMethod('closePresentation', { save: false });
-  check('raw closePresentation (no appType) is guarded with the method-derived app, no presentationName, and clears binding + pptTargetName', calls[0].params.__targetName === 'P2.pptx' && calls[0].params.presentationName === undefined && getTargetBindings().ppt === undefined && getPptTarget() === undefined, JSON.stringify(calls[0].params));
+  check('raw closePresentation (no appType) is guarded with the method-derived app, no presentationName, and clears binding + pptTargetName', eq(calls[0].guard, { app: 'ppt', name: 'P2.pptx' }) && calls[0].params.presentationName === undefined && getTargetBindings().ppt === undefined && getPptTarget() === undefined, JSON.stringify(calls[0]));
   // set_active_target's lock (both set) is respected by injection
   setPptTarget('Manual.pptx');
   setTargetBinding('ppt', 'Manual.pptx');
   calls = [];
   responder = async () => ({ success: true, data: {} });
   await wpsClient.executeMethod('addSlide', { layout: 'blank' }, 'wpp');
-  check('a manual lock (both set) injects presentationName + guard', calls[0].params.presentationName === 'Manual.pptx' && calls[0].params.__targetName === 'Manual.pptx');
+  check('a manual lock (both set) injects presentationName + guard', calls[0].params.presentationName === 'Manual.pptx' && eq(calls[0].guard, { app: 'ppt', name: 'Manual.pptx' }));
   resetBindings();
 
   // ---- createPresentation: response has no name -> follow-up getActivePresentation ----
@@ -452,16 +457,16 @@ try {
   const m = /\$script:TargetGuardBypass = @\(([\s\S]*?)\)/.exec(host);
   const hostBypass = m ? [...m[1].matchAll(/'([A-Za-z0-9]+)'/g)].map((x) => x[1]) : [];
   check('host $script:TargetGuardBypass matches the client TARGET_GUARD_BYPASS_ACTIONS exactly', eq([...hostBypass].sort(), [...TARGET_GUARD_BYPASS_ACTIONS].sort()), JSON.stringify(hostBypass));
-  check('host guard reads __targetApp/__targetName and removes both internal keys before dispatch', host.includes("Properties['__targetApp']") && host.includes("Properties['__targetName']") && host.includes("Properties.Remove('__targetApp')") && host.includes("Properties.Remove('__targetName')"));
+  check('host guard reads the protocol-level guard and rejects reserved __target* params', host.includes('$req.guard') && host.includes("Properties['__targetApp']") && host.includes("Properties['__targetName']") && /errorType = 'INVALID_PARAMS'/.test(host) && !host.includes("Properties.Remove('__targetApp')"));
   const guardPos = host.indexOf('Get-WpsAppRegistered $guardKind');
   const dispatchPos = host.indexOf('Invoke-WpsAction -Action $action -Params $paramsJson');
-  const stripPos = host.indexOf("Properties.Remove('__targetApp')");
-  check('host order: strip internal keys -> read-only guard -> Invoke-WpsAction', stripPos > 0 && guardPos > stripPos && dispatchPos > guardPos, `strip=${stripPos} guard=${guardPos} dispatch=${dispatchPos}`);
+  const reservePos = host.indexOf("Properties['__targetApp']");
+  check('host order: reject reserved keys -> read-only guard -> Invoke-WpsAction', reservePos > 0 && guardPos > reservePos && dispatchPos > guardPos, `reserve=${reservePos} guard=${guardPos} dispatch=${dispatchPos}`);
   check('host guard uses read-only Get-WpsAppRegistered (never starts WPS) and returns TARGET_MISMATCH without calling the action', host.includes("Get-WpsAppRegistered $guardKind") && !/Get-WpsExcel\s+\$guardKind/.test(host) && host.includes("errorType = 'TARGET_MISMATCH'") && host.includes('TARGET_MISMATCH：') && /continue\s*\r?\n[\s\S]{0,200}?\$paramsJson = '{}'/.test(host));
   const guardText = (host.match(/function Get-TargetGuardMessage[\s\S]*?\r?\n\}/) || [''])[0];
   check('TARGET_MISMATCH text names the active object, the locked target, the action and a switch_* next step', /当前活动/.test(guardText) && /会话锁定目标/.test(guardText) && /（动作：/.test(guardText) && /下一步：/.test(guardText) && /switchTool/.test(guardText) && /TARGET_MISMATCH：/.test(guardText));
   const clientTs = readFileSync('mcp/src/client/wps-client.ts', 'utf8');
-  check('wps-client.ts exports the agreed API (getTargetBindings/setTargetBinding/appFromAppType/appFromLifecycleMethod/isTargetGuardBypass/targetInjectionFor/nextBindingsAfter)', ['getTargetBindings', 'setTargetBinding', 'appFromAppType', 'appFromLifecycleMethod', 'isTargetGuardBypass', 'targetInjectionFor', 'nextBindingsAfter'].every((name) => new RegExp('export (function|const) ' + name + '\\b').test(clientTs)));
+  check('wps-client.ts exports the agreed API (targetGuardFor/targetAppsFor/isReadOnlyAction + bindings)', ['getTargetBindings', 'setTargetBinding', 'appFromAppType', 'appFromLifecycleMethod', 'isTargetGuardBypass', 'targetGuardFor', 'targetAppsFor', 'isReadOnlyAction', 'nextBindingsAfter'].every((name) => new RegExp('export (function|const) ' + name + '\\b').test(clientTs)));
   const presentationTs = readFileSync('mcp/src/tools/ppt/presentation.ts', 'utf8');
   check('wps_ppt_set_active_target handler syncs setTargetBinding on lock, failure and clear', (presentationTs.match(/setTargetBinding\('ppt', name\)/g) || []).length >= 2 && /setTargetBinding\('ppt', undefined\)/.test(presentationTs));
 }
@@ -539,9 +544,11 @@ function Close-WpsAppsStartedByUs { return @() }
     });
     host.stderr.on('data', (d) => { stderr += d.toString(); });
     let nextId = 1;
-    const request = async (action, params) => {
+    const request = async (action, params, guard) => {
       const id = nextId++;
-      host.stdin.write(JSON.stringify({ id, action, params }) + '\n');
+      const frame = { id, action, params };
+      if (guard) frame.guard = guard;
+      host.stdin.write(JSON.stringify(frame) + '\n');
       for (let n = 0; n < 400; n++) {
         const hit = frames.find((f) => f.id === id);
         if (hit) return hit;
@@ -558,15 +565,20 @@ function Close-WpsAppsStartedByUs { return @() }
     for (let n = 0; n < 400 && !frames.some((f) => f.ready === true); n++) await sleep(25);
     check('host stub: real host main loop starts and emits ready', frames.some((f) => f.ready === true), JSON.stringify(frames[0] || {}).slice(0, 100));
 
-    // 命中：放行，__target* 在进 action 前被剥掉
-    let r = await request('setCellValue', { sheet: 'S', row: 1, col: 1, value: 'x', __targetApp: 'excel', __targetName: 'A.xlsx' });
+    // 命中：放行；guard 只在协议顶层，绝不进入动作的 params
+    let r = await request('setCellValue', { sheet: 'S', row: 1, col: 1, value: 'x' }, { app: 'excel', name: 'A.xlsx' });
     let log = logLines();
-    check('host stub: matching active target executes and strips __target* before dispatch', r.ok === true && r.result && r.result.success === true && log.length === 1 && log[0] === 'setCellValue|{"sheet":"S","row":1,"col":1,"value":"x"}', log[0] || JSON.stringify(r).slice(0, 140));
+    check('host stub: matching active target executes and keeps guard out of action params', r.ok === true && r.result && r.result.success === true && log.length === 1 && log[0] === 'setCellValue|{"sheet":"S","row":1,"col":1,"value":"x"}', log[0] || JSON.stringify(r).slice(0, 140));
+
+    // 调用方把内部字段塞进 params：直接拒绝（不能关闭/覆盖守卫），动作不执行
+    let beforeReserved = logLines().length;
+    r = await request('setCellValue', { sheet: 'S', __targetApp: 'excel', __targetName: 'A.xlsx' });
+    check('host stub: reserved __target* in params is rejected before dispatch', r.ok === false && r.result.errorType === 'INVALID_PARAMS' && logLines().length === beforeReserved, JSON.stringify(r.result || {}).slice(0, 140));
 
     // 不一致：拒绝、不执行、结构化错误、状态 idle
     setActive('B.xlsx');
     let before = logLines().length;
-    r = await request('setCellValue', { sheet: 'S', __targetApp: 'excel', __targetName: 'A.xlsx' });
+    r = await request('setCellValue', { sheet: 'S' }, { app: 'excel', name: 'A.xlsx' });
     const e = r.result || {};
     check('host stub: mismatch returns ok=false/success=false/errorType=TARGET_MISMATCH and executes nothing', r.ok === false && e.success === false && e.errorType === 'TARGET_MISMATCH' && logLines().length === before, JSON.stringify({ ok: r.ok, et: e.errorType }).slice(0, 120));
     check('host stub: mismatch text names active B, locked A, the action and wps_excel_switch_workbook', String(e.error || '').startsWith('TARGET_MISMATCH：') && e.error.includes('当前活动工作簿是「B.xlsx」') && e.error.includes('会话锁定目标是「A.xlsx」') && e.error.includes('（动作：setCellValue）') && e.error.includes('wps_excel_switch_workbook'), String(e.error || '').slice(0, 150));
@@ -579,56 +591,74 @@ function Close-WpsAppsStartedByUs { return @() }
     // 豁免动作：open/switch/create 在期望 != 活动时也执行，内部键仍被剥掉
     before = logLines().length;
     let bypassOk = true;
-    for (const [action, params] of [
-      ['openWorkbook', { path: 'C:\\x\\A.xlsx', __targetApp: 'excel', __targetName: 'A.xlsx' }],
-      ['switchWorkbook', { name: 'A.xlsx', __targetApp: 'excel', __targetName: 'A.xlsx' }],
-      ['createWorkbook', { __targetApp: 'excel', __targetName: 'A.xlsx' }],
-      ['openDocument', { path: 'C:\\x\\W.docx', __targetApp: 'word', __targetName: 'W.docx' }],
-      ['switchDocument', { name: 'W.docx', __targetApp: 'word', __targetName: 'W.docx' }],
-      ['createDocument', { __targetApp: 'word', __targetName: 'W.docx' }],
-      ['openPresentation', { path: 'C:\\x\\P.pptx', __targetApp: 'ppt', __targetName: 'P.pptx' }],
-      ['switchPresentation', { name: 'P.pptx', __targetApp: 'ppt', __targetName: 'P.pptx' }],
-      ['createPresentation', { __targetApp: 'ppt', __targetName: 'P.pptx' }],
+    for (const [action, params, guard] of [
+      ['openWorkbook', { path: 'C:\\x\\A.xlsx' }, { app: 'excel', name: 'A.xlsx' }],
+      ['switchWorkbook', { name: 'A.xlsx' }, { app: 'excel', name: 'A.xlsx' }],
+      ['createWorkbook', {}, { app: 'excel', name: 'A.xlsx' }],
+      ['openDocument', { path: 'C:\\x\\W.docx' }, { app: 'word', name: 'W.docx' }],
+      ['switchDocument', { name: 'W.docx' }, { app: 'word', name: 'W.docx' }],
+      ['createDocument', {}, { app: 'word', name: 'W.docx' }],
+      ['openPresentation', { path: 'C:\\x\\P.pptx' }, { app: 'ppt', name: 'P.pptx' }],
+      ['switchPresentation', { name: 'P.pptx' }, { app: 'ppt', name: 'P.pptx' }],
+      ['createPresentation', {}, { app: 'ppt', name: 'P.pptx' }],
     ]) {
       const n0 = logLines().length;
-      const rr = await request(action, params);
+      const rr = await request(action, params, guard);
       const l = logLines();
       if (!(rr.ok === true && l.length === n0 + 1 && !l[l.length - 1].includes('__target'))) bypassOk = false;
     }
-    check('host stub: all 9 open/switch/create bypass actions execute despite active(B) != expected and strip internal keys', bypassOk && logLines().length === before + 9, 'logged=' + (logLines().length - before));
+    check('host stub: all 9 open/switch/create bypass actions execute despite active(B) != expected and guard never enters params', bypassOk && logLines().length === before + 9, 'logged=' + (logLines().length - before));
 
     // close* 不豁免：不一致拒绝，一致才执行
     before = logLines().length;
-    r = await request('closeWorkbook', { save: false, __targetApp: 'excel', __targetName: 'A.xlsx' });
+    r = await request('closeWorkbook', { save: false }, { app: 'excel', name: 'A.xlsx' });
     check('host stub: closeWorkbook on mismatch is refused and not executed', r.ok === false && r.result.errorType === 'TARGET_MISMATCH' && logLines().length === before, String(r.result && r.result.error || '').slice(0, 90));
     setActive('A.xlsx');
-    r = await request('closeWorkbook', { save: false, __targetApp: 'excel', __targetName: 'A.xlsx' });
-    check('host stub: closeWorkbook on the matching target executes with stripped params', r.ok === true && logLines().length === before + 1 && logLines()[before] === 'closeWorkbook|{"save":false}', logLines()[before] || '');
+    r = await request('closeWorkbook', { save: false }, { app: 'excel', name: 'A.xlsx' });
+    check('host stub: closeWorkbook on the matching target executes with clean params', r.ok === true && logLines().length === before + 1 && logLines()[before] === 'closeWorkbook|{"save":false}', logLines()[before] || '');
+
+    // 显式指定的非活动目标：只要它就是绑定目标就放行（不能误要求它必须处于 Active）
+    setActive('B.xlsx');
+    before = logLines().length;
+    r = await request('closeWorkbook', { name: 'A.xlsx', save: false }, { app: 'excel', name: 'A.xlsx' });
+    check('host stub: closeWorkbook(name=A) passes while active is B because the explicit target is the bound target', r.ok === true && logLines().length === before + 1, JSON.stringify(r.result || {}).slice(0, 110));
+    before = logLines().length;
+    r = await request('closeWorkbook', { name: 'C.xlsx', save: false }, { app: 'excel', name: 'A.xlsx' });
+    check('host stub: closeWorkbook(name=C) is refused when the session is bound to A', r.ok === false && r.result.errorType === 'TARGET_MISMATCH' && logLines().length === before, JSON.stringify(r.result || {}).slice(0, 110));
 
     // 无活动对象（应用未注册 / 应用在但没有活动对象）→ 明确的“当前没有打开的…”
     before = logLines().length;
     setActive('__none__');
-    r = await request('setCellValue', { __targetApp: 'excel', __targetName: 'A.xlsx' });
+    r = await request('setCellValue', {}, { app: 'excel', name: 'A.xlsx' });
     check('host stub: no registered app -> 当前没有打开的工作簿（WPS表格未运行…）, nothing executed', r.ok === false && r.result.errorType === 'TARGET_MISMATCH' && r.result.error.includes('当前没有打开的工作簿') && r.result.error.includes('WPS表格') && logLines().length === before, String(r.result && r.result.error || '').slice(0, 110));
     setActive('');
-    r = await request('setCellValue', { __targetApp: 'excel', __targetName: 'A.xlsx' });
+    r = await request('setCellValue', {}, { app: 'excel', name: 'A.xlsx' });
     check('host stub: app running but ActiveWorkbook=$null -> still refused as no active object', r.ok === false && r.result.errorType === 'TARGET_MISMATCH' && r.result.data.activeName === '' && logLines().length === before, String(r.result && r.result.error || '').slice(0, 110));
 
     // word / ppt 文案与 switch 工具；别名 wpp 命中
     before = logLines().length;
     setActive('W.docx');
-    r = await request('insertText', { text: 'x', __targetApp: 'word', __targetName: 'Other.docx' });
+    r = await request('insertText', { text: 'x' }, { app: 'word', name: 'Other.docx' });
     check('host stub: word mismatch names 当前活动文档 + wps_word_switch_document and executes nothing', r.ok === false && r.result.error.includes('当前活动文档是「W.docx」') && r.result.error.includes('wps_word_switch_document') && logLines().length === before, String(r.result && r.result.error || '').slice(0, 100));
     setActive('P.pptx');
-    r = await request('addSlide', { layout: 'blank', __targetApp: 'ppt', __targetName: 'Other.pptx' });
+    r = await request('addSlide', { layout: 'blank' }, { app: 'ppt', name: 'Other.pptx' });
     check('host stub: ppt mismatch names 当前活动演示文稿 + wps_ppt_switch_presentation and executes nothing', r.ok === false && r.result.error.includes('当前活动演示文稿是「P.pptx」') && r.result.error.includes('wps_ppt_switch_presentation') && logLines().length === before, String(r.result && r.result.error || '').slice(0, 100));
-    r = await request('addSlide', { layout: 'blank', __targetApp: 'wpp', __targetName: 'P.pptx' });
-    check('host stub: alias __targetApp=wpp maps to ppt and executes on match', r.ok === true && r.result.data.echo === 'addSlide', JSON.stringify(r).slice(0, 100));
+    r = await request('addSlide', { layout: 'blank' }, { app: 'wpp', name: 'P.pptx' });
+    check('host stub: alias guard.app=wpp maps to ppt and executes on match', r.ok === true && r.result.data.echo === 'addSlide', JSON.stringify(r).slice(0, 100));
     setActive('A.xlsx');
-    r = await request('setCellValue', { __targetApp: 'et', __targetName: 'A.xlsx' });
-    check('host stub: alias __targetApp=et maps to excel and executes on match', r.ok === true && r.result.data.echo === 'setCellValue', JSON.stringify(r).slice(0, 100));
-    r = await request('setCellValue', { __targetName: 'A.xlsx' });
-    check('host stub: __targetName without __targetApp is stripped and not enforced (cannot resolve app)', r.ok === true && !logLines().slice(-1)[0].includes('__target'), logLines().slice(-1)[0] || '');
+    r = await request('setCellValue', {}, { app: 'et', name: 'A.xlsx' });
+    check('host stub: alias guard.app=et maps to excel and executes on match', r.ok === true && r.result.data.echo === 'setCellValue', JSON.stringify(r).slice(0, 100));
+    r = await request('setCellValue', {}, { name: 'A.xlsx' });
+    check('host stub: guard without an app cannot resolve a kind and is not enforced', r.ok === true && !logLines().slice(-1)[0].includes('__target'), logLines().slice(-1)[0] || '');
+
+    // PPT 显式 presentationName：目标等于绑定就放行（即使 Active 是另一份）；不等则拒绝
+    setActive('Other.pptx');
+    before = logLines().length;
+    r = await request('addSlide', { layout: 'blank', presentationName: 'P.pptx' }, { app: 'ppt', name: 'P.pptx' });
+    check('host stub: addSlide(presentationName=P) passes while active is Other', r.ok === true && logLines().length === before + 1, JSON.stringify(r.result || {}).slice(0, 110));
+    before = logLines().length;
+    r = await request('addSlide', { layout: 'blank', presentationName: 'Other.pptx' }, { app: 'ppt', name: 'P.pptx' });
+    check('host stub: addSlide(presentationName=Other) is refused when bound to P', r.ok === false && r.result.errorType === 'TARGET_MISMATCH' && logLines().length === before, JSON.stringify(r.result || {}).slice(0, 110));
 
     host.stdin.write(JSON.stringify({ id: 999, action: '__shutdown', params: {} }) + '\n');
     await sleep(400);

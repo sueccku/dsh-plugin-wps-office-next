@@ -16,7 +16,7 @@
  *      一旦我被修改，请更新我的头部注释。
  */
 import { ToolInputSchema, ToolParameterSchema } from '../types/tools';
-export type ShapeProblemKind = 'shape' | 'unknown' | 'missing-required';
+export type ShapeProblemKind = 'shape' | 'unknown' | 'missing-required' | 'value';
 export interface ShapeProblem {
     kind: ShapeProblemKind;
     /** 实参路径：顶层是 `range`，嵌套是 `range.start` / `calls[0].tool`。 */
@@ -24,6 +24,8 @@ export interface ShapeProblem {
     /** kind=shape 时：声明能接受哪些类型、实际收到什么。 */
     expected?: string;
     actual?: string;
+    /** kind=value 时：允许的枚举值或约束描述。 */
+    expectedValues?: Array<string | number | boolean>;
     /** kind=unknown 时：这一层声明了哪些键。 */
     accepted?: string[];
 }
@@ -37,4 +39,6 @@ export declare function actualType(value: unknown): string;
 export declare function findShapeProblem(schema: ToolParameterSchema, value: unknown, path: string): ShapeProblem | null;
 /** 顶层检查：必填 → 未知键 → 递归形状。返回第一处问题；null 表示结构上没问题。 */
 export declare function findArgumentProblem(schema: ToolInputSchema | undefined, args: Record<string, unknown> | undefined): ShapeProblem | null;
+/** Recursively fill schema defaults into a copy; handlers still see explicit values unchanged. */
+export declare function applySchemaDefaults<T extends Record<string, unknown>>(schema: ToolInputSchema | undefined, args: T): T;
 //# sourceMappingURL=arg-shape.d.ts.map

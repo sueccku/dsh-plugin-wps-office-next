@@ -52,7 +52,8 @@ check('fit-to-page switches the scale mode', ok(fitRes) && textOf(fitRes).includ
 const zoomRes = await call('wps_excel_set_sheet_page_setup', { sheet: SHEET, zoom: 90 });
 check('zoom switches back to a percentage', ok(zoomRes) && textOf(zoomRes).includes('90%'), textOf(zoomRes).replace(/\n/g, ' | ').slice(0, 130));
 const badPaperRes = await call('wps_excel_set_sheet_page_setup', { sheet: SHEET, paperSize: 'nonsense' });
-check('an unknown paper size is rejected, not ignored', !ok(badPaperRes) && textOf(badPaperRes).includes('unknown paperSize'), textOf(badPaperRes).slice(0, 90));
+const badPaperText = textOf(badPaperRes);
+check('an unknown paper size is rejected, not ignored', !ok(badPaperRes) && badPaperText.includes('INVALID_PARAMS') && badPaperText.includes('参数 paperSize 的值无效') && badPaperText.includes('A4'), badPaperText.replace(/\n/g, ' | ').slice(0, 160));
 
 // ---- 打印标题 / 页眉页脚 ----
 const titleRes = await call('wps_excel_set_sheet_print_titles', { sheet: SHEET, printTitleRows: '$1:$1' });
@@ -74,7 +75,8 @@ check('a sheet can be very hidden', ok(veryHiddenRes) && textOf(veryHiddenRes).i
 const showRes = await call('wps_excel_set_sheet_appearance', { sheet: 'Extra', visible: 'visible' });
 check('a hidden sheet can be shown again', ok(showRes) && textOf(showRes).includes('工作表: 可见'), textOf(showRes).split('\n').slice(-1)[0].slice(0, 100));
 const badVisibleRes = await call('wps_excel_set_sheet_appearance', { sheet: 'Extra', visible: 'sometimes' });
-check('an unknown visibility value is rejected', !ok(badVisibleRes) && textOf(badVisibleRes).includes('unknown visible'), textOf(badVisibleRes).slice(0, 80));
+const badVisibleText = textOf(badVisibleRes);
+check('an unknown visibility value is rejected', !ok(badVisibleRes) && badVisibleText.includes('INVALID_PARAMS') && badVisibleText.includes('参数 visible 的值无效') && badVisibleText.includes('veryHidden'), badVisibleText.replace(/\n/g, ' | ').slice(0, 160));
 
 // ---- 分级显示与分页符 ----
 await viaCall('wps_excel_group_rows', { startRow: 2, endRow: 4 });

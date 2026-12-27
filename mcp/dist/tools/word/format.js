@@ -16,7 +16,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.formatTools = exports.getPageSetupHandler = exports.getPageSetupDefinition = exports.setPageSetupHandler = exports.setPageSetupDefinition = exports.insertBookmarkHandler = exports.insertBookmarkDefinition = exports.generateTocHandler = exports.generateTocDefinition = exports.setFontHandler = exports.setFontDefinition = exports.applyStyleHandler = exports.applyStyleDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const style_names_1 = require("./style-names");
@@ -95,7 +94,7 @@ const applyStyleHandler = async (args) => {
                 lines.push(`注意：段落样式作用于与范围相交的整段，本次连带影响了 ${paragraphs.length} 个段落。范围只能决定从哪一段开始。`);
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: lines.join('\n') }],
             };
@@ -108,7 +107,7 @@ const applyStyleHandler = async (args) => {
                 : '下一步：样式名必须与文档里的完全一致（中文名中间有空格，如「标题 1」）；可用 wps_word_get_paragraphs 看当前段落在用的样式名。';
             const errText = `应用样式失败: ${response.error}\n请求的样式: 「${styleName}」→ 实际发送: 「${resolved.name}」\n${hint}`;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: errText }],
                 error: response.error,
@@ -118,7 +117,7 @@ const applyStyleHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `应用样式出错: ${errMsg}` }],
             error: errMsg,
@@ -188,7 +187,7 @@ const setFontHandler = async (args) => {
     if (!fontName && !fontSize && bold === undefined && italic === undefined &&
         underline === undefined && !color) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '请至少指定一个字体属性（如 fontName、fontSize、bold 等）' }],
             error: '没有指定任何字体属性',
@@ -230,7 +229,7 @@ const setFontHandler = async (args) => {
                 ? '\n注意：作用范围里没有任何字符，格式没有实际落点。请用 range:{start,end} 指定文字范围（先用 wps_word_get_paragraphs 取坐标），或先在文档里选中内容。'
                 : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -242,7 +241,7 @@ const setFontHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置字体失败: ${response.error}` }],
                 error: response.error,
@@ -252,7 +251,7 @@ const setFontHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置字体出错: ${errMsg}` }],
             error: errMsg,
@@ -313,7 +312,7 @@ const generateTocHandler = async (args) => {
             // update 模式不新插目录，所以不要报"插到了哪里"—— 如实回报刷新了几份、共几条条目。
             if ((d.action || 'insert') === 'update') {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: true,
                     content: [
                         {
@@ -324,7 +323,7 @@ const generateTocHandler = async (args) => {
                 };
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -336,7 +335,7 @@ const generateTocHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `生成目录失败: ${response.error}` }],
                 error: response.error,
@@ -346,7 +345,7 @@ const generateTocHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `生成目录出错: ${errMsg}` }],
             error: errMsg,
@@ -388,7 +387,7 @@ const insertBookmarkHandler = async (args) => {
         const response = await wps_client_1.wpsClient.executeMethod('insertBookmark', { name }, wps_1.WpsAppType.WRITER);
         if (response.success) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -400,7 +399,7 @@ const insertBookmarkHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `插入书签失败: ${response.error}` }],
                 error: response.error,
@@ -410,7 +409,7 @@ const insertBookmarkHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `插入书签出错: ${errMsg}` }],
             error: errMsg,
@@ -481,7 +480,7 @@ const setPageSetupHandler = async (args) => {
     if (!orientation && !paperSize && topMargin === undefined && bottomMargin === undefined &&
         leftMargin === undefined && rightMargin === undefined && section === undefined) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '请至少指定一个页面设置属性（如 orientation、paperSize、topMargin 等），或者给一个 section 来读该节现状' }],
             error: '没有指定任何页面设置属性',
@@ -511,7 +510,7 @@ const setPageSetupHandler = async (args) => {
             if (s.rightMargin !== undefined)
                 desc += `右边距: ${s.rightMargin}pt\n`;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -523,7 +522,7 @@ const setPageSetupHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置页面布局失败: ${response.error}` }],
                 error: response.error,
@@ -533,7 +532,7 @@ const setPageSetupHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置页面布局出错: ${errMsg}` }],
             error: errMsg,
@@ -574,10 +573,10 @@ const getPageSetupHandler = async (args) => {
                 `页面: ${d.pageWidth}pt x ${d.pageHeight}pt`,
                 `边距: 上 ${d.topMargin}pt / 下 ${d.bottomMargin}pt / 左 ${d.leftMargin}pt / 右 ${d.rightMargin}pt`,
             ];
-            return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: parts.join('\n') }] };
+            return { id: '', success: true, content: [{ type: 'text', text: parts.join('\n') }] };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `读取页面设置失败: ${response.error}` }],
             error: response.error,
@@ -586,7 +585,7 @@ const getPageSetupHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `读取页面设置出错: ${errMsg}` }],
             error: errMsg,

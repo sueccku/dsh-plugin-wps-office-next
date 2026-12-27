@@ -4,7 +4,6 @@
  * Pos: Excel 工作簿管理工具实现。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -50,7 +49,7 @@ export const openWorkbookHandler: ToolHandler = async (
   const { path, readOnly, updateLinks } = args as { path: string; readOnly?: boolean; updateLinks?: boolean };
   if (!path) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '请提供工作簿文件路径' }],
       error: '缺少文件路径',
@@ -73,17 +72,17 @@ export const openWorkbookHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `打开工作簿失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `打开工作簿失败: ${response.error}` }], error: response.error };
     }
     // 回显实际生效的打开模式：默认只读，写/保存会被桥拒绝；要改原件必须 readOnly:false 重开或 save_as。
     const modeNote =
       readOnly === false
         ? '生效模式：可写（readOnly:false）'
         : '生效模式：只读（默认；要保存需 readOnly:false 重开或 save_as）';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}\n${modeNote}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `工作簿已打开: ${path}\n${modeNote}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `打开工作簿出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `打开工作簿出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -113,7 +112,7 @@ export const getOpenWorkbooksHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取工作簿列表失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `获取工作簿列表失败: ${response.error}` }], error: response.error };
     }
     // The bridge returns one object per workbook ({name, path, sheets, active}); joining them
     // straight into the text printed "[object Object]" for every open workbook.
@@ -126,10 +125,10 @@ export const getOpenWorkbooksHandler: ToolHandler = async (
       if (entry?.active) parts.push('当前活动');
       return parts.join(' | ');
     });
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已打开的工作簿 (${list.length}个):\n${list.join('\n') || '无'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `已打开的工作簿 (${list.length}个):\n${list.join('\n') || '无'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取工作簿列表出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `获取工作簿列表出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -157,7 +156,7 @@ export const switchWorkbookHandler: ToolHandler = async (
 ): Promise<ToolCallResult> => {
   const { name } = args as { name: string };
   if (!name) {
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '请提供工作簿名称' }], error: '缺少工作簿名称' };
+    return { id: '', success: false, content: [{ type: 'text', text: '请提供工作簿名称' }], error: '缺少工作簿名称' };
   }
   try {
     const response = await wpsClient.executeMethod<{ message: string }>(
@@ -166,12 +165,12 @@ export const switchWorkbookHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `切换工作簿失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `切换工作簿失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `已切换到工作簿: ${name}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `已切换到工作簿: ${name}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `切换工作簿出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `切换工作簿出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -214,17 +213,17 @@ export const closeWorkbookHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `关闭工作簿失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `关闭工作簿失败: ${response.error}` }], error: response.error };
     }
     // Report what actually happened, not what was asked for: closing a never-saved workbook
     // with save=true drops the save instead of raising a modal Save As dialog.
     const closed = response.data?.closed ?? name ?? '(当前工作簿)';
     const savedNote = response.data?.saved ? '（已保存）' : '（未保存）';
     const warnNote = response.data?.warning ? `\n注意: ${response.data.warning}` : '';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `工作簿已关闭: ${closed}${savedNote}${warnNote}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `工作簿已关闭: ${closed}${savedNote}${warnNote}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `关闭工作簿出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `关闭工作簿出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -252,12 +251,12 @@ export const createWorkbookHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `新建工作簿失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `新建工作簿失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '新工作簿已创建' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '新工作簿已创建' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `新建工作簿出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `新建工作簿出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -290,12 +289,12 @@ export const getCellValueHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取单元格值失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `获取单元格值失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `单元格值: ${JSON.stringify(response.data?.value)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `单元格值: ${JSON.stringify(response.data?.value)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取单元格值出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `获取单元格值出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -329,12 +328,12 @@ export const setCellValueHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置单元格值失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `设置单元格值失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `单元格值已设置: ${sheet}!R${row}C${col} = ${value}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `单元格值已设置: ${sheet}!R${row}C${col} = ${value}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `设置单元格值出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `设置单元格值出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -366,12 +365,12 @@ export const getFormulaHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取公式失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `获取公式失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `单元格 ${cell} 的公式: ${response.data?.formula || '无公式'}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `单元格 ${cell} 的公式: ${response.data?.formula || '无公式'}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取公式出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `获取公式出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -403,12 +402,12 @@ export const getCellInfoHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取单元格信息失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `获取单元格信息失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `单元格 ${cell} 信息:\n${JSON.stringify(response.data, null, 2)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `单元格 ${cell} 信息:\n${JSON.stringify(response.data, null, 2)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `获取单元格信息出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `获取单元格信息出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -445,13 +444,13 @@ export const clearRangeHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `清除范围失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `清除范围失败: ${response.error}` }], error: response.error };
     }
     const typeLabel = type === 'contents' ? '内容' : type === 'formats' ? '格式' : '全部';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `范围 ${range} 的${typeLabel}已清除${impactText(response.data?.impact)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `范围 ${range} 的${typeLabel}已清除${impactText(response.data?.impact)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `清除范围出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `清除范围出错: ${errMsg}` }], error: errMsg };
   }
 };
 

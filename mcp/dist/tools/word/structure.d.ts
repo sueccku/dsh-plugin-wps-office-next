@@ -1,3 +1,9 @@
+/**
+ * Input: Word 域 / 选区 / 保护的参数
+ * Output: 这些能力的工具结果
+ * Pos: P1（2026-10-19）新增的 Word 结构能力。工具默认隐藏，不占广告面。
+ *      每个 handler 都只做 dispatch；COM 细节在 mcp/scripts/wps-com.ps1 的对应 action。
+ */
 import { ToolDefinition, ToolHandler, RegisteredTool } from '../../types/tools';
 export declare const getFieldsDefinition: ToolDefinition;
 export declare const getFieldsHandler: ToolHandler;

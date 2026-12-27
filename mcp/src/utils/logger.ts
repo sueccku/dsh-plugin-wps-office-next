@@ -271,8 +271,10 @@ const isEnvTrue = (value?: string): boolean => {
  * 创建Logger实例
  */
 const createLogger = (name: string): winston.Logger => {
-  const homeDir = process.env.HOME || process.env.USERPROFILE || require('os').homedir();
-  const logDir = path.join(homeDir, '.wps-office-mcp', 'logs');
+    const homeDir = process.env.HOME || process.env.USERPROFILE || require('os').homedir();
+    // WPS_OFFICE_LOG_DIR lets tests / verify:package keep every log write inside their own
+    // throw-away directory instead of the real user profile. Default behaviour is unchanged.
+    const logDir = process.env.WPS_OFFICE_LOG_DIR || path.join(homeDir, '.wps-office-mcp', 'logs');
   // MCP 默认走 stdio 协议，stdout 必须保持纯净；仅在显式开启时才输出 Console 日志
   const enableConsoleLog = isEnvTrue(process.env.MCP_CONSOLE_LOG);
   const transports: winston.transport[] = [

@@ -180,22 +180,6 @@ export function domainTests(domain, allFiles) {
 //   * 其它（package.json → gates:package、ci.yml → gates:release 等）。
 // 输出只是**建议**：是否跑、跑多少，仍按 AGENTS.md（用户说「跑」才跑整轮 / e2e / install）。
 
-const STATIC_FILES = [
-  "spec-reproduction.test.mjs",
-  "contract-drift.test.mjs",
-  "runtime-contract.test.mjs",
-  "mcp-runtime-rules.test.mjs",
-  "p1-surface.test.mjs",
-  "tool-schema-fixes.test.mjs",
-  "contract-gaps.test.mjs",
-  "watchdog.test.mjs",
-  "write-policy-gate.test.mjs",
-  "logging-safety.test.mjs",
-  "target-binding-unit.test.mjs",
-  "eval-smoke-static.test.mjs",
-  "harness-usage-gate.test.mjs",
-];
-
 const RULES = [
   // 桥 / 宿主
   { match: /^(mcp\/scripts\/|host\/)/, tier: "core", static: ["write-policy-gate.test.mjs", "com-boundary-gate.test.mjs"], gates: ["npm run gates:quick"], reason: "桥 / 宿主源码：core（覆盖写策略、错误契约、目标守卫；整轮由用户决定）" },
@@ -277,7 +261,14 @@ export function suggestRegression(paths, opts = {}) {
       let ruleFiles = [];
       if (rule.domain) ruleFiles = domainTests(rule.domain, all);
       for (const f of ruleFiles) domainFiles.add(f);
-      for (const s of rule.static || []) if (have.has(s)) staticTests.add(s);
+      for (const s of rule.static || []) {
+        if (!have.has(s)) continue;
+        // A rule may name both static and live regression files (e.g. the shared harness).
+        // Only files actually in the static manifest are run without WPS; live ones must be
+        // surfaced as WPS files, not printed as "node test/..." static commands.
+        if (staticSet.has(s)) staticTests.add(s);
+        else files.add(s);
+      }
       for (const g of rule.gates || []) gates.add(g);
       if (rule.tier === "core" || rule.tier === "smoke") {
         if (rule.tier === "core") { needCore = true; if (!coreReason) coreReason = rule.reason; }
@@ -320,15 +311,9 @@ export function suggestRegression(paths, opts = {}) {
       tierReason = "没有需要 WPS 的改动（静态检查 / 文档类）";
     }
   }
-  // 列出的相关文件 = 显式改动的 WPS 测试 + 域测试里属于所选分层的那些（避免把整域 17 个文件都塞给 `-Tier core`）。
-  let wpsFiles;
-  if (tier === "smoke" || tier === "core") {
-    const tierSet = tier === "smoke" ? smoke : core;
-    wpsFiles = [...new Set([...explicitWps, ...[...domainFiles].filter((f) => tierSet.has(f))])]
-      .sort((a, b) => a.localeCompare(b));
-  } else {
-    wpsFiles = [...new Set([...explicitWps, ...domainFiles])].sort((a, b) => a.localeCompare(b));
-  }
+  // Never silently drop domain tests outside the chosen tier: they are surfaced in `files` and
+  // get their own explicit `node test/...` command below (a tier command alone would miss them).
+  const wpsFiles = [...new Set([...explicitWps, ...domainFiles])].sort((a, b) => a.localeCompare(b));
   if (tier === "none" && wpsFiles.length > 0 && !tierReason.includes("直接运行")) {
     tierReason = "相关 WPS 测试不在 smoke/core 分层里：直接运行列出的文件即可";
   }

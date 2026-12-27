@@ -14,7 +14,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.pivotTools = exports.updatePivotTableHandler = exports.updatePivotTableDefinition = exports.createPivotTableHandler = exports.createPivotTableDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -107,7 +106,7 @@ const createPivotTableHandler = async (args) => {
     // 参数校验：必填项检查
     if (!config.sourceRange || config.sourceRange.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '数据源范围(sourceRange)不能为空' }],
             error: '参数错误：sourceRange为空',
@@ -115,7 +114,7 @@ const createPivotTableHandler = async (args) => {
     }
     if (!config.destinationCell || config.destinationCell.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '放置位置(destinationCell)不能为空' }],
             error: '参数错误：destinationCell为空',
@@ -123,7 +122,7 @@ const createPivotTableHandler = async (args) => {
     }
     if (!config.rowFields || config.rowFields.length === 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '行字段(rowFields)至少需要一个字段' }],
             error: '参数错误：rowFields为空',
@@ -131,7 +130,7 @@ const createPivotTableHandler = async (args) => {
     }
     if (!config.valueFields || config.valueFields.length === 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '值字段(valueFields)至少需要一个字段' }],
             error: '参数错误：valueFields为空',
@@ -142,7 +141,7 @@ const createPivotTableHandler = async (args) => {
     for (const vf of config.valueFields) {
         if (!vf.field || vf.field.trim() === '') {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: '值字段的field不能为空，请指定要汇总的字段名' }],
                 error: '参数错误：valueFields中field为空',
@@ -150,7 +149,7 @@ const createPivotTableHandler = async (args) => {
         }
         if (!vf.aggregation || !validAggregations.includes(vf.aggregation)) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{
                         type: 'text',
@@ -174,7 +173,7 @@ const createPivotTableHandler = async (args) => {
         if (response.success && response.data) {
             const result = response.data;
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -197,7 +196,7 @@ const createPivotTableHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `创建透视表失败: ${response.error}` }],
                 error: response.error,
@@ -207,7 +206,7 @@ const createPivotTableHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `创建透视表出错: ${errMsg}` }],
             error: errMsg,
@@ -330,7 +329,7 @@ const updatePivotTableHandler = async (args) => {
     // 至少要有一种方式定位透视表
     if (!pivotTableName && !pivotTableCell) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{
                     type: 'text',
@@ -352,7 +351,7 @@ const updatePivotTableHandler = async (args) => {
         refresh === true;
     if (!hasOperations) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{
                     type: 'text',
@@ -369,7 +368,7 @@ const updatePivotTableHandler = async (args) => {
         for (const vf of fields) {
             if (!vf.field || vf.field.trim() === '') {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: false,
                     content: [{ type: 'text', text: `${fieldName}中的field不能为空` }],
                     error: `参数错误：${fieldName}中field为空`,
@@ -377,7 +376,7 @@ const updatePivotTableHandler = async (args) => {
             }
             if (!vf.aggregation || !validAggregations.includes(vf.aggregation)) {
                 return {
-                    id: (0, uuid_1.v4)(),
+                    id: '',
                     success: false,
                     content: [{
                             type: 'text',
@@ -418,14 +417,14 @@ const updatePivotTableHandler = async (args) => {
                 output += `- ${op.operation}: ${status} - ${op.message}\n`;
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: output }],
             };
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `更新透视表失败: ${response.error}` }],
                 error: response.error,
@@ -435,7 +434,7 @@ const updatePivotTableHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `更新透视表出错: ${errMsg}` }],
             error: errMsg,

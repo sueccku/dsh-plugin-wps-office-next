@@ -14,7 +14,6 @@
  * - wps_ppt_set_slide_footer: 一次设置页码/页脚文字/日期时间（三合一）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -95,7 +94,7 @@ export const setSlideBackgroundHandler: ToolHandler = async (
       };
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -106,7 +105,7 @@ export const setSlideBackgroundHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置幻灯片背景失败: ${response.error}` }],
         error: response.error,
@@ -115,7 +114,7 @@ export const setSlideBackgroundHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置幻灯片背景出错: ${errMsg}` }],
       error: errMsg,
@@ -186,7 +185,7 @@ export const setBackgroundColorHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -197,7 +196,7 @@ export const setBackgroundColorHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置背景颜色失败: ${response.error}` }],
         error: response.error,
@@ -206,7 +205,7 @@ export const setBackgroundColorHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置背景颜色出错: ${errMsg}` }],
       error: errMsg,
@@ -264,7 +263,7 @@ export const setBackgroundImageHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -275,7 +274,7 @@ export const setBackgroundImageHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置背景图片失败: ${response.error}` }],
         error: response.error,
@@ -284,7 +283,7 @@ export const setBackgroundImageHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置背景图片出错: ${errMsg}` }],
       error: errMsg,
@@ -351,13 +350,13 @@ export const duplicateShapeHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `复制形状失败: ${response.error}` }],
         error: response.error,
@@ -366,7 +365,7 @@ export const duplicateShapeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `复制形状出错: ${errMsg}` }],
       error: errMsg,
@@ -442,7 +441,7 @@ export const setShapeZOrderHandler: ToolHandler = async (
       };
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -453,7 +452,7 @@ export const setShapeZOrderHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `调整形状层级失败: ${response.error}` }],
         error: response.error,
@@ -462,7 +461,7 @@ export const setShapeZOrderHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `调整形状层级出错: ${errMsg}` }],
       error: errMsg,
@@ -503,17 +502,17 @@ export const setSlideFooterHandler: ToolHandler = async (args: Record<string, un
       WpsAppType.PRESENTATION
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置页脚失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '设置页脚失败: ' + response.error }], error: response.error };
     }
     const d = response.data || {};
     const applied = d.applied || [];
     const lines = ['页脚已更新（' + applied.join(', ') + '）'];
     lines.push('  页脚: ' + (d.footerVisible ? '显示' : '隐藏') + '；文字: ' + (d.footerText ? d.footerText : '(空)'));
     lines.push('  幻灯片编号: ' + (d.slideNumberVisible ? '显示' : '隐藏') + '；日期: ' + (d.dateVisible ? '显示' : '隐藏'));
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: lines.join('\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: lines.join('\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置页脚出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '设置页脚出错: ' + errMsg }], error: errMsg };
   }
 };
 

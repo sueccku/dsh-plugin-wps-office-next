@@ -16,7 +16,7 @@
 wps_excel_get_open_workbooks            # 有几本打开
 wps_excel_switch_workbook {name}        # 点名源工作簿（多本时必做）
 wps_excel_get_sheet_info {sheet}        # usedRange / 表头
-wps_excel_read_range {range:"A1:F200", sheet}   # 一次读成二维数组
+wps_excel_read_range {range:"A1:F200", sheet}   # 一次读成格式化文本（每行“第N行: a \\| b \\| c”，不是 JSON 数组）
 ```
 
 - 一次读**一整块**，不要逐格读。
@@ -30,7 +30,7 @@ wps_word_create_document                # 或 wps_word_open_document {path}
 wps_word_get_active_document            # 核对：name / path 是不是我要写的那份
 wps_word_insert_text {text, position:"end"}
 wps_word_apply_style {styleName:"标题 1", range:{start,end}}
-wps_word_insert_table                   # 表格数据用表格，不要用正文空格对齐
+wps_call {tool:"wps_word_insert_table", args:{}}  # 表格数据用表格，不要用正文空格对齐（未广告）
 wps_word_set_table_cell {table, row, column, text}
 ```
 

@@ -36,7 +36,9 @@ while ($true) {
     try { if ($delayFile -and (Test-Path $delayFile)) { $delay = [int](Get-Content -LiteralPath $delayFile -Raw) } } catch { $delay = 0 }
     if ($delay -gt 0) { Start-Sleep -Milliseconds $delay }
     $req = $line | ConvertFrom-Json
-    [Console]::Out.WriteLine('{"id":' + $req.id + ',"ok":true,"result":{"success":true,"data":{"stub":true}},"ms":0}')
+    $touched = ''
+    if ($req.action -ne 'ping') { $touched = ',"wpsTouched":true' }
+    [Console]::Out.WriteLine('{"id":' + $req.id + ',"ok":true,"result":{"success":true,"data":{"stub":true}},"ms":0' + $touched + '}')
     [Console]::Out.Flush()
 }
 `;
@@ -113,11 +115,14 @@ check(
 check('a timed-out long retry still reports the state is unknown and names the action', !longSuspect.ok && longSuspect.error.includes('状态未知') && longSuspect.error.includes('convertToPDF'), (longSuspect.error || '').slice(0, 110));
 check('a failed long retry leaves the host suspect', host.isSuspect === true, 'isSuspect=' + host.isSuspect);
 
-// 3. One success clears the suspicion and restores the normal budget.
+// 3. A successful ping proves nothing about WPS; only a real WPS-touching success clears suspicion
+//    and restores the normal budget. The stub marks ping as untouched and every other action as touched.
 setDelay(0);
-const recovered = await timed('ping');
+const pingOnly = await timed('ping');
+check('a successful ping alone does not clear suspicion', pingOnly.ok === true && host.isSuspect === true, 'isSuspect=' + host.isSuspect);
+const recovered = await timed('getAppInfo');
 check('a call that answers again succeeds', recovered.ok === true, JSON.stringify(recovered).slice(0, 90));
-check('success clears the suspect flag', host.isSuspect === false, 'isSuspect=' + host.isSuspect);
+check('a WPS-touching success clears the suspect flag', host.isSuspect === false, 'isSuspect=' + host.isSuspect);
 
 setDelay(60000);
 const fourth = await timed('ping');
@@ -125,7 +130,7 @@ check('the normal timeout is back after a success', budgetOf(fourth.error) === 1
 
 // 4. Nothing may be retried behind the caller's back: five calls, five requests delivered.
 const logged = existsSync(logFile) ? readFileSync(logFile, 'utf8').trim().split(/\r?\n/).filter(Boolean) : [];
-check('no call was silently retried', logged.length === 5, logged.length + ' request(s) reached the host for 5 calls');
+check('no call was silently retried', logged.length === 6, logged.length + ' request(s) reached the host for 6 calls');
 
 setDelay(0);
 await host.stop();

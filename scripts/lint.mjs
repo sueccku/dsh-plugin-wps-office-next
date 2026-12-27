@@ -3,6 +3,7 @@
 // Run: node scripts/lint.mjs [--quiet]
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { createRequire } from 'node:module';
 import { collectAlertsViolations } from './lint-alerts.mjs';
 import { collectBoundaryViolations } from './lint-com-boundary.mjs';
 
@@ -24,7 +25,7 @@ function walk(dir, out = []) {
 }
 
 function textFiles() {
-  const dirs = ['mcp/src', 'scripts', 'test', 'skills', 'docs', 'baseline'];
+  const dirs = ['mcp/src', 'mcp/scripts', 'scripts', 'test', 'skills', 'docs', 'baseline', 'host', '.github'];
   const files = [];
   for (const d of dirs) {
     const full = join(ROOT, d);
@@ -39,20 +40,42 @@ function textFiles() {
 
 const files = textFiles();
 
-// 1) 手写 PowerShell 的字节约定（生成物 host/wps-actions.ps1 由 CI 对账，不在此列）
-// FIXES 92（P8）：scripts/run-tests.ps1 原先**含中文却不带 BOM**，而 Windows PowerShell 5.1 会把无 BOM 的
-// 文件按 ANSI/GBK 读 —— 实测中文注释把紧随其后的那条语句（$summaryRows = @()）整个吞掉：于是第一次
-// `$null += [ordered]@{...}` 把变量变成了字典，第二次 `+=` 就抛「Item has already been added」，
-// test/summary.json 的 perFile 只剩第一个文件那一行（48 行丢 47 行），而 totals 是另一条累加所以看着正常。
-// 补上 BOM 后立刻恢复。教训：**含非 ASCII 的手写 .ps1 必须带 BOM**，这份清单不能只列两个文件。
-// 每条 = [路径, 是否要 BOM, 是否要 CRLF]。\`scripts/*.ps1\` 按本目录既有约定是 **LF**
-// （\`build-host-actions.ps1\` 也是 LF，且 \`.gitattributes\` 写着 \`* -text\`「never rewrite line endings」），
-// 所以对它**只强制 BOM**，不动行尾；host/ 与 mcp/scripts/ 下的是 CRLF。
-for (const [rel, wantBom, wantCrlf] of [['mcp/scripts/wps-com.ps1', false, true], ['host/wps-com-host.ps1', true, true], ['scripts/run-tests.ps1', true, false], ['scripts/reap-wps.ps1', false, false]]) {
-  const buf = readFileSync(join(ROOT, rel));
+// 1) PowerShell 字节约定：所有“会被 PowerShell 5.1 直接执行”的 .ps1，只要含非 ASCII 就必须带
+//    UTF-8 BOM（否则按 ANSI/GBK 读取会吞语句/破坏中文）；无 BOM 的只能是纯 ASCII。唯一例外是
+//    mcp/scripts/wps-com.ps1：它是上游源脚本，只被 build-host-actions.ps1 以 UTF-8 文本读取后生成
+//    host/wps-actions.ps1，从不直接执行。逐文件硬编码两张清单会继续漏掉新增脚本。
+const NON_EXECUTED_PS1_SOURCES = new Set(['mcp/scripts/wps-com.ps1']);
+for (const file of files.filter((f) => f.endsWith('.ps1'))) {
+  const rel = relative(ROOT, file).replace(/\\/g, '/');
+  if (NON_EXECUTED_PS1_SOURCES.has(rel)) continue;
+  const buf = readFileSync(file);
   const hasBom = buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf;
-  if (hasBom !== wantBom) bad('ps1-bom', join(ROOT, rel), 'BOM=' + hasBom + ' 期望 ' + wantBom);
-  if (wantCrlf && /[^\r]\n/.test(buf.toString('utf8'))) bad('ps1-crlf', join(ROOT, rel), '存在裸 LF');
+  const hasNonAscii = buf.some((b) => b > 0x7f);
+  if (hasNonAscii && !hasBom) bad('ps1-bom', file, '含非 ASCII 但没有 UTF-8 BOM（PowerShell 5.1 会按 ANSI 读坏）');
+}
+// Host scripts are spawned directly by PowerShell 5.1 and must keep CRLF; scripts/*.ps1 use LF.
+for (const rel of ['host/wps-com-host.ps1', 'host/wps-actions.ps1', 'mcp/scripts/wps-com.ps1']) {
+  const buf = readFileSync(join(ROOT, rel));
+  if (/[^\r]\n/.test(buf.toString('utf8'))) bad('ps1-crlf', join(ROOT, rel), '存在裸 LF');
+}
+
+// 1b) Actually parse YAML instead of grepping it. A tab or malformed `: ` in ci.yml once made the
+//     whole workflow unparsable while local gates stayed green. cordis.patch.yml carries !!js tags.
+let yaml = null;
+try { yaml = createRequire(import.meta.url)('../mcp/node_modules/js-yaml'); } catch { /* reported below */ }
+const cordisJsType = yaml ? new yaml.Type('tag:yaml.org,2002:js', { kind: 'scalar', construct: (data) => data }) : null;
+const cordisSchema = yaml ? yaml.Schema.create(yaml.DEFAULT_SAFE_SCHEMA, [cordisJsType]) : null;
+for (const file of files.filter((f) => /\.(ya?ml)$/.test(f))) {
+  if (!yaml) { bad('yaml-parse', file, 'js-yaml 不可用（期望 mcp/node_modules/js-yaml）'); break; }
+  try {
+    const doc = /cordis\.patch\.yml$/.test(file)
+      ? yaml.safeLoad(readFileSync(file, 'utf8'), { filename: file, schema: cordisSchema })
+      : yaml.safeLoad(readFileSync(file, 'utf8'), { filename: file });
+    if (doc === null || typeof doc !== 'object') bad('yaml-parse', file, 'YAML 顶层不是对象/数组');
+    if (/cordis\.patch\.yml$/.test(file) && !Array.isArray(doc)) bad('yaml-parse', file, 'cordis.patch.yml 顶层应为数组（- insert: ...）');
+  } catch (error) {
+    bad('yaml-parse', file, String(error && (error.reason || error.message) || error).slice(0, 180));
+  }
 }
 
 // 2) 文本文件里不许有制表符、不许行尾空白、必须以换行结尾

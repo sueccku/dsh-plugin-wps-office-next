@@ -24,7 +24,6 @@
  * - wps_ppt_set_shape_fill: 设置形状填充颜色
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -79,7 +78,7 @@ export const deleteSlideHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -90,7 +89,7 @@ export const deleteSlideHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `删除幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -99,7 +98,7 @@ export const deleteSlideHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `删除幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -156,7 +155,7 @@ export const moveSlideHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -167,7 +166,7 @@ export const moveSlideHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `移动幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -176,7 +175,7 @@ export const moveSlideHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `移动幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -220,7 +219,7 @@ export const getSlideCountHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -231,7 +230,7 @@ export const getSlideCountHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取幻灯片总数失败: ${response.error}` }],
         error: response.error,
@@ -240,7 +239,7 @@ export const getSlideCountHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取幻灯片总数出错: ${errMsg}` }],
       error: errMsg,
@@ -334,13 +333,13 @@ export const getSlideInfoHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取幻灯片信息失败: ${response.error}` }],
         error: response.error,
@@ -349,7 +348,7 @@ export const getSlideInfoHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取幻灯片信息出错: ${errMsg}` }],
       error: errMsg,
@@ -399,7 +398,7 @@ export const switchSlideHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -410,7 +409,7 @@ export const switchSlideHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `切换幻灯片失败: ${response.error}` }],
         error: response.error,
@@ -419,7 +418,7 @@ export const switchSlideHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `切换幻灯片出错: ${errMsg}` }],
       error: errMsg,
@@ -497,7 +496,7 @@ export const setSlideLayoutHandler: ToolHandler = async (
       };
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -508,7 +507,7 @@ export const setSlideLayoutHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置幻灯片布局失败: ${response.error}` }],
         error: response.error,
@@ -517,7 +516,7 @@ export const setSlideLayoutHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置幻灯片布局出错: ${errMsg}` }],
       error: errMsg,
@@ -579,7 +578,7 @@ export const getSlideNotesHandler: ToolHandler = async (
       if (all) {
         const d = response.data;
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [{
             type: 'text',
@@ -589,7 +588,7 @@ export const getSlideNotesHandler: ToolHandler = async (
       }
       const notes = response.data.notes || '';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -602,7 +601,7 @@ export const getSlideNotesHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取幻灯片备注失败: ${response.error}` }],
         error: response.error,
@@ -611,7 +610,7 @@ export const getSlideNotesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取幻灯片备注出错: ${errMsg}` }],
       error: errMsg,
@@ -668,7 +667,7 @@ export const setSlideNotesHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -679,7 +678,7 @@ export const setSlideNotesHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置幻灯片备注失败: ${response.error}` }],
         error: response.error,
@@ -688,7 +687,7 @@ export const setSlideNotesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置幻灯片备注出错: ${errMsg}` }],
       error: errMsg,
@@ -809,7 +808,7 @@ export const addShapeHandler: ToolHandler = async (
       const typeName = shapeNameMap[type || 'rectangle'] || type;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -820,7 +819,7 @@ export const addShapeHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `添加形状失败: ${response.error}` }],
         error: response.error,
@@ -829,7 +828,7 @@ export const addShapeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `添加形状出错: ${errMsg}` }],
       error: errMsg,
@@ -931,13 +930,13 @@ export const setShapeStyleHandler: ToolHandler = async (
       }
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: output }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置形状样式失败: ${response.error}` }],
         error: response.error,
@@ -946,7 +945,7 @@ export const setShapeStyleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置形状样式出错: ${errMsg}` }],
       error: errMsg,
@@ -962,7 +961,7 @@ export const addTextboxDefinition: ToolDefinition = {
   name: 'wps_ppt_add_textbox',
   description: `在幻灯片中添加文本框。
 
-坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox。
+坐标/尺寸单位：磅（pt，1 英寸 = 72 磅），不是像素；桥把 left/top/width/height 原样交给 Shapes.AddTextbox，并关闭 WPS 按文字自动收缩尺寸，请求的宽高会固定保留。
 不确定画布大小时先用 wps_ppt_get_slide_info 查看（同时给出磅与像素两种读数）。
 
 使用场景：
@@ -1051,7 +1050,7 @@ export const addTextboxHandler: ToolHandler = async (
       const targetSlide = response.data?.slideIndex ?? slideIndex ?? 1;
       const shapeName = response.data?.name ? `\n名称: ${response.data.name}` : '';
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -1062,7 +1061,7 @@ export const addTextboxHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `添加文本框失败: ${response.error}` }],
         error: response.error,
@@ -1071,7 +1070,7 @@ export const addTextboxHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `添加文本框出错: ${errMsg}` }],
       error: errMsg,
@@ -1133,7 +1132,7 @@ export const setSlideTitleHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -1144,7 +1143,7 @@ export const setSlideTitleHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置幻灯片标题失败: ${response.error}` }],
         error: response.error,
@@ -1153,7 +1152,7 @@ export const setSlideTitleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置幻灯片标题出错: ${errMsg}` }],
       error: errMsg,
@@ -1206,13 +1205,13 @@ export const setShapeTextHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: `形状文字设置成功！\n形状: ${response.data.name}\n文字: "${text}"` }],
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置形状文字失败: ${response.error}` }],
         error: response.error,
@@ -1221,7 +1220,7 @@ export const setShapeTextHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置形状文字出错: ${errMsg}` }],
       error: errMsg,
@@ -1294,7 +1293,7 @@ export const setSlideSizeHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -1305,7 +1304,7 @@ export const setSlideSizeHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置幻灯片尺寸失败: ${response.error}` }],
         error: response.error,
@@ -1314,7 +1313,7 @@ export const setSlideSizeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置幻灯片尺寸出错: ${errMsg}` }],
       error: errMsg,
@@ -1368,7 +1367,7 @@ export const setShapeFillHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -1379,7 +1378,7 @@ export const setShapeFillHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置形状填充失败: ${response.error}` }],
         error: response.error,
@@ -1388,7 +1387,7 @@ export const setShapeFillHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置形状填充出错: ${errMsg}` }],
       error: errMsg,

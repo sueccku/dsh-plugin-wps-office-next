@@ -12,7 +12,6 @@
  * - wps_ppt_set_table_format: 设置表格外观与样式（位置尺寸 + 整表/行/单元格样式）
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -100,7 +99,7 @@ export const insertPptTableHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -111,7 +110,7 @@ export const insertPptTableHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `插入表格失败: ${response.error}` }],
         error: response.error,
@@ -120,7 +119,7 @@ export const insertPptTableHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `插入表格出错: ${errMsg}` }],
       error: errMsg,
@@ -192,7 +191,7 @@ export const setPptTableCellHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -203,7 +202,7 @@ export const setPptTableCellHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置单元格文本失败: ${response.error}` }],
         error: response.error,
@@ -212,7 +211,7 @@ export const setPptTableCellHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置单元格文本出错: ${errMsg}` }],
       error: errMsg,
@@ -283,7 +282,7 @@ export const getPptTableCellHandler: ToolHandler = async (
 
     if (response.success && response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -294,7 +293,7 @@ export const getPptTableCellHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取单元格内容失败: ${response.error}` }],
         error: response.error,
@@ -303,7 +302,7 @@ export const getPptTableCellHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取单元格内容出错: ${errMsg}` }],
       error: errMsg,
@@ -352,15 +351,15 @@ export const setPptTableFormatHandler: ToolHandler = async (args: Record<string,
       WpsAppType.PRESENTATION
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置表格外观失败: ' + response.error }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: '设置表格外观失败: ' + response.error }], error: response.error };
     }
     const d = response.data || {};
     const applied = d.applied || [];
     const scopeName = d.scope === 'cell' ? '单元格' : d.scope === 'row' ? '整行' : d.scope === 'table' ? '整张表' : '仅位置尺寸';
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表格 ' + String(d.name || '') + ' 已更新（作用域 ' + scopeName + '，已应用 ' + applied.join(', ') + '）' }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表格 ' + String(d.name || '') + ' 已更新（作用域 ' + scopeName + '，已应用 ' + applied.join(', ') + '）' }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: '设置表格外观出错: ' + errMsg }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: '设置表格外观出错: ' + errMsg }], error: errMsg };
   }
 };
 

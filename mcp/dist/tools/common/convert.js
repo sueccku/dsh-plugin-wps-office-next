@@ -11,105 +11,11 @@
  * - wps_convert_format: 格式互转（docx<->doc, xlsx<->xls, pptx<->ppt等）
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getFormatCode = exports.getAppTypeByExtension = exports.convertTools = exports.convertFormatHandler = exports.convertFormatDefinition = exports.convertToPdfHandler = exports.convertToPdfDefinition = void 0;
-const uuid_1 = require("uuid");
+exports.convertTools = exports.convertFormatHandler = exports.convertFormatDefinition = exports.convertToPdfHandler = exports.convertToPdfDefinition = void 0;
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
-const wps_1 = require("../../types/wps");
 /** 桥返回的应用键（excel/word/ppt）对应的中文名。 */
 const APP_KIND_LABELS = { excel: '表格', word: '文字', ppt: '演示' };
-/**
- * 根据文件扩展名判断应该用哪个WPS应用类型
- */
-const getAppTypeByExtension = (filePath) => {
-    const ext = filePath.toLowerCase().split('.').pop();
-    // Word文档
-    if (['doc', 'docx', 'docm', 'dot', 'dotx', 'dotm', 'rtf', 'wps', 'wpt'].includes(ext || '')) {
-        return wps_1.WpsAppType.WRITER;
-    }
-    // Excel表格
-    if (['xls', 'xlsx', 'xlsm', 'xlsb', 'xlt', 'xltx', 'xltm', 'csv', 'et', 'ett'].includes(ext || '')) {
-        return wps_1.WpsAppType.SPREADSHEET;
-    }
-    // PPT演示
-    if (['ppt', 'pptx', 'pptm', 'pot', 'potx', 'potm', 'pps', 'ppsx', 'ppsm', 'dps', 'dpt'].includes(ext || '')) {
-        return wps_1.WpsAppType.PRESENTATION;
-    }
-    return null;
-};
-exports.getAppTypeByExtension = getAppTypeByExtension;
-/**
- * 根据输出格式获取对应的文件格式代码
- * WPS的格式代码和微软Office基本兼容，但也有自己的一套
- */
-const getFormatCode = (format, appType) => {
-    const formatLower = format.toLowerCase();
-    switch (appType) {
-        case wps_1.WpsAppType.WRITER:
-            // Word文档格式代码
-            // wdFormatDocument = 0 (.doc)
-            // wdFormatDocumentDefault = 16 (.docx)
-            // wdFormatPDF = 17
-            // wdFormatRTF = 6
-            // wdFormatXPS = 18
-            // wdFormatHTML = 8
-            const wordFormats = {
-                'doc': 0,
-                'docx': 16,
-                'pdf': 17,
-                'rtf': 6,
-                'xps': 18,
-                'html': 8,
-                'htm': 8,
-                'txt': 2, // wdFormatText
-                'xml': 11, // wdFormatXML
-            };
-            return wordFormats[formatLower] ?? 16; // 默认docx
-        case wps_1.WpsAppType.SPREADSHEET:
-            // Excel工作簿格式代码
-            // xlWorkbookNormal = -4143 (.xls)
-            // xlOpenXMLWorkbook = 51 (.xlsx)
-            // xlTypePDF = 0 (导出PDF时用)
-            // xlCSV = 6
-            // xlHtml = 44
-            const excelFormats = {
-                'xls': -4143,
-                'xlsx': 51,
-                'xlsm': 52,
-                'xlsb': 50,
-                'csv': 6,
-                'html': 44,
-                'htm': 44,
-                'pdf': 0, // 特殊处理
-                'xps': 1, // 特殊处理
-            };
-            return excelFormats[formatLower] ?? 51; // 默认xlsx
-        case wps_1.WpsAppType.PRESENTATION:
-            // PPT演示格式代码
-            // ppSaveAsPresentation = 1 (.ppt)
-            // ppSaveAsOpenXMLPresentation = 24 (.pptx)
-            // ppSaveAsPDF = 32
-            // ppSaveAsHTML = 12
-            const pptFormats = {
-                'ppt': 1,
-                'pptx': 24,
-                'pptm': 25,
-                'pdf': 32,
-                'xps': 33,
-                'html': 12,
-                'htm': 12,
-                'png': 18,
-                'jpg': 17,
-                'jpeg': 17,
-                'gif': 16,
-                'bmp': 19,
-            };
-            return pptFormats[formatLower] ?? 24; // 默认pptx
-        default:
-            return -1;
-    }
-};
-exports.getFormatCode = getFormatCode;
 /**
  * 转换为PDF格式
  * 支持Word、Excel、PPT文档一键转PDF
@@ -181,7 +87,7 @@ const convertToPdfHandler = async (args) => {
                 openNote = `\n注意: PDF 已导出，但自动打开失败（${openState.replace(/^failed:\s*/i, '')}）`;
             const overwriteNote = result.overwritten ? '\n提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。' : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -196,7 +102,7 @@ const convertToPdfHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `PDF导出失败: ${response.error}` }],
                 error: response.error,
@@ -206,7 +112,7 @@ const convertToPdfHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `PDF导出出错: ${errMsg}` }],
             error: errMsg,
@@ -268,7 +174,7 @@ const convertFormatHandler = async (args) => {
     const { targetFormat, outputPath, appType, overwrite } = args;
     if (!targetFormat || targetFormat.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '目标格式不能为空，请指定目标格式（如 doc、xlsx、pdf 等）' }],
             error: '目标格式为空',
@@ -298,7 +204,7 @@ const convertFormatHandler = async (args) => {
             if (result.overwritten)
                 lines.push('提示: 已覆盖原已存在的目标文件（按 overwrite:true 确认覆盖）。');
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -310,7 +216,7 @@ const convertFormatHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `格式转换失败: ${response.error}` }],
                 error: response.error,
@@ -320,7 +226,7 @@ const convertFormatHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `格式转换出错: ${errMsg}` }],
             error: errMsg,

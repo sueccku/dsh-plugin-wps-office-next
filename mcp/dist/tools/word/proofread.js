@@ -14,7 +14,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.proofreadTools = exports.proofreadBasicHandler = exports.proofreadBasicDefinition = exports.replaceRangeHandler = exports.replaceRangeDefinition = exports.getTrackChangesStatusHandler = exports.getTrackChangesStatusDefinition = exports.enableTrackChangesHandler = exports.enableTrackChangesDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -47,7 +46,7 @@ const enableTrackChangesHandler = async (args) => {
             const status = response.data.active ? '已开启' : '已关闭';
             const hint = response.data.active ? '所有后续修改将被跟踪记录。' : '后续修改将不再被跟踪。';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -58,7 +57,7 @@ const enableTrackChangesHandler = async (args) => {
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置修订模式失败: ${response.error}` }],
             error: response.error,
@@ -67,7 +66,7 @@ const enableTrackChangesHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置修订模式出错: ${errMsg}` }],
             error: errMsg,
@@ -96,7 +95,7 @@ const getTrackChangesStatusHandler = async (_args) => {
             const d = response.data;
             const status = d.trackChanges ? '已开启' : '已关闭';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -107,7 +106,7 @@ const getTrackChangesStatusHandler = async (_args) => {
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取修订状态失败: ${response.error}` }],
             error: response.error,
@@ -116,7 +115,7 @@ const getTrackChangesStatusHandler = async (_args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `获取修订状态出错: ${errMsg}` }],
             error: errMsg,
@@ -164,7 +163,7 @@ const replaceRangeHandler = async (args) => {
     const { startPos, endPos, text, confirm } = args;
     if (startPos === undefined || endPos === undefined) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '必须指定起始和结束位置！' }],
             error: '缺少位置参数',
@@ -172,7 +171,7 @@ const replaceRangeHandler = async (args) => {
     }
     if (typeof startPos !== 'number' || typeof endPos !== 'number' || !Number.isInteger(startPos) || !Number.isInteger(endPos)) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '起始和结束位置必须是整数！' }],
             error: '位置参数类型错误',
@@ -180,7 +179,7 @@ const replaceRangeHandler = async (args) => {
     }
     if (startPos < 0 || endPos < 0) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '位置参数不能为负数！' }],
             error: '位置参数为负数',
@@ -188,7 +187,7 @@ const replaceRangeHandler = async (args) => {
     }
     if (startPos >= endPos) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '起始位置必须小于结束位置！' }],
             error: '位置范围无效',
@@ -196,7 +195,7 @@ const replaceRangeHandler = async (args) => {
     }
     if (text == null) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '替换文本不能为 null！' }],
             error: '替换文本为 null',
@@ -218,13 +217,13 @@ const replaceRangeHandler = async (args) => {
                 lines.push(`已确认的批量删除: ${d.deletedParagraphs} 个段落标记`);
             }
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [{ type: 'text', text: lines.join('\n') }],
             };
         }
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换失败: ${response.error}` }],
             error: response.error,
@@ -233,7 +232,7 @@ const replaceRangeHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `替换出错: ${errMsg}` }],
             error: errMsg,
@@ -664,7 +663,7 @@ const proofreadBasicHandler = async (args) => {
     const { text, start_offset } = args;
     if (!text || text.trim() === '') {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '文本内容不能为空！' }],
             error: '文本内容为空',
@@ -672,7 +671,7 @@ const proofreadBasicHandler = async (args) => {
     }
     if (text.length > 50000) {
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: '文本过长（超过50000字符），请分批处理，每批不超过50000字符。' }],
             error: '文本过长',
@@ -683,7 +682,7 @@ const proofreadBasicHandler = async (args) => {
         const issues = runBasicProofreading(text, baseOffset);
         if (issues.length === 0) {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -698,7 +697,7 @@ const proofreadBasicHandler = async (args) => {
             `   建议: "${issue.suggestion}"\n` +
             `   上下文: ${issue.context}`);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: true,
             content: [
                 {
@@ -711,7 +710,7 @@ const proofreadBasicHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `基础校对出错: ${errMsg}` }],
             error: errMsg,

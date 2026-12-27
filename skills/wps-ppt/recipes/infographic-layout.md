@@ -19,8 +19,8 @@ KPI 卡片、时间线、流程图、组织架构图、仪表盘、环形图、�
 
 - 卡宽 `c = (U - 2 * gap) / 3`，`gap = W * 0.03`；卡高 `h = H * 0.22`；`top = H * 0.38`。
 - 第 i 张（0 起）：`left = m + i * (c + gap)`。
-- 每张一个 `rectangle`，`set_shape_text` 写「指标名\n数值」（字号 14 / 32）。
-- 用不同 `fillColor` 区分正负（如 `#28A745` / `#DC3545`）。
+- 每张一个 `rectangle`：`add_shape` 一次传 `text`（「指标名\n数值」，字号 14 / 32）与 `fillColor`；之后改字才用 `set_shape_text`。
+- 用不同 `fillColor` 区分正负（如 `#28A745` / `#DC3545`）；后续单独改色用 `set_shape_fill {color}`（参数名是 `color`，不是 `fillColor`）。
 - 文字容量：数值字号 32 → 单行高约 45 磅；卡片高 `H*0.22`（16:9 下约 89 磅）能放下两行。
 
 ## 2. 时间线

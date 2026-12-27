@@ -16,7 +16,6 @@
  * - wps_excel_group_rows: 分组行
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -59,12 +58,12 @@ export const insertRowsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `插入行失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `插入行完成！在第${row}行前插入了${insertCount}行` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `插入行完成！在第${row}行前插入了${insertCount}行` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `插入行出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -79,7 +78,7 @@ export const insertColumnsDefinition: ToolDefinition = {
     type: 'object',
     properties: {
       column: { type: 'string', description: '在哪一列前插入，如 A、B、C' },
-      count: { type: 'number', description: '插入列数，默认1' },
+      count: { type: 'number', description: '插入列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
       sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
     },
     required: ['column'],
@@ -90,7 +89,7 @@ export const insertColumnsHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
   const { column, count, sheet } = args as { column: string; count?: number; sheet?: string };
-  const insertCount = count || 1;
+  const insertCount = count === undefined ? 1 : count;
   try {
     const response = await wpsClient.executeMethod<{ message: string }>(
       'insertColumns',
@@ -98,12 +97,12 @@ export const insertColumnsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入列失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `插入列失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `插入列完成！在${column}列前插入了${insertCount}列` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `插入列完成！在${column}列前插入了${insertCount}列` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `插入列出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `插入列出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -139,13 +138,13 @@ export const deleteRowsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `删除行失败: ${response.error}` }], error: response.error };
     }
     const fromRow = startRow ?? row;
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `删除行完成！从第${fromRow}行开始删除了${deleteCount}行${impactText(response.data?.impact)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `删除行完成！从第${fromRow}行开始删除了${deleteCount}行${impactText(response.data?.impact)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `删除行出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -160,7 +159,7 @@ export const deleteColumnsDefinition: ToolDefinition = {
     type: 'object',
     properties: {
       column: { type: 'string', description: '起始列字母，如 A、B、C' },
-      count: { type: 'number', description: '删除列数，默认1' },
+      count: { type: 'number', description: '删除列数，默认1；必须 ≥1（传 0 或负数会被拒绝，不会当作默认值）' },
       sheet: { type: 'string', description: '工作表名称，不填则使用当前活动工作表' },
     },
     required: ['column'],
@@ -171,7 +170,7 @@ export const deleteColumnsHandler: ToolHandler = async (
   args: Record<string, unknown>
 ): Promise<ToolCallResult> => {
   const { column, count, sheet } = args as { column: string; count?: number; sheet?: string };
-  const deleteCount = count || 1;
+  const deleteCount = count === undefined ? 1 : count;
   try {
     const response = await wpsClient.executeMethod<{ message: string; impact?: RangeImpact }>(
       'deleteColumns',
@@ -179,12 +178,12 @@ export const deleteColumnsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除列失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `删除列失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `删除列完成！从${column}列开始删除了${deleteCount}列${impactText(response.data?.impact)}` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `删除列完成！从${column}列开始删除了${deleteCount}列${impactText(response.data?.impact)}` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `删除列出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `删除列出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -223,12 +222,12 @@ export const hideRowsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `隐藏行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `隐藏行失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `隐藏行完成！已隐藏第${startRow}行到第${endRow}行` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `隐藏行完成！已隐藏第${startRow}行到第${endRow}行` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `隐藏行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `隐藏行出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -266,12 +265,12 @@ export const showRowsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `显示行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `显示行失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `显示行完成！已显示第${startRow}行到第${endRow}行` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `显示行完成！已显示第${startRow}行到第${endRow}行` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `显示行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `显示行出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -304,12 +303,12 @@ export const showColumnsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `显示列失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `显示列失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `显示列完成！已显示${startColumn}列到${endColumn}列` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `显示列完成！已显示${startColumn}列到${endColumn}列` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `显示列出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `显示列出错: ${errMsg}` }], error: errMsg };
   }
 };
 
@@ -342,12 +341,12 @@ export const groupRowsHandler: ToolHandler = async (
       WpsAppType.SPREADSHEET
     );
     if (!response.success) {
-      return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分组行失败: ${response.error}` }], error: response.error };
+      return { id: '', success: false, content: [{ type: 'text', text: `分组行失败: ${response.error}` }], error: response.error };
     }
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: `分组行完成！已将第${startRow}行到第${endRow}行分组` }] };
+    return { id: '', success: true, content: [{ type: 'text', text: `分组行完成！已将第${startRow}行到第${endRow}行分组` }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    return { id: uuidv4(), success: false, content: [{ type: 'text', text: `分组行出错: ${errMsg}` }], error: errMsg };
+    return { id: '', success: false, content: [{ type: 'text', text: `分组行出错: ${errMsg}` }], error: errMsg };
   }
 };
 

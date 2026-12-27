@@ -11,7 +11,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.beautifyAdvancedTools = exports.setBackgroundGradientHandler = exports.setBackgroundGradientDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -61,7 +60,7 @@ const setBackgroundGradientHandler = async (args) => {
             const c2 = color2 ?? g?.color2;
             const colorText = c1 || c2 ? `\n颜色: ${c1 ?? '?'} → ${c2 ?? '?'}` : '';
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: true,
                 content: [
                     {
@@ -73,7 +72,7 @@ const setBackgroundGradientHandler = async (args) => {
         }
         else {
             return {
-                id: (0, uuid_1.v4)(),
+                id: '',
                 success: false,
                 content: [{ type: 'text', text: `设置渐变背景失败: ${response.error}` }],
                 error: response.error,
@@ -83,7 +82,7 @@ const setBackgroundGradientHandler = async (args) => {
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
         return {
-            id: (0, uuid_1.v4)(),
+            id: '',
             success: false,
             content: [{ type: 'text', text: `设置渐变背景出错: ${errMsg}` }],
             error: errMsg,

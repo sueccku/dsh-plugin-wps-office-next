@@ -14,7 +14,6 @@
  * - wps_word_get_page_setup: 读取页面设置
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import {
   ToolDefinition,
   ToolHandler,
@@ -124,7 +123,7 @@ export const applyStyleHandler: ToolHandler = async (
         );
       }
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [{ type: 'text', text: lines.join('\n') }],
       };
@@ -136,7 +135,7 @@ export const applyStyleHandler: ToolHandler = async (
         : '下一步：样式名必须与文档里的完全一致（中文名中间有空格，如「标题 1」）；可用 wps_word_get_paragraphs 看当前段落在用的样式名。';
       const errText = `应用样式失败: ${response.error}\n请求的样式: 「${styleName}」→ 实际发送: 「${resolved.name}」\n${hint}`;
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: errText }],
         error: response.error,
@@ -145,7 +144,7 @@ export const applyStyleHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `应用样式出错: ${errMsg}` }],
       error: errMsg,
@@ -228,7 +227,7 @@ export const setFontHandler: ToolHandler = async (
   if (!fontName && !fontSize && bold === undefined && italic === undefined &&
       underline === undefined && !color) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '请至少指定一个字体属性（如 fontName、fontSize、bold 等）' }],
       error: '没有指定任何字体属性',
@@ -281,7 +280,7 @@ export const setFontHandler: ToolHandler = async (
           : '';
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -292,7 +291,7 @@ export const setFontHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置字体失败: ${response.error}` }],
         error: response.error,
@@ -301,7 +300,7 @@ export const setFontHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置字体出错: ${errMsg}` }],
       error: errMsg,
@@ -384,7 +383,7 @@ export const generateTocHandler: ToolHandler = async (
       // update 模式不新插目录，所以不要报"插到了哪里"—— 如实回报刷新了几份、共几条条目。
       if ((d.action || 'insert') === 'update') {
         return {
-          id: uuidv4(),
+          id: '',
           success: true,
           content: [
             {
@@ -395,7 +394,7 @@ export const generateTocHandler: ToolHandler = async (
         };
       }
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -406,7 +405,7 @@ export const generateTocHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `生成目录失败: ${response.error}` }],
         error: response.error,
@@ -415,7 +414,7 @@ export const generateTocHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `生成目录出错: ${errMsg}` }],
       error: errMsg,
@@ -469,7 +468,7 @@ export const insertBookmarkHandler: ToolHandler = async (
 
     if (response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -480,7 +479,7 @@ export const insertBookmarkHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `插入书签失败: ${response.error}` }],
         error: response.error,
@@ -489,7 +488,7 @@ export const insertBookmarkHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `插入书签出错: ${errMsg}` }],
       error: errMsg,
@@ -572,7 +571,7 @@ export const setPageSetupHandler: ToolHandler = async (
   if (!orientation && !paperSize && topMargin === undefined && bottomMargin === undefined &&
       leftMargin === undefined && rightMargin === undefined && section === undefined) {
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: '请至少指定一个页面设置属性（如 orientation、paperSize、topMargin 等），或者给一个 section 来读该节现状' }],
       error: '没有指定任何页面设置属性',
@@ -607,7 +606,7 @@ export const setPageSetupHandler: ToolHandler = async (
       if (s.rightMargin !== undefined) desc += `右边距: ${s.rightMargin}pt\n`;
 
       return {
-        id: uuidv4(),
+        id: '',
         success: true,
         content: [
           {
@@ -618,7 +617,7 @@ export const setPageSetupHandler: ToolHandler = async (
       };
     } else {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置页面布局失败: ${response.error}` }],
         error: response.error,
@@ -627,7 +626,7 @@ export const setPageSetupHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置页面布局出错: ${errMsg}` }],
       error: errMsg,
@@ -683,10 +682,10 @@ export const getPageSetupHandler: ToolHandler = async (
         `页面: ${d.pageWidth}pt x ${d.pageHeight}pt`,
         `边距: 上 ${d.topMargin}pt / 下 ${d.bottomMargin}pt / 左 ${d.leftMargin}pt / 右 ${d.rightMargin}pt`,
       ];
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: parts.join('\n') }] };
+      return { id: '', success: true, content: [{ type: 'text', text: parts.join('\n') }] };
     }
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `读取页面设置失败: ${response.error}` }],
       error: response.error,
@@ -694,7 +693,7 @@ export const getPageSetupHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `读取页面设置出错: ${errMsg}` }],
       error: errMsg,

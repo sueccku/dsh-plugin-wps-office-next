@@ -14,12 +14,25 @@ const END = '<!-- FIXES-INDEX:END -->';
 const CHECK = process.argv.includes('--check');
 
 function buildBlock(body) {
-  const entries = [...body.matchAll(/^#{2,3} (\d+)\. (.+)$/gm)].map((m) => ({ n: Number(m[1]), title: m[2].trim() }));
+  // Legacy entries 1–83 use ###, newer entries use ##. A numeric ### inside a ## entry is a
+  // subsection (e.g. FIXES 131's "### 1. 日志脱敏"), never a new FIXES entry.
+  const entries = [];
+  let insideTopLevelEntry = false;
+  for (const line of body.split(/\r?\n/)) {
+    const top = /^## (\d+)\. (.+)$/.exec(line);
+    if (top) { insideTopLevelEntry = true; entries.push({ n: Number(top[1]), title: top[2].trim() }); continue; }
+    if (/^## /.test(line)) { insideTopLevelEntry = false; continue; }
+    if (insideTopLevelEntry) continue;
+    const legacy = /^### (\d+)\. (.+)$/.exec(line);
+    if (legacy) entries.push({ n: Number(legacy[1]), title: legacy[2].trim() });
+  }
   entries.sort((a, b) => a.n - b.n);
   const seen = new Set();
   const rows = [];
   for (const entry of entries) {
-    if (seen.has(entry.n)) continue;
+    if (seen.has(entry.n)) {
+      throw new Error('duplicate FIXES entry number ' + entry.n + ': ' + entry.title);
+    }
     seen.add(entry.n);
     rows.push('| ' + entry.n + ' | ' + entry.title.replace(/\|/g, '\\|') + ' |');
   }

@@ -2,11 +2,13 @@
  * Input: 平台信息与WPS调用参数
  * Output: WPS API 调用结果
  * Pos: Windows COM 专用客户端；含会话级目标绑定（open/switch/create/saveAs/close 成功后自动跟随）、
- *      写前守卫参数注入（__targetApp/__targetName，由 host/wps-com-host.ps1 在派发前核对活动对象）与
- *      PPT 目标文稿锁定（presentationName 注入）。一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
+ *      写前守卫经协议顶层 guard 字段传给宿主（不再混入动作参数袋；由 host/wps-com-host.ps1
+ *      在派发前核对真实目标）与 PPT 目标文稿锁定（presentationName 注入）。
+ *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  * WPS 通信客户端 - 仅 Windows，通过 PowerShell 调用 WPS COM 接口
  */
-import { WpsEndpointConfig, WpsApiRequest, WpsApiResponse, WpsAppType, WpsClientStatus, DocumentInfo, WorkbookInfo, PresentationInfo } from '../types/wps';
+import { WpsEndpointConfig, WpsApiResponse, WpsAppType, WpsClientStatus } from '../types/wps';
+import type { TargetGuard } from './com-host';
 export declare function setPptTarget(name?: string): void;
 export declare function getPptTarget(): string | undefined;
 export type TargetApp = 'word' | 'excel' | 'ppt';
@@ -20,6 +22,10 @@ export type TargetBindings = {
  * close* 不豁免：关闭(尤其 save:true)也是写动作，按当前绑定目标核对；关掉的正是绑定目标时绑定随后清除。
  */
 export declare const TARGET_GUARD_BYPASS_ACTIONS: readonly string[];
+/** True only when every tool driving this bridge action is read-only. Unknown actions are not read. */
+export declare function isReadOnlyAction(method: string): boolean;
+/** Apps this action can target. Empty means unknown; [word,excel,ppt] means genuinely cross-app. */
+export declare function targetAppsFor(method: string, params: Record<string, unknown> | undefined, appType?: string): TargetApp[];
 /** 取路径/文件名的 basename（同时认 Windows 反斜杠与正斜杠）；不是字符串或为空时返回 undefined。 */
 export declare function baseNameOf(value: unknown): string | undefined;
 /** 会话级目标绑定（副本；外部修改不影响内部状态）。没有绑定的 app 不出现在返回对象里。 */
@@ -35,17 +41,15 @@ export declare function appFromAppType(value: unknown): TargetApp | undefined;
 export declare function appFromLifecycleMethod(method: string): TargetApp | undefined;
 /** 该 action 是否豁免写前守卫（仅 open/switch/create 三类生命周期动作；close 不豁免）。 */
 export declare function isTargetGuardBypass(method: string): boolean;
-export interface TargetInjection {
-    __targetApp: TargetApp;
-    __targetName: string;
-}
 /**
- * 纯函数：决定本次调用要附带的目标守卫参数（null = 不附带）。
+ * 纯函数：决定本次写调用要在协议顶层附带的目标守卫（null = 不附带）。
  *   * open/switch/create 豁免（它们负责切换目标）；
- *   * 调用方已显式传 __targetApp/__targetName 时不覆盖、也不补齐另一半；
- *   * 该 app 没有绑定、或无法确定 app 时不附带（例如不带 appType 的 raw save / convertToPDF）。
+ *   * 纯读动作不附带：读当前活动对象不应因用户切窗口而被拦截；
+ *   * 仅当动作能唯一确定 app 且该 app 有绑定时附带；跨应用动作由 executeMethod 另行拒绝并要求显式 appType。
  */
-export declare function targetInjectionFor(method: string, params: Record<string, unknown> | undefined, bindings: TargetBindings, appType?: string): TargetInjection | null;
+export declare function targetGuardFor(method: string, params: Record<string, unknown> | undefined, bindings: TargetBindings, appType?: string): TargetGuard | null;
+/** True when at least one app the action may target currently has a session binding. */
+export declare function hasBindingForAction(method: string, params: Record<string, unknown> | undefined, bindings: TargetBindings, appType?: string): boolean;
 /** 响应里可用来更新绑定的字段（桥的 data 或调用方显式 appType；不依赖请求参数兜底 saveAs 路径）。 */
 export interface TargetResponseLike {
     success?: boolean;
@@ -75,36 +79,14 @@ export declare class WpsClient {
     /**
      * 调用WPS接口（跨平台）
      */
-    invokeAction<T = unknown>(action: string, params?: Record<string, unknown>): Promise<WpsApiResponse<T>>;
-    /**
-     * 兼容旧API
-     */
-    callApi<T = unknown>(request: WpsApiRequest): Promise<WpsApiResponse<T>>;
-    /**
-     * 检查WPS连接状态
-     */
-    checkConnection(): Promise<boolean>;
+    invokeAction<T = unknown>(action: string, params?: Record<string, unknown>, guard?: TargetGuard): Promise<WpsApiResponse<T>>;
     /**
      * 获取客户端状态
      */
     getStatus(): WpsClientStatus;
-    getActiveWorkbook(): Promise<WorkbookInfo | null>;
-    getCellValue(sheet: string | number, row: number, col: number): Promise<unknown>;
-    setCellValue(sheet: string | number, row: number, col: number, value: unknown): Promise<boolean>;
     getRangeData(sheet: string | number | undefined, range: string): Promise<unknown[][]>;
     setRangeData(sheet: string | number | undefined, range: string, data: unknown[][]): Promise<boolean>;
-    setFormula(sheet: string | number, row: number, col: number, formula: string): Promise<boolean>;
-    getActiveDocument(): Promise<DocumentInfo | null>;
-    createDocument(): Promise<boolean>;
-    insertText(text: string, position?: number): Promise<boolean>;
-    getDocumentText(): Promise<string>;
-    getActivePresentation(): Promise<PresentationInfo | null>;
-    createPresentation(): Promise<boolean>;
-    addSlide(layout?: string): Promise<boolean>;
     executeMethod<T = unknown>(method: string, params?: Record<string, unknown>, appType?: WpsAppType): Promise<WpsApiResponse<T>>;
-    openFile(filePath: string, _appType?: WpsAppType): Promise<boolean>;
-    saveFile(_appType?: WpsAppType): Promise<boolean>;
-    saveFileAs(filePath: string, _appType?: WpsAppType): Promise<boolean>;
 }
 export declare const wpsClient: WpsClient;
 export default WpsClient;

@@ -22,7 +22,6 @@
  * 行的插入/删除、列的插入/删除/显示在 row-column.ts；自动填充在 data-advanced.ts（fill_series）。
  */
 
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -94,7 +93,7 @@ export const createSheetHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `创建工作表失败: ${response.error}` }],
         error: response.error,
@@ -102,7 +101,7 @@ export const createSheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -114,7 +113,7 @@ export const createSheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `创建工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -158,7 +157,7 @@ export const deleteSheetHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `删除工作表失败: ${response.error}` }],
         error: response.error,
@@ -166,7 +165,7 @@ export const deleteSheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -178,7 +177,7 @@ export const deleteSheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `删除工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -229,7 +228,7 @@ export const renameSheetHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `重命名工作表失败: ${response.error}` }],
         error: response.error,
@@ -237,7 +236,7 @@ export const renameSheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -249,7 +248,7 @@ export const renameSheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `重命名工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -308,7 +307,7 @@ export const copySheetHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `复制工作表失败: ${response.error}` }],
         error: response.error,
@@ -316,7 +315,7 @@ export const copySheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -328,7 +327,7 @@ export const copySheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `复制工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -370,7 +369,7 @@ export const getSheetListHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取工作表列表失败: ${response.error}` }],
         error: response.error,
@@ -386,14 +385,14 @@ export const getSheetListHandler: ToolHandler = async (
     });
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [{ type: 'text', text: output }],
     };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取工作表列表出错: ${errMsg}` }],
       error: errMsg,
@@ -436,7 +435,7 @@ export const switchSheetHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `切换工作表失败: ${response.error}` }],
         error: response.error,
@@ -444,7 +443,7 @@ export const switchSheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -456,7 +455,7 @@ export const switchSheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `切换工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -509,7 +508,7 @@ export const moveSheetHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `移动工作表失败: ${response.error}` }],
         error: response.error,
@@ -517,7 +516,7 @@ export const moveSheetHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -529,7 +528,7 @@ export const moveSheetHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `移动工作表出错: ${errMsg}` }],
       error: errMsg,
@@ -567,7 +566,7 @@ export const getSelectionHandler: ToolHandler = async (
 
     if (!response.success || !response.data) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `获取选中区域失败: ${response.error}` }],
         error: response.error,
@@ -577,7 +576,7 @@ export const getSelectionHandler: ToolHandler = async (
     const { address, rowCount, columnCount, sheet } = response.data;
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -589,7 +588,7 @@ export const getSelectionHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `获取选中区域出错: ${errMsg}` }],
       error: errMsg,
@@ -649,7 +648,7 @@ export const freezePanesHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `冻结窗格操作失败: ${response.error}` }],
         error: response.error,
@@ -658,7 +657,7 @@ export const freezePanesHandler: ToolHandler = async (
 
     const action = freeze ? '冻结' : '取消冻结';
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -670,7 +669,7 @@ export const freezePanesHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `冻结窗格操作出错: ${errMsg}` }],
       error: errMsg,
@@ -723,7 +722,7 @@ export const setNamedRangeHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `设置命名范围失败: ${response.error}` }],
         error: response.error,
@@ -731,7 +730,7 @@ export const setNamedRangeHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -743,7 +742,7 @@ export const setNamedRangeHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `设置命名范围出错: ${errMsg}` }],
       error: errMsg,
@@ -800,7 +799,7 @@ export const hideColumnHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `${hide ? '隐藏' : '显示'}列失败: ${response.error}` }],
         error: response.error,
@@ -809,7 +808,7 @@ export const hideColumnHandler: ToolHandler = async (
 
     const action = hide ? '隐藏' : '显示';
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -821,7 +820,7 @@ export const hideColumnHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `隐藏/显示列出错: ${errMsg}` }],
       error: errMsg,
@@ -873,7 +872,7 @@ export const autoSumHandler: ToolHandler = async (
 
     if (!response.success) {
       return {
-        id: uuidv4(),
+        id: '',
         success: false,
         content: [{ type: 'text', text: `自动求和失败: ${response.error}` }],
         error: response.error,
@@ -881,7 +880,7 @@ export const autoSumHandler: ToolHandler = async (
     }
 
     return {
-      id: uuidv4(),
+      id: '',
       success: true,
       content: [
         {
@@ -893,7 +892,7 @@ export const autoSumHandler: ToolHandler = async (
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return {
-      id: uuidv4(),
+      id: '',
       success: false,
       content: [{ type: 'text', text: `自动求和出错: ${errMsg}` }],
       error: errMsg,

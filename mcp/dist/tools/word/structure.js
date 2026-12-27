@@ -7,7 +7,6 @@ exports.wordStructureTools = exports.createEnvelopeHandler = exports.createEnvel
  * Pos: P1（2026-10-19）新增的 Word 结构能力。工具默认隐藏，不占广告面。
  *      每个 handler 都只做 dispatch；COM 细节在 mcp/scripts/wps-com.ps1 的对应 action。
  */
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -21,13 +20,13 @@ const getFieldsHandler = async () => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getDocumentFields', {}, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取域失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `读取域失败: ${response.error}` }], error: response.error };
         const d = response.data || { count: 0, fields: [] };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `域数量: ${d.count}\n${JSON.stringify(d.fields, null, 2)}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `域数量: ${d.count}\n${JSON.stringify(d.fields, null, 2)}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取域出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `读取域出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getFieldsHandler = getFieldsHandler;
@@ -46,12 +45,12 @@ const updateFieldsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('updateDocumentFields', index === undefined ? {} : { index }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `更新域失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `域已更新: ${response.data?.updated ?? 0} 个` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `更新域失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `域已更新: ${response.data?.updated ?? 0} 个` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `更新域出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `更新域出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.updateFieldsHandler = updateFieldsHandler;
@@ -73,12 +72,12 @@ const selectRangeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('selectDocumentRange', { start, end }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `定位选区失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `选区已定位: ${response.data?.start} – ${response.data?.end}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `定位选区失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `选区已定位: ${response.data?.start} – ${response.data?.end}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `定位选区出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `定位选区出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.selectRangeHandler = selectRangeHandler;
@@ -101,12 +100,12 @@ const protectDocumentHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('protectDocument', { protect: protect !== false, type, password }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `文档保护失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: response.data?.protect ? `文档已保护（${response.data?.type}）` : '文档已取消保护' }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `文档保护失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: response.data?.protect ? `文档已保护（${response.data?.type}）` : '文档已取消保护' }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `文档保护出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `文档保护出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.protectDocumentHandler = protectDocumentHandler;
@@ -120,12 +119,12 @@ const getProtectionHandler = async () => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('getDocumentProtection', {}, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取保护状态失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `保护状态: ${response.data?.protection ?? 'unknown'} (${response.data?.protectionType})` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `读取保护状态失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `保护状态: ${response.data?.protection ?? 'unknown'} (${response.data?.protectionType})` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `读取保护状态出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `读取保护状态出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.getProtectionHandler = getProtectionHandler;
@@ -148,12 +147,12 @@ const insertCaptionHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertCaption', { label, title, position }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入题注失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `题注已插入: ${response.data?.label} ${response.data?.title ?? ''}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `插入题注失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `题注已插入: ${response.data?.label} ${response.data?.title ?? ''}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入题注出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入题注出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertCaptionHandler = insertCaptionHandler;
@@ -177,12 +176,12 @@ const setTableFormulaHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setTableFormula', { table, row, column, formula }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置表格公式失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `表格公式已设置: ${response.data?.formula}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `设置表格公式失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `表格公式已设置: ${response.data?.formula}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `设置表格公式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `设置表格公式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setTableFormulaHandler = setTableFormulaHandler;
@@ -201,12 +200,12 @@ const insertTableOfFiguresHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('insertTableOfFigures', { label }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入图表目录失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `图表目录已插入（标签 ${response.data?.label}，共 ${response.data?.count} 个目录对象）` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `插入图表目录失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `图表目录已插入（标签 ${response.data?.label}，共 ${response.data?.count} 个目录对象）` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `插入图表目录出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `插入图表目录出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.insertTableOfFiguresHandler = insertTableOfFiguresHandler;
@@ -228,12 +227,12 @@ const compareDocumentsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('compareDocuments', { original, revised }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `文档比较失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `文档比较完成: ${response.data?.name}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `文档比较失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `文档比较完成: ${response.data?.name}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `文档比较出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `文档比较出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.compareDocumentsHandler = compareDocumentsHandler;
@@ -260,16 +259,16 @@ exports.updateStyleDefinition = {
 const updateStyleHandler = async (args) => {
     const { styleName, ...rest } = args;
     if (!styleName)
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: 'styleName 不能为空' }], error: '缺少 styleName' };
+        return { id: '', success: false, content: [{ type: 'text', text: 'styleName 不能为空' }], error: '缺少 styleName' };
     try {
         const response = await wps_client_1.wpsClient.executeMethod('updateStyle', { styleName, ...rest }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `修改样式失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `样式已更新: ${response.data?.styleName}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `修改样式失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `样式已更新: ${response.data?.styleName}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `修改样式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `修改样式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.updateStyleHandler = updateStyleHandler;
@@ -292,17 +291,17 @@ exports.setContentControlDefinition = {
 const setContentControlHandler = async (args) => {
     const { index, title, tag, value, checked } = args;
     if (index === undefined && !title && !tag) {
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: '需要 index、title 或 tag 之一来定位内容控件' }], error: '缺少控件定位' };
+        return { id: '', success: false, content: [{ type: 'text', text: '需要 index、title 或 tag 之一来定位内容控件' }], error: '缺少控件定位' };
     }
     try {
         const response = await wps_client_1.wpsClient.executeMethod('setContentControl', { index, title, tag, value, checked }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `填写内容控件失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `内容控件已更新${response.data?.title ? '（' + response.data.title + '）' : ''}` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `填写内容控件失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `内容控件已更新${response.data?.title ? '（' + response.data.title + '）' : ''}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `填写内容控件出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `填写内容控件出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.setContentControlHandler = setContentControlHandler;
@@ -324,13 +323,13 @@ const resolveRevisionsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('resolveRevisions', { mode: mode === 'reject' ? 'reject' : 'accept', author }, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `处理修订失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `处理修订失败: ${response.error}` }], error: response.error };
         const d = response.data || { mode: 'accept', resolved: 0, remaining: 0 };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已${d.mode === 'reject' ? '拒绝' : '接受'} ${d.resolved} 处修订；还剩 ${d.remaining} 处` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `已${d.mode === 'reject' ? '拒绝' : '接受'} ${d.resolved} 处修订；还剩 ${d.remaining} 处` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `处理修订出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `处理修订出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.resolveRevisionsHandler = resolveRevisionsHandler;
@@ -354,12 +353,12 @@ const createLabelSheetHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('createLabelSheet', args, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `创建标签版式失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `标签版式已创建: ${response.data?.rows} 行 × ${response.data?.columns} 列` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `创建标签版式失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `标签版式已创建: ${response.data?.rows} 行 × ${response.data?.columns} 列` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `创建标签版式出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `创建标签版式出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.createLabelSheetHandler = createLabelSheetHandler;
@@ -382,12 +381,12 @@ const createEnvelopeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('createEnvelope', args, wps_1.WpsAppType.WRITER);
         if (!response.success)
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `创建信封失败: ${response.error}` }], error: response.error };
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `信封已创建: ${response.data?.width} × ${response.data?.height} 磅` }] };
+            return { id: '', success: false, content: [{ type: 'text', text: `创建信封失败: ${response.error}` }], error: response.error };
+        return { id: '', success: true, content: [{ type: 'text', text: `信封已创建: ${response.data?.width} × ${response.data?.height} 磅` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `创建信封出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `创建信封出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.createEnvelopeHandler = createEnvelopeHandler;

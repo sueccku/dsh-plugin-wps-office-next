@@ -172,13 +172,17 @@ foreach ($f in $files) {
     $out = [string]$stdoutTask.Result + "`n" + [string]$stderrTask.Result
     $p = ([regex]::Matches($out, '(?m)^PASS ')).Count
     $x = ([regex]::Matches($out, '(?m)^FAIL ')).Count
-    $totalPass += $p; $totalFail += $x
+    # A crash/timeout may print no "FAIL " line at all. Count it as one failed assertion so
+    # summary.fail / gen-numbers cannot report a clean run for a file that exited non-zero.
+    $crashed = ($exitCode -ne 0 -or $timedOut) -and $x -eq 0
+    $reportedFail = $x + $(if ($crashed) { 1 } else { 0 })
+    $totalPass += $p; $totalFail += $reportedFail
     $reaped += Clear-Orphans
     $tail = ($out -split "`r?`n" | Where-Object { $_ -match 'FAIL|ERROR|OK \(|FAILED' } | Select-Object -Last 4) -join ' | '
     if ($timedOut) { $tail = "TIMEOUT after $($PerFileTimeoutSec)s | " + $tail }
-    "{0,-42} PASS={1,-4} FAIL={2,-3} exit={3,-3} {4,6:N0}s  {5}" -f $f.Name, $p, $x, $exitCode, $sw.Elapsed.TotalSeconds, $tail
-    $summaryRows += [ordered]@{ file = $f.Name; pass = $p; fail = $x; exit = $exitCode; timeout = $timedOut; seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
-    if ($exitCode -ne 0 -or $x -gt 0) { $badFiles += $f.Name }
+    "{0,-42} PASS={1,-4} FAIL={2,-3} exit={3,-3} {4,6:N0}s  {5}" -f $f.Name, $p, $reportedFail, $exitCode, $sw.Elapsed.TotalSeconds, $tail
+    $summaryRows += [ordered]@{ file = $f.Name; pass = $p; fail = $reportedFail; exit = $exitCode; timeout = $timedOut; crashed = $crashed; seconds = [math]::Round($sw.Elapsed.TotalSeconds, 1) }
+    if ($exitCode -ne 0 -or $reportedFail -gt 0) { $badFiles += $f.Name }
 }
 # Authoritative final reading: kill what is new, give lazily starting/exiting helpers a moment to show
 # up, kill again - so ORPHANS_LEFT=0 really means "nothing this run started is still alive".
@@ -257,7 +261,7 @@ if (-not $isFullRun) {
                     minAssertions = $newMinAssertions
                 }
                 if ($baseline.PSObject.Properties.Name -contains 'autoRaise') { $raised['autoRaise'] = $canRaise }
-                [System.IO.File]::WriteAllText($baselinePath, ($raised | ConvertTo-Json -Depth 3), (New-Object System.Text.UTF8Encoding($false)))
+                [System.IO.File]::WriteAllText($baselinePath, (($raised | ConvertTo-Json -Depth 3) + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
                 "BASELINE RAISED: files $curMinFiles -> $newMinFiles, assertions $curMinAssertions -> $newMinAssertions（整轮 fail=0；只升不降）"
             } elseif (-not $canRaise) {
                 'BASELINE autoRaise=false（手工底线保持，不自动抬升）'

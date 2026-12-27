@@ -276,7 +276,7 @@ async function helpNames(args) {
   const explicit = await callTool('wps_execute_method', { method: 'save', params: { appType: 'excel' }, appType: 'wps' });
   check('explicit params.appType is not overwritten by appType mapping', !isErr(explicit) && receivedParams(explicit).appType === 'excel', JSON.stringify(receivedParams(explicit)));
   const invalidAppType = await callTool('wps_execute_method', { method: 'save', params: {}, appType: 'word' });
-  check('invalid appType value (bridge name) gets a clear error for save', isErr(invalidAppType) && /appType 只接受 wps/.test(textOf(invalidAppType)), textOf(invalidAppType).slice(0, 90));
+  check('invalid appType value (bridge name) gets a clear enum error for save', isErr(invalidAppType) && /参数 appType 的值无效：收到 word，应为 wps \| et \| wpp/.test(textOf(invalidAppType)), textOf(invalidAppType).replace(/\n/g, ' | ').slice(0, 120));
 
   // 关键回归：close* 的键表不接受 appType —— 传了 appType 也不能注入 params。
   const closeWorkbook = await callTool('wps_execute_method', { method: 'closeWorkbook', params: { save: false }, appType: 'et' });
@@ -373,7 +373,7 @@ const { collectToolWarnings, collectToolShortfalls } = require(resolve('mcp/dist
 const { planExecuteMethodCall } = require(resolve('mcp/dist/server/mcp-server.js'));
 {
   const saveWord = planExecuteMethodCall({ method: 'save', params: {}, appType: 'wps' });
-  check('planExecuteMethodCall: save + wps -> params.appType=word', saveWord.ok === true && saveWord.params.appType === 'word' && saveWord.targetAppType === undefined, JSON.stringify(saveWord));
+  check('planExecuteMethodCall: save + wps -> params.appType=word and guard targetAppType=wps', saveWord.ok === true && saveWord.params.appType === 'word' && saveWord.targetAppType === 'wps', JSON.stringify(saveWord));
   const saveExcel = planExecuteMethodCall({ method: 'save', params: {}, appType: 'et' });
   check('planExecuteMethodCall: save + et -> params.appType=excel', saveExcel.ok === true && saveExcel.params.appType === 'excel', JSON.stringify(saveExcel));
   const pdfWpp = planExecuteMethodCall({ method: 'convertToPDF', params: { outputPath: 'x.pdf' }, appType: 'wpp' });
@@ -383,7 +383,7 @@ const { planExecuteMethodCall } = require(resolve('mcp/dist/server/mcp-server.js
   const explicit = planExecuteMethodCall({ method: 'save', params: { appType: 'excel' }, appType: 'wps' });
   check('planExecuteMethodCall: explicit params.appType wins', explicit.ok === true && explicit.params.appType === 'excel', JSON.stringify(explicit));
   const close = planExecuteMethodCall({ method: 'closeWorkbook', params: { save: false }, appType: 'et' });
-  check('planExecuteMethodCall: close* ignores appType (no injection)', close.ok === true && JSON.stringify(close.params) === JSON.stringify({ save: false }) && close.targetAppType === undefined, JSON.stringify(close));
+  check('planExecuteMethodCall: close* does not inject appType into params but keeps targetAppType for the guard', close.ok === true && JSON.stringify(close.params) === JSON.stringify({ save: false }) && close.targetAppType === 'et', JSON.stringify(close));
   const closeWpp = planExecuteMethodCall({ method: 'closePresentation', params: { save: false }, appType: 'wpp' });
   check('planExecuteMethodCall: closePresentation+wpp keeps the target-injection third arg, no appType param', closeWpp.ok === true && JSON.stringify(closeWpp.params) === JSON.stringify({ save: false }) && closeWpp.targetAppType === 'wpp', JSON.stringify(closeWpp));
   const internal = planExecuteMethodCall({ method: '__shutdown' });
@@ -467,7 +467,9 @@ try {
     const name = registerFake(() => ({ id: '', success: true, content: [{ type: 'text', text: original }] }), { shortfalls: [SF], warnings: [WARN] });
     const r = await invokeFake(name);
     const j = tryParse(textOfResult(r));
-    check('verbatim JSON shortfall+warning body is left byte-identical (quotes/newlines escaped)', r.success === false && r.partial === true && textOfResult(r) === original && j !== null && j.shortfalls[0] === SF, textOfResult(r).slice(0, 90));
+    const restored = j ? { ...j } : null;
+    if (restored) { delete restored.errorCode; delete restored.retryable; if (restored.stateUnknown === undefined) delete restored.stateUnknown; }
+    check('JSON shortfall+warning body stays valid and only gains model-visible errorCode/retryable fields', r.success === false && r.partial === true && j !== null && j.shortfalls[0] === SF && j.errorCode === 'SHORTFALL' && j.retryable === false && restored && JSON.stringify(restored) === original, textOfResult(r).slice(0, 150));
     check('verbatim shortfall still exposes headline error/shortfalls/partial on the result', typeof r.error === 'string' && /部分未生效/.test(r.error) && r.error.includes(SF) && Array.isArray(r.shortfalls) && r.shortfalls[0] === SF, String(r.error || '').slice(0, 70));
   }
   // 7) JSON 对象自己写着 success:true 但有 shortfall：正文随之翻成 false，避免自相矛盾。
@@ -482,7 +484,7 @@ try {
     const name = registerFake(() => ({ id: '', success: true, content: [{ type: 'text', text: '已写入 3 行' }] }), { shortfalls: [SF] });
     const r = await invokeFake(name);
     const t = textOfResult(r);
-    check('plain text shortfall keeps 未生效（1 条 wording and flips success=false', r.success === false && r.partial === true && t === '已写入 3 行\n\n未生效（1 条，其余已生效）：\n- ' + SF && typeof r.error === 'string' && r.error.includes(SF), t.replace(/\n/g, ' | ').slice(0, 110));
+    check('plain text shortfall keeps the 未生效（1 条 wording after the model-visible code line and flips success=false', r.success === false && r.partial === true && t === '错误码：SHORTFALL（retryable=false）\n已写入 3 行\n\n未生效（1 条，其余已生效）：\n- ' + SF && typeof r.error === 'string' && r.error.includes(SF), t.replace(/\n/g, ' | ').slice(0, 140));
   }
   // 9) 纯文本已承载 warning：不重复追加。
   {

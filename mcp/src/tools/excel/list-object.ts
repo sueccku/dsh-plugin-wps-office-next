@@ -5,7 +5,6 @@
  *      所以这一族是新 COM 代码；工具层只做翻译与呈现，语义全在桥里。
  *      一旦我被修改，请更新我的头部注释，并在 docs/FIXES.md 记账。
  */
-import { v4 as uuidv4 } from 'uuid';
 import { impactText, type RangeImpact } from '../impact';
 import {
   ToolDefinition,
@@ -43,7 +42,7 @@ function describeListObject(info: ListObjectInfo): string {
 }
 
 function listObjectFail(prefix: string, error?: string): ToolCallResult {
-  return { id: uuidv4(), success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
+  return { id: '', success: false, content: [{ type: 'text', text: prefix + ': ' + error }], error: error };
 }
 
 const tableParam = { type: 'string' as const, description: '表名（如 表1、Sales）或该表在工作表上的序号（从 1 开始）' };
@@ -74,7 +73,7 @@ export const createListObjectHandler: ToolHandler = async (args: Record<string, 
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('建表失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已建表\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已建表\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('建表出错', errMsg);
@@ -104,10 +103,10 @@ export const getListObjectsHandler: ToolHandler = async (args: Record<string, un
     if (!response.success) return listObjectFail('读取表失败', response.error);
     const tables = response.data?.tables || [];
     if (!tables.length) {
-      return { id: uuidv4(), success: true, content: [{ type: 'text', text: '这个范围内没有表（ListObject）。要建表请用 wps_excel_create_list_object。' }] };
+      return { id: '', success: true, content: [{ type: 'text', text: '这个范围内没有表（ListObject）。要建表请用 wps_excel_create_list_object。' }] };
     }
     const blocks = tables.map(describeListObject);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张表:\n\n' + blocks.join('\n\n') }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '共 ' + tables.length + ' 张表:\n\n' + blocks.join('\n\n') }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('读取表出错', errMsg);
@@ -138,7 +137,7 @@ export const addListRowHandler: ToolHandler = async (args: Record<string, unknow
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('追加行失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已追加 1 行\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已追加 1 行\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('追加行出错', errMsg);
@@ -169,7 +168,7 @@ export const deleteListRowHandler: ToolHandler = async (args: Record<string, unk
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('删除行失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已删除该行' + impactText(response.data?.impact) + '\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已删除该行' + impactText(response.data?.impact) + '\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('删除行出错', errMsg);
@@ -202,7 +201,7 @@ export const updateListObjectHandler: ToolHandler = async (args: Record<string, 
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('更新表失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已更新\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已更新\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('更新表出错', errMsg);
@@ -235,7 +234,7 @@ export const setListObjectTotalsHandler: ToolHandler = async (args: Record<strin
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('设置总计行失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '总计行已更新\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '总计行已更新\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('设置总计行出错', errMsg);
@@ -266,7 +265,7 @@ export const resizeListObjectHandler: ToolHandler = async (args: Record<string, 
       WpsAppType.SPREADSHEET
     );
     if (!response.success) return listObjectFail('调整表范围失败', response.error);
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '已调整范围\n' + describeListObject(response.data || {}) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '已调整范围\n' + describeListObject(response.data || {}) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('调整表范围出错', errMsg);
@@ -297,7 +296,7 @@ export const unlistListObjectHandler: ToolHandler = async (args: Record<string, 
     );
     if (!response.success) return listObjectFail('转回区域失败', response.error);
     const info = response.data || {};
-    return { id: uuidv4(), success: true, content: [{ type: 'text', text: '表「' + (info.name || '') + '」已转回普通区域（' + (info.range || '') + '），数据与格式保留' + impactText(response.data?.impact) }] };
+    return { id: '', success: true, content: [{ type: 'text', text: '表「' + (info.name || '') + '」已转回普通区域（' + (info.range || '') + '），数据与格式保留' + impactText(response.data?.impact) }] };
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
     return listObjectFail('转回区域出错', errMsg);

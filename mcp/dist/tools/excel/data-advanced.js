@@ -6,7 +6,6 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.dataAdvancedTools = exports.subtotalHandler = exports.subtotalDefinition = exports.textToColumnsHandler = exports.textToColumnsDefinition = exports.transposeHandler = exports.transposeDefinition = exports.fillSeriesHandler = exports.fillSeriesDefinition = exports.pasteRangeHandler = exports.pasteRangeDefinition = exports.copyRangeHandler = exports.copyRangeDefinition = exports.autoFilterHandler = exports.autoFilterDefinition = void 0;
-const uuid_1 = require("uuid");
 const tools_1 = require("../../types/tools");
 const wps_client_1 = require("../../client/wps-client");
 const wps_1 = require("../../types/wps");
@@ -33,13 +32,13 @@ const autoFilterHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('autoFilter', { range, column, criteria, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `自动筛选失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `自动筛选失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `自动筛选已应用: ${range}${column ? '，列: ' + column : ''}${criteria ? '，条件: ' + criteria : ''}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `自动筛选已应用: ${range}${column ? '，列: ' + column : ''}${criteria ? '，条件: ' + criteria : ''}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `自动筛选出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `自动筛选出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.autoFilterHandler = autoFilterHandler;
@@ -65,13 +64,13 @@ const copyRangeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('copyRange', { source, destination, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `复制范围失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `复制范围失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已复制 ${source} 到 ${destination}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `已复制 ${source} 到 ${destination}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `复制范围出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `复制范围出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.copyRangeHandler = copyRangeHandler;
@@ -101,13 +100,13 @@ const pasteRangeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('pasteRange', { destination, pasteType: pasteType || 'all', sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `粘贴失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `粘贴失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `已粘贴到 ${destination}，类型: ${pasteType || 'all'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `已粘贴到 ${destination}，类型: ${pasteType || 'all'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `粘贴出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `粘贴出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.pasteRangeHandler = pasteRangeHandler;
@@ -140,13 +139,13 @@ const fillSeriesHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('fillSeries', { range, direction: direction || 'down', type: type || 'auto', step, sheet, startValue, sourceRange, targetRange }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `填充序列失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `填充序列失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `序列填充完成: ${range}，方向: ${direction || 'down'}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `序列填充完成: ${range}，方向: ${direction || 'down'}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `填充序列出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `填充序列出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.fillSeriesHandler = fillSeriesHandler;
@@ -172,13 +171,13 @@ const transposeHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('transpose', { source, destination, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `转置失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `转置失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `数据已转置: ${source} → ${destination}` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `数据已转置: ${source} → ${destination}` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `转置出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `转置出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.transposeHandler = transposeHandler;
@@ -204,13 +203,13 @@ const textToColumnsHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('textToColumns', { range, delimiter: delimiter || ',', sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分列失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `分列失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `分列完成: ${range}，分隔符: "${delimiter || ','}"` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `分列完成: ${range}，分隔符: "${delimiter || ','}"` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分列出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `分列出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.textToColumnsHandler = textToColumnsHandler;
@@ -242,13 +241,13 @@ const subtotalHandler = async (args) => {
     try {
         const response = await wps_client_1.wpsClient.executeMethod('subtotal', { range, groupBy, function: func, columns, sheet }, wps_1.WpsAppType.SPREADSHEET);
         if (!response.success) {
-            return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分类汇总失败: ${response.error}` }], error: response.error };
+            return { id: '', success: false, content: [{ type: 'text', text: `分类汇总失败: ${response.error}` }], error: response.error };
         }
-        return { id: (0, uuid_1.v4)(), success: true, content: [{ type: 'text', text: `分类汇总完成: 按 ${groupBy} 分组，${func} 汇总 [${columns.join(', ')}]` }] };
+        return { id: '', success: true, content: [{ type: 'text', text: `分类汇总完成: 按 ${groupBy} 分组，${func} 汇总 [${columns.join(', ')}]` }] };
     }
     catch (error) {
         const errMsg = error instanceof Error ? error.message : String(error);
-        return { id: (0, uuid_1.v4)(), success: false, content: [{ type: 'text', text: `分类汇总出错: ${errMsg}` }], error: errMsg };
+        return { id: '', success: false, content: [{ type: 'text', text: `分类汇总出错: ${errMsg}` }], error: errMsg };
     }
 };
 exports.subtotalHandler = subtotalHandler;

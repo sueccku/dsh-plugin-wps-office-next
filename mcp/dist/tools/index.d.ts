@@ -30,7 +30,7 @@ export { commonTools } from './common';
 export { formulaTools, dataTools, setFormulaDefinition, setFormulaHandler, generateFormulaDefinition, generateFormulaHandler, diagnoseFormulaDefinition, diagnoseFormulaHandler, readRangeDefinition, readRangeHandler, writeRangeDefinition, writeRangeHandler, cleanDataDefinition, cleanDataHandler, removeDuplicatesDefinition, removeDuplicatesHandler, } from './excel';
 export { formatTools, contentTools, proofreadTools, applyStyleDefinition, applyStyleHandler, setFontDefinition, setFontHandler, generateTocDefinition, generateTocHandler, insertTextDefinition, insertTextHandler, findReplaceDefinition, findReplaceHandler, } from './word';
 export { slideTools, addSlideDefinition, addSlideHandler, beautifyDefinition, beautifyHandler, unifyFontDefinition, unifyFontHandler, } from './ppt';
-export { convertTools, convertToPdfDefinition, convertToPdfHandler, convertFormatDefinition, convertFormatHandler, getAppTypeByExtension, getFormatCode, } from './common';
+export { convertTools, convertToPdfDefinition, convertToPdfHandler, convertFormatDefinition, convertFormatHandler, } from './common';
 /**
  * 获取所有Tool的数量
  */

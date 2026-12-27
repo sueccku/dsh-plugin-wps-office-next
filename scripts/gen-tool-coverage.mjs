@@ -84,7 +84,7 @@ lines.push("> " + code("test/*.test.mjs") + " 与 " + code("scripts/e2e.mjs") + 
 lines.push("");
 lines.push("## 汇总");
 lines.push("");
-lines.push("| 应用 | 工具数 | 有专门测试 | 仅矩阵 ok/error | 仅矩阵 any | 广告面 |");
+  lines.push("| 应用 | 工具数 | 非矩阵测试提及* | 仅矩阵 ok/error | 仅矩阵 any | 广告面 |");
 lines.push("| --- | ---: | ---: | ---: | ---: | ---: |");
 for (const s of summary) lines.push("| " + s.app + " | " + s.total + " | " + s.bespoke + " | " + s.matrixOk + " | " + s.matrixAny + " | " + s.advertised + " |");
 lines.push(
@@ -131,7 +131,7 @@ lines.push("- 方案管理器：" + code("Worksheet.Scenarios") + " 在 COM 里�
 lines.push("");
 lines.push("## 说明");
 lines.push("");
-lines.push("- 测试层级由 " + code("scripts/lib/coverage-tiers.mjs") + " 给出（唯一口径）：**bespoke** = 有非矩阵条目的代码点到它；**matrix ok/error** = 只在矩阵里、至少断言了成功或明确失败；**matrix any** = 只在矩阵里、只断言「没挂住」（最弱，棘轮只许降）。");
+  lines.push("- 测试层级由 " + code("scripts/lib/coverage-tiers.mjs") + " 给出（唯一口径）：**bespoke/非矩阵测试提及** = 非矩阵测试代码里出现该工具名（只是提及，不证明行为断言）；**matrix ok/error** = 只在矩阵里、至少断言了成功或明确失败；**matrix any** = 只在矩阵里、只断言「没挂住」（最弱，棘轮只许降）。");
 lines.push("- 「名字出现过的文件」只是定位用的索引（按字符串出现统计，含注释），不代表行为被断言。");
 lines.push("- 棘轮断言在 " + code("test/spec-reproduction.test.mjs") + "；矩阵与实时冒烟也可用 " + code("node scripts/smoke-tools.mjs") + " 查看。");
 lines.push("");
