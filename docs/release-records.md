@@ -4,6 +4,35 @@
 > 现行发布流程与门禁在 [release-checklist.md](release-checklist.md)；现值数字看 [current-numbers.md](current-numbers.md)。
 > 新记录追加在**最上面**（最新版本在前）。
 
+## 0.11.1（2026-12-27）
+
+| 项 | 读数 |
+| --- | --- |
+| 主题 | 补齐 `mcp` 开发依赖 `@types/uuid ^9.0.8` 与 `js-yaml ^3.14.1`（解析 3.15.3），修复 0.11.0 在全新 `npm ci` 环境中 `tsc` 的 `TS7016` 与 lint 的 `js-yaml 不可用`；运行时代码、工具面（100 广告 / 310 注册）与技能内容不变 |
+| 事故与根因 | 0.11.0 发布提交 `ea468bf` 的 GitHub CI run `52092365513` 在 `tsc` 失败：`TS7016: Could not find a declaration file for module 'uuid'`。本地此前因残留 `mcp/node_modules/@types/uuid` 假通过；按 CI 方式干净 `npm ci` 后又发现 lint 依赖 `js-yaml` 同样未声明（此前的 `node_modules` 残留提供）。0.11.1 将两项纳入 `mcp/package.json` 与 lock，重装后构建与 lint 均通过 |
+| 测试范围 | 用户选择“发布 0.11.1 补丁”：运行时代码未变，不重跑真机整轮；沿用 0.11.0 的 `-Tier full` 80 文件 / 3039 断言、显式孤儿 `22/22 + 18/18`、`accept-install 14/14` 证据；重新运行 `gates:release` 与 CI |
+| 静态门禁与构建 | `mcp` 干净 `npm ci --no-audit --no-fund` 后 `npm run build` 通过；`npm run gates:release` **19/19 步全绿**：tsc + mcp/dist 对账、host/skills/覆盖/参数契约生成对账、lint 0 违规、spec 复现 33、静态测试 30/30 文件、`verify:package` 30/30、数字对账 `testFiles=80 / assertions=3039` |
+| CI | 发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3` 的 CI run [`52093389297`](https://github.com/sueccku/dsh-plugin-wps-office-next/actions/runs/52093389297)：`static-gates`（`npm run gates:ci`）**success**，含干净 `npm ci` 与完整 19 步静态门禁 |
+| 打包 | `entryCount=317 packed=691124 B (674.9KB) unpacked=3,211,855 B (3.06MB)`；registry `fileCount=317`、`unpackedSize=3211855`、`shasum=cba4206606dfe65d851823655d7fed2fc682a207`、`integrity=sha512-43UU0a6oGLmmX2bCPxbpLh2fmBnRSJdw8U3J5+rWmMvFbgaHqxK65XEkLhKKTn8jlOh2ekk8hUN4vipXXz2Q3A==`；下载 npm tarball **691,124 字节**、SHA-1/SHA-512 与本地 dry-run 及 registry 一致；tar 共 317 条目，无 `test/`、`docs/`、`spec/`、`mcp/src/` 或 `node_modules` 开发资料 |
+| npm | `dsh-plugin-wps-office-next@0.11.1` 已发布至 <https://registry.npmjs.org/>；`npm view` 确认 `version=0.11.1`、`dist-tags.latest=0.11.1`；tarball <https://registry.npmjs.org/dsh-plugin-wps-office-next/-/dsh-plugin-wps-office-next-0.11.1.tgz> |
+| 全新 profile 真装 | `dsh plugin --profile wps0111verify add dsh-plugin-wps-office-next@0.11.1` → 安装 `0.11.1`；`dump-config` 认出 `wps-office-next-plugin` 与 `mcp-wps-office-next`；副本 `node scripts/doctor.mjs` → `DOCTOR OK (1 warning)`（当时无运行中的 WPS）；随后 `remove` 并删除 profile |
+| GitHub | 发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3`，tag `v0.11.1` 与 `origin/main` 已同步推送；GitHub Release `v0.11.1` **未创建**（`gh release create` 需用户单独明确授权，不以 tag 代替 Release） |
+| 未执行 | 未重跑 `e2e`/真实模型轮次（0.11.0 已尝试并记录；根因 `DEEPSEEK_API_KEY` 未在启动环境提供）；GitHub Release 待单独授权 |
+
+## 0.11.0（2026-12-27）
+
+| 项 | 读数 |
+| --- | --- |
+| 主题 | FIXES 134–138：PPT 标题页/多行正文/文本框修复、`compactDescription` 300→800、设计审查系统性修复（测试隔离/生命周期/目标守卫/模型可见错误码/严格参数校验/超时取消/打包门禁）、真机验收与扩展验收 |
+| 测试范围 | 用户选择 A：先沿用已完成的真机证据；版本号/README/CHANGELOG 更新后仅重跑 `gates:release`，未重跑真机整轮 |
+| 真机整轮与专项 | 首轮 `-Tier full`：`TOTAL PASS=3034 FAIL=5 FILES=80 ORPHANS_LEFT=0`（5 项为枚举校验前移后的旧桥文案断言；另 `confirm-dialog` 1 项连锁失败）。修正断言并修复孤儿台账在 `MK_E_UNAVAILABLE` 时残留的真实 bug、重建宿主后复跑：**80 文件 / 3039 PASS / 0 FAIL / `ORPHANS_LEFT=0`**、`ALL TEST FILES GREEN`，`test/summary.json` 记 `files=80 assertions=3039 fail=0`，`test/baseline.json` 由 51/1283 自动抬升为 80/3039。显式 `WPS_OFFICE_LIVE_ORPHAN_TESTS=1`：`orphan-identity` 22/22、`orphan-reclaim` 18/18（首跑 17/18；修复后通过）。`accept-install` 14/14（DSH CLI 0.4.0-rc.1）；`e2e` 尝试：安装/夹具/COM 校验/归属回收通过，headless 模型会话 2 秒 `exit=1` 报 `MISSING_CREDENTIAL: llm-deepseek`，18/29、0 次工具调用；`rounds.mjs`/`probe.mjs` 在请求前因缺 `DEEPSEEK_API_KEY` 退出（exit 2），真实模型轮次未执行、无模型费用 |
+| 静态门禁 | `npm run gates:release` **19/19 步全绿**：静态测试 30/30、spec 复现 33、`verify:package` 30/30、lint 0 违规、数字对账 `testFiles=80 / assertions=3039` |
+| 打包 | `entryCount=317 packed=690648 B (674.5KB) unpacked=3,210,814 B (3.06MB)`；registry `fileCount=317`、`unpackedSize=3210814`、`shasum=65bc7c5edb17cd26624921de96472537012918d8`、`integrity=sha512-xjAZD+4cSwPOZ8iT1ZGY+r8aclpKFqENhOl8hDQS5rAqN3eP8Av4c8DOhEsu4EX+2qgBx1uHNkSABayHSvyCfA==`；下载 tarball **690,648 字节**，SHA-1/SHA-512 与本地/registry 一致 |
+| npm | `dsh-plugin-wps-office-next@0.11.0` 于 2026-12-27 发布；一度成为 `latest`，随后被 `0.11.1` 取代，`0.11.1` 为当前 `latest` |
+| 全新 profile 真装 | `dsh plugin --profile wps0110verify add dsh-plugin-wps-office-next@0.11.0` → 安装 `0.11.0`、两个接线 id 正常、副本 `doctor` → `DOCTOR OK (1 warning)`；随后 `remove` 并删除 profile |
+| GitHub | 发布提交 `ea468bf357edaa0a60b53f096ed903cba9d50541`，tag `v0.11.0` 已推送；CI run [`52092365513`](https://github.com/sueccku/dsh-plugin-wps-office-next/actions/runs/52092365513) **failure**：`tsc` 报 `TS7016`（缺 `@types/uuid`）。该发布提交的本地门禁因残留 `mcp/node_modules` 假通过；0.11.1 修复并补上同样未声明的 `js-yaml` |
+| 未执行/遗留 | `e2e` 未通过（仅模型凭据阻塞，18/29）；真实模型轮次未跑；GitHub Release `v0.11.0` 未创建。历史记录保留；当前安装应使用 `0.11.1` |
+
 ## 0.10.0（2026-12-25）
 
 | 项 | 读数 |

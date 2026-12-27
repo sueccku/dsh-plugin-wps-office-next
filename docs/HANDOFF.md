@@ -3,7 +3,7 @@
 > 用途：把当前工作、进展、现状与下一步整理成**自包含**的一页，让一个**全新对话**无需回看历史即可接手。
 > 核实时间：**2026-12-27**（v0.11.1 补丁发布；上一批为 2026-12-22 设计评审 1–7 项实施轮：日志脱敏/轮转、输出策略与原子覆盖、契约单一事实源、会话级目标绑定、能力边界/结构化结果、门禁与评测分层、文档分层，相关记录保留在正文/FIXES，历史批次读数不改）。DSH 环境事实仍按 2026-12-19 实测（§9）。
 > **2026-12-25 发布更新**：**v0.10.0 已发布**（提交 `25dab27`、tag `v0.10.0`、npm `latest=0.10.0`、GitHub Release `v0.10.0`，CI run 51804605946 成功）。本次按用户授权只跑 **core 33 文件 / 949 项全绿**（首次 `target-binding` 单项偶发失败，单跑与 core 重跑均 72/72），未跑整轮 / e2e / accept-install / 真实模型轮次；打包、registry 与 tarball 核验读数见 [release-records.md](release-records.md)。以下 2026-12-22 的工作区/未发布描述为发布前历史状态。
-> **2026-12-27 v0.11.1 补丁发布**：`v0.11.0` 汇总 FIXES 134–138（PPT 界面修复、描述上限 800、设计审查系统性修复、真机验收与扩展验收），但发布提交的 CI 因 `mcp` 未声明 `@types/uuid` 在全新 `npm ci` 的 `tsc` 报 `TS7016` 失败，随后 lint 又因未声明 `js-yaml` 失败（本机均因残留 `node_modules` 未暴露；npm 包运行时可安装/自检）。`v0.11.1` 正式补齐这两项开发依赖并修复全新环境/CI 的构建与门禁，运行时代码、工具面（100/310）与技能内容不变。已通过 `-Tier full` **80 文件 / 3039 项全绿**、显式孤儿重启用例 **22/22 + 18/18**、`accept-install` **14/14**；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未通过（e2e 18/29，模型入口 `MISSING_CREDENTIAL: llm-deepseek`）。实际提交、tag、registry 与验收读数见 §2、§8.2 与 [release-records.md](release-records.md)。
+> **2026-12-27 v0.11.1 已发布**：`v0.11.0` 汇总 FIXES 134–138（PPT 界面修复、描述上限 800、设计审查系统性修复、真机验收与扩展验收），但发布提交 `ea468bf` 的 CI 因 `mcp` 未声明 `@types/uuid` 在全新 `npm ci` 的 `tsc` 报 `TS7016` 失败（本机因残留类型未暴露），随后 lint 又因未声明 `js-yaml` 失败。`v0.11.1` 正式补齐这两项开发依赖并修复全新环境/CI 的构建与门禁，运行时代码、工具面（100/310）与技能内容不变。已通过 `-Tier full` **80 文件 / 3039 项全绿**、显式孤儿重启用例 **22/22 + 18/18**、`accept-install` **14/14**；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未通过（e2e 18/29，模型入口 `MISSING_CREDENTIAL: llm-deepseek`）。发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3`、tag `v0.11.1`、npm `latest=0.11.1`，CI run [`52093389297`](https://github.com/sueccku/dsh-plugin-wps-office-next/actions/runs/52093389297) 成功；读数见 [release-records.md](release-records.md)。
 > 现值数字统一看 [current-numbers.md](current-numbers.md)（自动生成 + CI 对账）。
 > 本文是工作文档，不随包发布（`docs/` 不在 `package.json` 的 `files` 白名单内）。
 
@@ -100,9 +100,11 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 
 > **验证状态**：本轮没有跑整轮 WPS 回归 / e2e / accept-install（规则见 [../AGENTS.md](../AGENTS.md) §1）；静态门禁、静态测试与需要真机的项是否已跑、跑出什么读数，以 FIXES 最新条目与 lead 最终汇报为准。**不要把文档里的设计描述当作“已真机验证”**。
 
-**当前已发布版本（2026-12-25）是 `v0.10.0`**：100 工具 / 310 注册，默认只读与输出覆盖保护、目标绑定守卫、日志脱敏与结构化结果、P1/P2 能力补齐与 DSH 加载顺序修复；本次按用户授权运行 core 33 文件（949 项全绿）与静态门禁，未跑整轮/e2e/accept-install。读数见 [release-records.md](release-records.md)。
+**当前已发布版本（2026-12-27）是 `v0.11.1`**：100 工具 / 310 注册；在 `v0.11.0`（FIXES 134–138：PPT 界面修复、安全契约与生命周期加固、模型可见错误码与严格参数校验、目标/只读/写入边界、超时取消与孤儿回收、真机回归扩展）基础上，补齐 `@types/uuid` 与 `js-yaml` 开发依赖以修复全新环境/CI 构建与门禁，运行时代码与工具面不变。`-Tier full` **80 文件 / 3039 项**、显式孤儿 **22/22 + 18/18**、`accept-install` **14/14**；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未完成。读数见 [release-records.md](release-records.md)。
 
-**2026-10-18 的上一发布版本是 `v0.9.0`**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
+**2026-12-25 的上一发布版本是 `v0.10.0`**：100 工具 / 310 注册，默认只读与输出覆盖保护、目标绑定守卫、日志脱敏与结构化结果、P1/P2 能力补齐与 DSH 加载顺序修复；本次按用户授权运行 core 33 文件（949 项全绿）与静态门禁，未跑整轮/e2e/accept-install。读数见 [release-records.md](release-records.md)。
+
+**2026-10-18 的 `v0.9.0`**：四个 Skill 重写为任务决策指南、`wps_batch` 结构化状态、
 未落盘保存关闭不再丢内容（P0）、租约 / 孤儿身份收口、嵌套参数校验（FIXES 115；发版前还修掉新校验
 引出的 `format.numberFormat` 回归，FIXES 116），逐版验收读数见 §2 与 [release-records.md](release-records.md)。
 
@@ -150,15 +152,15 @@ node scripts\gen-numbers.mjs          # 再用新计数刷新 docs/current-numbe
 | 项 | 值 |
 | --- | --- |
 | 仓库根 | `D:\dsh\a` |
-| 分支 / HEAD | `main`；发布提交 `25dab27bf248c8a228325e6a7f7b688e08e26587` 与 `origin/main`、tag `v0.10.0` 同步；README 回退 tag 已指向 `v0.10.0`（2026-12-25） |
+| 分支 / HEAD | `main`；`v0.11.1` 发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3` 与 tag `v0.11.1`、npm `0.11.1` 对应，已推送；发布后收尾文档提交在其后；README 回退 tag 已指向 `v0.11.1` |
 | 远程 | `https://github.com/sueccku/dsh-plugin-wps-office-next.git` |
 | 提交身份 | `sueccku <18247499+sueccku@users.noreply.github.com>` |
-| 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、**`v0.10.0`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
-| Releases | **Latest = v0.10.0**（2026-12-25，<https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.10.0>）；逐版发布记录与验收读数见 [release-records.md](release-records.md) |
-| 包 | `dsh-plugin-wps-office-next@0.10.0` —— **`dist-tags.latest = 0.10.0`**；`fileCount = 354`、`shasum = c33a2566cffeeefc4718ecad421ccb88d6bf3ef9`、tarball **904,649 字节**（unpacked 4,066,708 B / 3.88 MB）。在架版本 `0.6.1`–`0.10.0`（`0.6.0` 已撤销）。依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
+| 标签 | `v0.2.0`…`v0.5.4`、`v0.6.1`–`v0.6.3`、`v0.7.0`、`v0.8.0`、`v0.8.1`、`v0.8.2`、`v0.9.0`、`v0.10.0`、`v0.11.0`、**`v0.11.1`**（**没有 `v0.6.0` 标签**——0.6.0 是坏版本，已从 registry 撤销） |
+| Releases | **Latest GitHub Release = v0.10.0**（2026-12-25，<https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.10.0>）；`v0.11.0`/`v0.11.1` 已推 tag 但 **GitHub Release 尚未创建**（`gh release create` 待用户单独明确同意）；逐版记录见 [release-records.md](release-records.md) |
+| 包 | `dsh-plugin-wps-office-next@0.11.1` —— **`dist-tags.latest = 0.11.1`**；`fileCount = 317`、`shasum = cba4206606dfe65d851823655d7fed2fc682a207`、tarball **691,124 字节**（unpacked 3,211,855 B / 3.06 MB）。在架版本 `0.6.1`–`0.11.1`（`0.6.0` 已撤销；`0.11.0` 的 CI 缺开发依赖事故由 `0.11.1` 修复）。运行时依赖 `@modelcontextprotocol/sdk`、`uuid`、`winston` |
 | 构建脚本 | **没有 `prepare`**（安装时不需要构建）。`package.json` 的 scripts 是开发/门禁入口：`snapshot`、`verify`、`gen:skills` / `gen:coverage` / `gen:numbers` / `gen:fixes-index`、`check:numbers`、`lint`、`verify:package`、`doctor`、`test:static`、`gates:{docs,verify,quick,code,bridge,package,release,ci}`、`test`；`scripts/repair-dsh-runtime.mjs` 仅保留在仓库开发 checkout，不再作为 npm script、也不随包发布 |
 
-**工作区**：`v0.11.0` 已发布（FIXES 134–138，`-Tier full` 80 文件 / 3039 断言全绿），但 CI 因缺 `@types/uuid` 与 `js-yaml` 失败；**`v0.11.1` 为修复该构建/门禁问题的补丁发布**。本次发布按 [release-checklist.md](release-checklist.md) 执行，实际提交、tag、registry 与验收读数见 [release-records.md](release-records.md)。`docs/` 按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
+**工作区**：`v0.11.0`（FIXES 134–138，`-Tier full` 80 文件 / 3039 断言全绿）与 `v0.11.1`（补齐 `@types/uuid`、`js-yaml` 开发依赖，修复全新环境/CI 构建与门禁）均已发布，发布后收尾文档提交随 main 推送；实际提交、tag、registry 与验收读数见 [release-records.md](release-records.md)。`docs/` 按 [docs/README.md](README.md) 分层：现行文档 + 明确加冻结头的历史快照/归档（历史过程文档已删的清理记录见 §0.1）。
 
 **本机状态**：本机 DSH 里装的插件版本可能与仓库不同 —— 跑测试/探针时要把 `WPS_OFFICE_HOST_SCRIPT` / `WPS_OFFICE_MCP_ENTRY` 钉到仓库内路径（FIXES 87，详见 §9）。profile 与版本一律以 `dsh plugin --profile <name> list`、`npm view` 实测为准。
 
@@ -406,7 +408,7 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 ## 8. 待办（下一步）
 
-**当前待办（2026-12-27）**：① v0.11.1 补丁发布：0.11.0 已上 npm 但 CI 因缺少 `@types/uuid`（`tsc` 报 `TS7016`）与 `js-yaml`（lint）失败；0.11.1 已补齐两项开发依赖并通过干净 `npm ci` + `npm run build` 验证，按 [release-checklist.md](release-checklist.md) 完成提交、tag、push、CI 绿、npm publish 与发布后验证，实际读数记入 [release-records.md](release-records.md)。② **剩余验证缺口**：`e2e` 与真实模型轮次因启动环境缺少 `DEEPSEEK_API_KEY` 未通过（e2e 安装/夹具/COM 校验通过，模型入口 `MISSING_CREDENTIAL: llm-deepseek`，18/29，0 次工具调用）；凭据可用后补跑并记录。③ 可选 A5（`roundness`）仍待定性。除此之外没有必须做的技术债；与发布/发版相关的事实只记在 §8.2（历史核对）与 [release-records.md](release-records.md)。
+**当前待办（2026-12-27）**：① `v0.11.1` 已发布（发布提交 `cbb1da9`、tag `v0.11.1`、npm `latest=0.11.1`、CI run `52093389297` 成功）；0.11.0 的 CI 失败（缺 `@types/uuid`/`js-yaml`）已由 0.11.1 修复，发布记录见 [release-records.md](release-records.md)。② **GitHub Release**：`v0.11.0`/`v0.11.1` 仅推送了 tag；GitHub Release 仍未创建，`gh release create` 需用户单独明确同意。③ **剩余验证缺口**：`e2e` 与真实模型轮次因启动环境缺少 `DEEPSEEK_API_KEY` 未通过（e2e 安装/夹具/COM 校验通过，模型入口 `MISSING_CREDENTIAL: llm-deepseek`，18/29，0 次工具调用）；凭据可用后补跑并记录。④ 可选 A5（`roundness`）仍待定性。除此之外没有必须做的技术债；与发布/发版相关的事实只记在 §8.2（历史核对）与 [release-records.md](release-records.md)。
 未工具化 action 账本只剩 **2** 个（FIXES 80）：`getActivePresentation` / `getActiveWorkbook`，
 两者的信息已由 `getOpenPresentations` / `getOpenWorkbooks` 的 `active` 标记覆盖，属对称性缺口（Word 的 `getActiveDocument` 是工具化的），
 **故意留着**。全部弱断言（`any`）已归零（FIXES 89），四类参数静默失效均为 0。
@@ -425,11 +427,13 @@ P0 清理 → P1 规格真源 → P2 Excel 做深（5 波）→ P3 Word 做深�
 
 > **2026-12-25 发布更新**：v0.10.0 已发布（提交 `25dab27`、tag/release `v0.10.0`、npm `latest=0.10.0`）。本次按用户授权仅跑 core 33 文件（949 项全绿）与静态门禁；未跑整轮/e2e/accept-install。以下 2026-12-19/12-20 的「待发版/发布断层」记录是历史状态，已由此次发布关闭；逐项读数见 [release-records.md](release-records.md)。
 
+> **2026-12-27 发布更新**：`v0.11.0` 已发布（提交 `ea468bf`、tag `v0.11.0`），但其 CI 因缺 `@types/uuid`（`tsc` `TS7016`）与 `js-yaml`（lint）失败；`v0.11.1` 补齐两项开发依赖并发布（提交 `cbb1da9`、tag `v0.11.1`、npm `latest=0.11.1`，CI run `52093389297` 成功）。`v0.11.0`/`v0.11.1` 的 GitHub Release 尚未创建；测试与打包读数见 [release-records.md](release-records.md)。
+
 - **在架版本：`0.6.1` … `0.9.0`，`dist-tags.latest = 0.9.0`**（2026-10-18 发布；2026-12-19 `npm view` 复核仍如此）；坏掉的 `0.6.0` 已由用户 `npm unpublish` 撤销（2026-10-02），但 **CHANGELOG 保留那次事故的记录**（不要删）。
 - 版本归属：FIXES 79→v0.5.3、80–83→v0.5.4、84→v0.6.1、86–91→v0.6.2、92–102→v0.6.3、104–107→v0.7.0、**108–113→v0.8.0**、**114→v0.8.2**、**115–116→v0.9.0**；FIXES 117–126 属「未发版批次」，版本号未定（预期 0.10.0）。
 - **v0.10.0 版本归属**：FIXES 117–133 随 v0.10.0 发布（117–126 为 P0/P1/P2 批次，127–133 为兼容、安全/契约与预算更新）。
-- **v0.11.0 版本归属**：FIXES 134–138 随 v0.11.0（2026-12-27）发布（134–135 PPT 界面修复与描述上限；136 设计审查系统性修复；137–138 真机与扩展验收）；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未完成，详见 [release-records.md](release-records.md)。
-- **v0.11.1 版本归属**：v0.11.0 的补丁发布，仅补齐 `mcp` 的 `@types/uuid` 与 `js-yaml` 开发依赖并修复全新环境/CI 构建与门禁，无运行时功能变化；发布读数见 [release-records.md](release-records.md)。
+- **v0.11.0 版本归属**：FIXES 134–138 随 v0.11.0（2026-12-27）发布（134–135 PPT 界面修复与描述上限；136 设计审查系统性修复；137–138 真机与扩展验收）；该发布提交 `ea468bf` 的 CI 因缺 `@types/uuid`/`js-yaml` 失败，已由 v0.11.1 修复；`e2e` 与真实模型轮次因缺少 `DEEPSEEK_API_KEY` 未完成，详见 [release-records.md](release-records.md)。
+- **v0.11.1 版本归属**：v0.11.0 的补丁发布（提交 `cbb1da9`、tag `v0.11.1`、npm `latest=0.11.1`），仅补齐 `mcp` 的 `@types/uuid` 与 `js-yaml` 开发依赖并修复全新环境/CI 构建与门禁，无运行时功能变化；CI run `52093389297` 成功，发布读数见 [release-records.md](release-records.md)。
 - **待发版（2026-12-19 核对）**：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件，另有 FIXES 127–129 与修复改动；`package.json`、registry、tag 仍都是 `0.9.0`。**已发布 0.9.0 实测是 95 广告 / 270 注册（缺 P1 工具与默认只读等 P0 安全默认值）；HEAD 的 100/310 尚未发布**——按 HEAD README 从 npm 安装会得到旧版并验收失败（见 [AUDIT-2026-12-19.md](AUDIT-2026-12-19.md)）。发版前先按审计报告决定发布范围、bump 到 0.10.0，再走 release-checklist；**push 前的测试范围按 [../AGENTS.md](../AGENTS.md) §2 询问（默认建议整轮 + 在 0.3.0-rc.4 上补 `accept-install`/`e2e`）**。
 - **2026-12-20 追加状态**：用户指示「先不发布不提交，继续修代码」；代码安全 P0/P1 等已在工作区修复（FIXES 130），**未 commit、未 push、未 bump、未发布**；发布阻断结论不变。单跑 33 个直接相关 WPS 测试文件 1,145 项全过（0 失败、ORPHANS_LEFT=0）+ 静态 22/749 全绿 + `gates:verify`/`gates:docs` 绿；整轮 WPS 回归与 DSH 0.3.0 真机验收仍未跑。
 - 2026-11-25 的历史读数：`HEAD = ef1a03c` 比 `v0.9.0` 多 7 个提交 / 262 个文件；FIXES 127/128 记录 0.2.2-rc.5 上的兼容核验与运行时修复（保留为历史；127/128 未随 0.9.0 发布）。
