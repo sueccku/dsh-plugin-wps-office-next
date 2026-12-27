@@ -16,8 +16,8 @@
 | 打包 | `entryCount=317 packed=691124 B (674.9KB) unpacked=3,211,855 B (3.06MB)`；registry `fileCount=317`、`unpackedSize=3211855`、`shasum=cba4206606dfe65d851823655d7fed2fc682a207`、`integrity=sha512-43UU0a6oGLmmX2bCPxbpLh2fmBnRSJdw8U3J5+rWmMvFbgaHqxK65XEkLhKKTn8jlOh2ekk8hUN4vipXXz2Q3A==`；下载 npm tarball **691,124 字节**、SHA-1/SHA-512 与本地 dry-run 及 registry 一致；tar 共 317 条目，无 `test/`、`docs/`、`spec/`、`mcp/src/` 或 `node_modules` 开发资料 |
 | npm | `dsh-plugin-wps-office-next@0.11.1` 已发布至 <https://registry.npmjs.org/>；`npm view` 确认 `version=0.11.1`、`dist-tags.latest=0.11.1`；tarball <https://registry.npmjs.org/dsh-plugin-wps-office-next/-/dsh-plugin-wps-office-next-0.11.1.tgz> |
 | 全新 profile 真装 | `dsh plugin --profile wps0111verify add dsh-plugin-wps-office-next@0.11.1` → 安装 `0.11.1`；`dump-config` 认出 `wps-office-next-plugin` 与 `mcp-wps-office-next`；副本 `node scripts/doctor.mjs` → `DOCTOR OK (1 warning)`（当时无运行中的 WPS）；随后 `remove` 并删除 profile |
-| GitHub | 发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3`，tag `v0.11.1` 与 `origin/main` 已同步推送；GitHub Release `v0.11.1` **未创建**（`gh release create` 需用户单独明确授权，不以 tag 代替 Release） |
-| 未执行 | 未重跑 `e2e`/真实模型轮次（0.11.0 已尝试并记录；根因 `DEEPSEEK_API_KEY` 未在启动环境提供）；GitHub Release 待单独授权 |
+| GitHub | 发布提交 `cbb1da944d110a8434a6105a630650c4acce91b3`，tag `v0.11.1` 与 `origin/main` 已同步推送；GitHub Release [v0.11.1](https://github.com/sueccku/dsh-plugin-wps-office-next/releases/tag/v0.11.1) 已创建（2026-12-27，Latest，非 draft/prerelease，target main） |
+| 未执行 | 未重跑 `e2e`/真实模型轮次（0.11.0 已尝试并记录；根因 `DEEPSEEK_API_KEY` 未在启动环境提供） |
 
 ## 0.11.0（2026-12-27）
 
@@ -31,7 +31,7 @@
 | npm | `dsh-plugin-wps-office-next@0.11.0` 于 2026-12-27 发布；一度成为 `latest`，随后被 `0.11.1` 取代，`0.11.1` 为当前 `latest` |
 | 全新 profile 真装 | `dsh plugin --profile wps0110verify add dsh-plugin-wps-office-next@0.11.0` → 安装 `0.11.0`、两个接线 id 正常、副本 `doctor` → `DOCTOR OK (1 warning)`；随后 `remove` 并删除 profile |
 | GitHub | 发布提交 `ea468bf357edaa0a60b53f096ed903cba9d50541`，tag `v0.11.0` 已推送；CI run [`52092365513`](https://github.com/sueccku/dsh-plugin-wps-office-next/actions/runs/52092365513) **failure**：`tsc` 报 `TS7016`（缺 `@types/uuid`）。该发布提交的本地门禁因残留 `mcp/node_modules` 假通过；0.11.1 修复并补上同样未声明的 `js-yaml` |
-| 未执行/遗留 | `e2e` 未通过（仅模型凭据阻塞，18/29）；真实模型轮次未跑；GitHub Release `v0.11.0` 未创建。历史记录保留；当前安装应使用 `0.11.1` |
+| 未执行/遗留 | `e2e` 未通过（仅模型凭据阻塞，18/29）；真实模型轮次未跑；GitHub Release `v0.11.0` 未创建（最新 Release 为 `v0.11.1`）。历史记录保留；当前安装应使用 `0.11.1` |
 
 ## 0.10.0（2026-12-25）
 
