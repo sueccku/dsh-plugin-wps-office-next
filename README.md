@@ -7,7 +7,7 @@
 [![npm](https://img.shields.io/badge/npm-dsh--plugin--wps--office--next-CB3837)](https://www.npmjs.com/package/dsh-plugin-wps-office-next)
 [![Listed on dsh-plugin.org](https://dsh-plugin.org/badges/listed.svg)](https://dsh-plugin.org/plugins/sueccku/dsh-plugin-wps-office-next)
 
-> **版本状态（2026-12-27）**：当前发布版本为 **0.11.0**，npm 包 `dsh-plugin-wps-office-next@0.11.0` 与 GitHub tag `v0.11.0` 对应同一份代码。本版聚焦安全契约与生命周期加固：PPT 标题页/多行正文/文本框修复、模型可见错误码与严格参数校验、目标与只读/写入边界、超时取消与孤儿回收，并扩展隔离化真机回归与发布门禁；详见 [CHANGELOG.md](CHANGELOG.md)。本版的工具面与现值以 [docs/current-numbers.md](docs/current-numbers.md) 为准。
+> **版本状态（2026-12-27）**：当前发布版本为 **0.11.1**，npm 包 `dsh-plugin-wps-office-next@0.11.1` 与 GitHub tag `v0.11.1` 对应同一份代码。本补丁在 0.11.0（安全契约与生命周期加固、PPT 标题页/多行正文/文本框修复、模型可见错误码与严格参数校验、目标与只读/写入边界、超时取消与孤儿回收、隔离化真机回归扩展）基础上，补齐 `@types/uuid` 与 `js-yaml` 开发依赖并修复全新环境/CI 的构建与 lint；运行时代码与工具面不变。详见 [CHANGELOG.md](CHANGELOG.md)，工具面与现值以 [docs/current-numbers.md](docs/current-numbers.md) 为准。
 
 让 DSH 替你动手操作 **WPS 表格 / 文字 / 演示**。你用中文把要求说清楚，它去改数据、排格式、画图、导出，最后把文件存好。
 
@@ -98,9 +98,9 @@
 2. 判断我当前正在使用的 DSH profile（把 <profile> 换成它的名字）。
 3. 执行安装：
    dsh plugin --profile <profile> add dsh-plugin-wps-office-next
-   （需要固定版本时写全版本号，如 @0.11.0；刚发版后 minimumReleaseAge 可能让不带版本号的安装落到上一版）
-   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试（当前可用 tag 是 v0.11.0）：
-   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.0
+   （需要固定版本时写全版本号，如 @0.11.1；刚发版后 minimumReleaseAge 可能让不带版本号的安装落到上一版）
+   如果报 ERR_PNPM_FETCH_404 或装不上，改用 GitHub 标签重试（当前可用 tag 是 v0.11.1）：
+   dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.1
 4. 确认已装进这个 profile：
    dsh plugin --profile <profile> list
    （应看到 dsh-plugin-wps-office-next。若不是 desktop profile，还可执行
@@ -217,22 +217,22 @@ if ($dshProfile) { $dshProfile } else { 'UNKNOWN — 问用户平时怎么启动
 dsh plugin --profile <profile> add dsh-plugin-wps-office-next
 ```
 
-- **需要固定版本时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），刚发版后不写版本号可能落到上一版。当前 npm 最新是 **0.11.0**，对应 GitHub tag `v0.11.0`。
+- **需要固定版本时写全版本号**（`add dsh-plugin-wps-office-next@X.Y.Z`）：这套 DSH/pnpm 开了 `minimumReleaseAge`（供应链保护），刚发版后不写版本号可能落到上一版。当前 npm 最新是 **0.11.1**，对应 GitHub tag `v0.11.1`。
 - **首选 npm**（包名 `dsh-plugin-wps-office-next`，发布于 registry.npmjs.org）。`dsh plugin add` 接受纯包名、本地绝对路径、Git 地址和 tarball 四种写法，纯包名走的是 npm registry，不依赖 github.com 的可达性。
 - 包内已经带了预构建产物，**没有任何构建步骤**，正常不需要额外处理，也不会出现「构建脚本被拦截」的问题。
 - 报 `ERR_PNPM_FETCH_404`（包名/版本取不到，或该机器改了 registry）或网络不通时，改用 GitHub 标签重试（标签就是发布版本，内容与 npm 包一致）：
 
   ```powershell
-  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.0
+  dsh plugin --profile <profile> add github:sueccku/dsh-plugin-wps-office-next#v0.11.1
   ```
 
-  > 标签必须是**真实存在、且能装上**的那个。当前最新 tag 是 `v0.11.0`（对应已发布的 0.11.0）；下一版发版后再统一替换。历史上这里曾写 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
+  > 标签必须是**真实存在、且能装上**的那个。当前最新 tag 是 `v0.11.1`（对应已发布的 0.11.1）；下一版发版后再统一替换。历史上这里曾写 `v0.6.0`，而 `v0.6.0` 从未打过 tag（它的 npm 版本还是坏的、已撤销），照着敲只会拿到 `ERR_PNPM_GIT_RESOLVE_FAILED`。
   > 每次发版都要把这两处 tag 改成新版本（见 `docs/release-checklist.md` §6 的"发版动作"，那里把它列成了必做项）。
 
 - 报 `ERR_PNPM_GIT_RESOLVE_FAILED`、`could not connect to server`、连接超时等，是这台机器访问 github.com 不稳定。此时优先回到上面那条 npm 命令；确实要走 GitHub 又连不上时，可用打包地址（已实测可行）：
 
   ```powershell
-  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.11.0
+  dsh plugin --profile <profile> add https://codeload.github.com/sueccku/dsh-plugin-wps-office-next/tar.gz/refs/tags/v0.11.1
   ```
 
 - **注意 dsh 事后那句「构建脚本被拦截 / allowBuilds」提示**：本包没有任何 `prepare` 脚本，也没装 `esbuild` 之类的原生依赖，所以**永远不需要**改 `allowBuilds`。dsh 在 pnpm 失败时会补上这句通用提示，照着改只会白费功夫——**先看真正的错误**：如果是 `ERR_PNPM_GIT_RESOLVE_FAILED` / `Failed to connect to github.com`，用上面的 codeload 地址重试即可（这一条已实测：4.1 秒装好）。

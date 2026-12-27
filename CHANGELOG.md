@@ -10,6 +10,13 @@
 
 > **2026-12-25 DSH 兼容性与加载顺序更新**：DSH 最新版 `0.4.0-alpha.1` 静态核对 + MCP 握手 / 真实 Cordis+Loader 隔离探针通过（未做真机安装/e2e）；`plugin.js` 提供 `wpsOfficeNextRuntime` Cordis 服务，MCP 行改为 `inject` 该服务，不再依赖同组条目的创建顺序；`mcp-node.mjs` 的 Node 候选优先 `DSH_PRIMARY_RUNTIME`，其次 `~/.dsh/dsh-runtimes`。详见 [docs/FIXES.md](docs/FIXES.md) 第 133 条。
 
+## 0.11.1（2026-12-27：补齐 @types/uuid 与 js-yaml 开发依赖，修复全新环境与 CI 构建/门禁）
+
+> 补丁发布。运行时代码、工具面（100 广告 / 310 注册）与技能内容与 0.11.0 相同。
+
+- **修复**：`mcp/package.json` 与 `mcp/package-lock.json` 正式声明开发依赖 `@types/uuid ^9.0.8` 与 `js-yaml ^3.14.1`（实际解析 3.15.3）。0.11.0 在全新 `npm ci` 的 `tsc` 中因缺少 `uuid` 类型声明报 `TS7016`，随后 lint 又因未声明 `js-yaml` 报“js-yaml 不可用”（本机均因残留 `mcp/node_modules` 未暴露）；0.11.1 补齐后可在全新环境完成构建与 lint，GitHub CI 恢复通过。
+- **验证**：`mcp` 下重装依赖（`npm ci --no-audit --no-fund`）后 `npm run build` 通过；`npm run gates:release` 全绿（读数见 [release-records.md](docs/release-records.md)）。
+
 ## 0.11.0（2026-12-27：安全契约与生命周期加固 · 模型可见错误码与严格参数校验 · PPT 界面修复 · 真机回归扩展）
 
 > **建议升级。** 本版不新增或删除工具（仍 **100 广告 / 310 注册**），重点是让失败可读、状态诚实、写入更安全，并修复 PPT 界面显示及多轮真机暴露的回归。逐条证据见 [docs/FIXES.md](docs/FIXES.md) 第 134–138 条。
